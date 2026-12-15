@@ -20,6 +20,12 @@
   - https://rental-owner.onrender.com/api/health
 - Live database health:
   - https://rental-owner.onrender.com/api/health/database
+- Correct Vercel production alias:
+  - https://frontend-seven-wine-qatfsti70q.vercel.app
+- SPA routes:
+  - `/register`
+  - `/login`
+  - `/dashboard`
 - Database migrations:
   - All 17 migrations applied successfully
 
@@ -52,6 +58,6 @@
 3. Run the complete M8 smoke test.
 
 ## Current blocker
-
-- Live backend, database, migrations, and frontend SPA routing are resolved.
+ 
+- Live backend, database, migrations, CORS, frontend SPA routing, and registration smoke are resolved.
 - Telegram and ABA PayWay production credentials remain optional external integrations.
