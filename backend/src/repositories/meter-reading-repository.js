@@ -24,7 +24,7 @@ export function createMeterReadingRepository(pool) {
       periodEnd: row.period_end,
       previousReading: Number(row.previous_reading),
       currentReading: Number(row.current_reading),
-      usage: Number(row.usage),
+      usage: Number(row.usage_amount ?? row.usage),
       flatRate: Number(row.flat_rate),
       amount: Number(row.amount),
       createdAt: row.created_at,
@@ -69,7 +69,7 @@ export function createMeterReadingRepository(pool) {
       const [rows] = await pool.query(
         `SELECT mr.id, mr.unit_id, mr.utility_type, mr.period_start,
                 mr.period_end, mr.previous_reading, mr.current_reading,
-                mr.usage, mr.flat_rate, mr.amount,
+                mr.usage_amount, mr.flat_rate, mr.amount,
                 mr.created_at, mr.updated_at
          FROM meter_readings mr
          INNER JOIN units u ON u.id = mr.unit_id
@@ -96,7 +96,7 @@ export function createMeterReadingRepository(pool) {
       const [rows] = await pool.query(
         `SELECT mr.id, mr.unit_id, mr.utility_type, mr.period_start,
                 mr.period_end, mr.previous_reading, mr.current_reading,
-                mr.usage, mr.flat_rate, mr.amount,
+                mr.usage_amount, mr.flat_rate, mr.amount,
                 mr.created_at, mr.updated_at
          FROM meter_readings mr
          INNER JOIN units u ON u.id = mr.unit_id
@@ -150,7 +150,7 @@ export function createMeterReadingRepository(pool) {
         const [result] = await pool.query(
           `INSERT INTO meter_readings
            (unit_id, utility_type, period_start, period_end,
-            previous_reading, current_reading, usage, flat_rate, amount)
+            previous_reading, current_reading, usage_amount, flat_rate, amount)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             unitId,
@@ -219,7 +219,7 @@ export function createMeterReadingRepository(pool) {
         await pool.query(
           `UPDATE meter_readings
            SET unit_id = ?, utility_type = ?, period_start = ?, period_end = ?,
-               previous_reading = ?, current_reading = ?, usage = ?,
+               previous_reading = ?, current_reading = ?, usage_amount = ?,
                flat_rate = ?, amount = ?
            WHERE id = ? AND deleted_at IS NULL`,
           [
