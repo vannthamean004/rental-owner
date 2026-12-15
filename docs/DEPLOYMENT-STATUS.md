@@ -43,3 +43,10 @@
 5. Redeploy the frontend.
 6. Configure Telegram and ABA PayWay callbacks.
 7. Run `docs/M8-SMOKE-TEST.md`.
+
+## Current blocker
+
+- Aiven requires interactive account login and service credential access.
+- Render GitHub authorization is pending/disabled on the shared authorization page.
+- `RENDER_API_KEY` and database environment variables are absent from the local process.
+- The live backend cannot be deployed or migrated until these credentials are available.
