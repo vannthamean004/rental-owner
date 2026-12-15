@@ -57,6 +57,22 @@ export function createApp({
 } = {}) {
   const app = express();
   const logger = createLogger();
+  const productionOrigins = [
+    'https://frontend-seven-wine-qatfsti70q.vercel.app',
+    'https://frontend-vanntha-mean.vercel.app'
+  ];
+  const allowedOrigins = new Set(
+    [
+      ...String(allowedOrigin)
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean),
+      ...productionOrigins
+    ]
+  );
+  if (!allowedOrigins.size) {
+    allowedOrigins.add('http://localhost:5173');
+  }
   const resolvedDashboardRepository =
     dashboardRepository ||
     (pool ? createDashboardRepository(pool) : null);
@@ -102,7 +118,7 @@ export function createApp({
     );
 
     const origin = req.get('origin');
-    if (origin && origin !== allowedOrigin) {
+    if (origin && !allowedOrigins.has(origin)) {
       return res.status(403).json({
         success: false,
         error: {
