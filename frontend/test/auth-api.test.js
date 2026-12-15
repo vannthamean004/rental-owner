@@ -74,7 +74,8 @@ describe('auth API client', () => {
       json: async () => ({
         success: true,
         data: {
-          owner: { id: 1, email: 'owner@example.com' }
+          owner: { id: 1, email: 'owner@example.com' },
+          csrfToken: 'csrf-restored-from-session'
         }
       })
     });
@@ -83,6 +84,7 @@ describe('auth API client', () => {
     const data = await getCurrentOwner();
 
     expect(data.owner.id).toBe(1);
+    expect(getCsrfToken()).toBe('csrf-restored-from-session');
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/me',
       expect.objectContaining({

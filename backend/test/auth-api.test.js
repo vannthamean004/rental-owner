@@ -97,6 +97,48 @@ test('owner can login and access /me', async () => {
 
   assert.equal(me.status, 200);
   assert.equal(me.body.data.owner.id, 1);
+  assert.equal(
+    me.body.data.csrfToken,
+    cookieHeader.match(/rental_owner_csrf=([^;]+)/)?.[1]
+  );
+});
+
+test('me restores a CSRF cookie when only the session cookie remains', async () => {
+  const passwordHash = await hashPassword('correct horse battery');
+  const repository = createOwnerRepository({
+    id: 1,
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash,
+    phone: null,
+    status: 'active'
+  });
+  const app = createApp({
+    ownerRepository: repository,
+    sessionSecret: 'auth-test-secret'
+  });
+  const login = await request(app)
+    .post('/api/auth/login')
+    .send({
+      email: 'owner@example.com',
+      password: 'correct horse battery'
+    });
+  const sessionCookie = login.headers['set-cookie']
+    .find((cookie) => cookie.startsWith('rental_owner_session='))
+    .split(';')[0];
+
+  const me = await request(app)
+    .get('/api/auth/me')
+    .set('Cookie', sessionCookie);
+
+  assert.equal(me.status, 200);
+  assert.ok(me.body.data.csrfToken);
+  assert.equal(
+    me.headers['set-cookie'].some((cookie) =>
+      cookie.startsWith('rental_owner_csrf=')
+    ),
+    true
+  );
 });
 
 test('invalid login returns AUTH_REQUIRED', async () => {

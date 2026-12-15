@@ -12,7 +12,8 @@ function createDashboardApp() {
       { path: '/login', component: { template: '<h1>Login</h1>' } },
       { path: '/properties', component: { template: '<h1>Properties</h1>' } },
       { path: '/buildings', component: { template: '<h1>Buildings</h1>' } },
-      { path: '/units', component: { template: '<h1>Units</h1>' } }
+      { path: '/units', component: { template: '<h1>Units</h1>' } },
+      { path: '/tenants', component: { template: '<h1>Tenants</h1>' } }
     ]
   });
   const app = createApp({
@@ -50,6 +51,8 @@ describe('owner dashboard shell', () => {
     expect(host.textContent).toContain('Properties');
     expect(host.textContent).toContain('Buildings');
     expect(host.textContent).toContain('Units');
+    expect(host.textContent).toContain('Tenants');
+    expect(host.textContent).toContain('link their Telegram accounts');
 
     app.unmount();
     host.remove();

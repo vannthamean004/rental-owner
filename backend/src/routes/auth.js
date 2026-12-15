@@ -213,10 +213,16 @@ export function createAuthRouter({ ownerRepository, sessionSecret }) {
         });
       }
 
+      const csrfToken = cookies[CSRF_COOKIE_NAME] || createCsrfToken();
+      if (!cookies[CSRF_COOKIE_NAME]) {
+        res.append('Set-Cookie', serializeCsrfCookie(csrfToken));
+      }
+
       res.status(200).json({
         success: true,
         data: {
-          owner: publicOwner(owner)
+          owner: publicOwner(owner),
+          csrfToken
         },
         error: null
       });

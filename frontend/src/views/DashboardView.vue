@@ -68,6 +68,11 @@ async function logout() {
                 Units
               </RouterLink>
             </li>
+            <li class="nav-item">
+              <RouterLink class="nav-link" to="/tenants">
+                Tenants
+              </RouterLink>
+            </li>
           </ul>
           <button
             class="btn btn-outline-light btn-sm"
@@ -105,6 +110,12 @@ async function logout() {
           <RouterLink class="card card-body text-decoration-none h-100" to="/units">
             <h2 class="h5">Units</h2>
             <p class="mb-0 text-muted">Manage unit numbers and status.</p>
+          </RouterLink>
+        </div>
+        <div class="col-md-4">
+          <RouterLink class="card card-body text-decoration-none h-100" to="/tenants">
+            <h2 class="h5">Tenants</h2>
+            <p class="mb-0 text-muted">Manage tenants and link their Telegram accounts.</p>
           </RouterLink>
         </div>
         <div class="col-md-4">
