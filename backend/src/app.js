@@ -42,6 +42,8 @@ export function createApp({
   pool,
   telegramLinkRepository,
   telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET,
+  telegramBotToken = process.env.TELEGRAM_BOT_TOKEN,
+  telegramMessageSender,
   billingPeriodRepository,
   meterReadingRepository,
   invoiceRepository,
@@ -172,7 +174,10 @@ export function createApp({
         telegramLinkRepository,
         pool,
         webhookSecret: telegramWebhookSecret,
-        maintenanceRequestRepository
+        maintenanceRequestRepository,
+        botToken: telegramBotToken,
+        messageSender: telegramMessageSender,
+        logger
       })
     );
   }

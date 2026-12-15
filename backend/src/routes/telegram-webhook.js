@@ -29,12 +29,16 @@ import {
   findTelegramMaintenanceRequests,
   formatTelegramMaintenanceDetail
 } from '../services/telegram-maintenance.js';
+import { sendTelegramMessage } from '../services/telegram-bot.js';
 
 export function createTelegramWebhookRouter({
   telegramLinkRepository,
   pool,
   webhookSecret,
-  maintenanceRequestRepository
+  maintenanceRequestRepository,
+  botToken,
+  messageSender = sendTelegramMessage,
+  logger
 }) {
   if (!telegramLinkRepository) {
     throw new Error('Telegram link repository is required');
@@ -44,6 +48,17 @@ export function createTelegramWebhookRouter({
 
   router.post('/', async (req, res, next) => {
     try {
+      if (botToken && !webhookSecret) {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'TELEGRAM_WEBHOOK_NOT_CONFIGURED',
+            message: 'Telegram webhook secret is not configured'
+          }
+        });
+      }
+
       if (
         webhookSecret &&
         !verifyTelegramWebhookSecret(
@@ -72,6 +87,49 @@ export function createTelegramWebhookRouter({
           }
         });
       }
+
+      const chat = req.body?.message?.chat;
+      if (
+        botToken &&
+        (
+          chat?.type !== 'private' ||
+          String(chat.id) !== String(parsed.telegramUserId)
+        )
+      ) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            ignored: true
+          },
+          error: null
+        });
+      }
+
+      const chatId = chat?.id;
+      const jsonResponse = res.json.bind(res);
+      res.json = (body) => {
+        const replyText =
+          body?.data?.replyText ||
+          body?.error?.message;
+        if (botToken && chatId && replyText) {
+          res.status(200);
+          void Promise.resolve()
+            .then(() => messageSender({
+              token: botToken,
+              chatId,
+              text: replyText
+            }))
+            .catch((error) => {
+              logger?.error('telegram_message_send_failed', {
+                requestId: req.requestId,
+                code: error.code || 'TELEGRAM_BOT_API_ERROR',
+                method: error.method,
+                status: error.status
+              });
+            });
+        }
+        return jsonResponse(body);
+      };
 
       if (parsed.command === 'start') {
         return res.status(200).json({

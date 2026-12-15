@@ -18,8 +18,11 @@ import { createMaintenanceRequestRepository } from './repositories/maintenance-r
 import { createMaintenanceNotificationRepository } from './repositories/maintenance-notification-repository.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
 import { createDashboardRepository } from './services/dashboard.js';
+import { configureTelegramWebhook } from './services/telegram-bot.js';
+import { createLogger } from './services/logger.js';
 
 const port = Number(process.env.PORT) || 3000;
+const logger = createLogger();
 const databasePool = createDatabasePool();
 const ownerRepository = createOwnerRepository(databasePool);
 const propertyRepository = createPropertyRepository(databasePool);
@@ -65,6 +68,7 @@ const app = createApp({
   pool: databasePool,
   telegramLinkRepository,
   telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET,
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
   billingPeriodRepository,
   meterReadingRepository,
   invoiceRepository,
@@ -80,7 +84,49 @@ const app = createApp({
 });
 
 const server = app.listen(port, () => {
-  console.log(`Backend listening on port ${port}`);
+  logger.info('backend_listening', { port });
+
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    logger.warn('telegram_bot_not_configured', {
+      code: 'TELEGRAM_BOT_TOKEN_MISSING'
+    });
+    return;
+  }
+
+  const externalUrl = process.env.RENDER_EXTERNAL_URL;
+  if (!externalUrl) {
+    logger.error('telegram_webhook_configuration_failed', {
+      code: 'RENDER_EXTERNAL_URL_MISSING'
+    });
+    return;
+  }
+
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    logger.error('telegram_webhook_configuration_failed', {
+      code: 'TELEGRAM_WEBHOOK_SECRET_MISSING'
+    });
+    return;
+  }
+
+  void configureTelegramWebhook({
+    token: botToken,
+    webhookUrl: `${externalUrl.replace(/\/+$/, '')}/api/telegram/webhook`,
+    secretToken: webhookSecret
+  })
+    .then(({ username }) => {
+      logger.info('telegram_webhook_configured', {
+        username: username || null
+      });
+    })
+    .catch((error) => {
+      logger.error('telegram_webhook_configuration_failed', {
+        code: error.code || 'TELEGRAM_WEBHOOK_CONFIGURATION_FAILED',
+        method: error.method,
+        status: error.status
+      });
+    });
 });
 
 function shutdown(signal) {

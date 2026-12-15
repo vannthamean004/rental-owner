@@ -39,10 +39,11 @@ function createTelegramLinkRepository() {
   };
 }
 
-function createAppForTest() {
+function createAppForTest(options = {}) {
   return createApp({
     telegramLinkRepository: createTelegramLinkRepository(),
-    telegramWebhookSecret: webhookSecret
+    telegramWebhookSecret: webhookSecret,
+    ...options
   });
 }
 
@@ -101,6 +102,84 @@ test('/start returns linking instructions', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.body.success, true);
   assert.match(response.body.data.replyText, /\/link/);
+});
+
+test('bot sends command replies to the Telegram private chat', async () => {
+  const sentMessages = [];
+  const response = await request(createAppForTest({
+    telegramBotToken: '123456:test-token',
+    telegramMessageSender: async (message) => {
+      sentMessages.push(message);
+    }
+  }))
+    .post('/api/telegram/webhook')
+    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .send({
+      message: {
+        text: '/start',
+        from: { id: 123456 },
+        chat: { id: 123456, type: 'private' }
+      }
+    });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(sentMessages, [{
+    token: '123456:test-token',
+    chatId: 123456,
+    text: 'Welcome. Send /link <12-character-code> to link your Telegram account.'
+  }]);
+});
+
+test('bot acknowledges invalid link codes without asking Telegram to retry', async () => {
+  const sentMessages = [];
+  const response = await request(createAppForTest({
+    telegramBotToken: '123456:test-token',
+    telegramMessageSender: async (message) => {
+      sentMessages.push(message);
+    }
+  }))
+    .post('/api/telegram/webhook')
+    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .send({
+      message: {
+        text: '/link EXPIRED12345',
+        from: { id: 123456 },
+        chat: { id: 123456, type: 'private' }
+      }
+    });
+
+  assert.equal(response.status, 200);
+  assert.equal(sentMessages[0].text, 'Link code has expired.');
+});
+
+test('bot ignores group messages to keep tenant data private', async () => {
+  const sentMessages = [];
+  const app = createAppForTest({
+    telegramBotToken: '123456:test-token',
+    telegramMessageSender: async (message) => {
+      sentMessages.push(message);
+    },
+    pool: {
+      async query() {
+        throw new Error('group messages must not query tenant data');
+      }
+    }
+  });
+
+  const response = await request(app)
+    .post('/api/telegram/webhook')
+    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .send({
+      message: {
+        text: '/lease',
+        from: { id: 123456 },
+        chat: { id: -987654, type: 'supergroup' }
+      }
+    });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.data, { ignored: true });
+  assert.deepEqual(sentMessages, []);
 });
 
 test('/link with valid code consumes link', async () => {
