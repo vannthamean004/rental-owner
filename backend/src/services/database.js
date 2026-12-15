@@ -8,7 +8,10 @@ export function createDatabasePool() {
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     ssl: process.env.DB_SSL === 'true'
-      ? { rejectUnauthorized: false }
+      ? {
+          rejectUnauthorized: false,
+          allowPublicKeyRetrieval: true
+        }
       : undefined,
     waitForConnections: true,
     connectionLimit: 10
