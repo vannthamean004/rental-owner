@@ -1,0 +1,54 @@
+batch_id: "M8"
+completed_tasks: ["T083", "T084", "T085", "T086", "T087"]
+blocked_tasks: []
+files_changed:
+  M8:
+    - file: "vercel.json"
+      change_type: "created"
+      description: "Added Vercel frontend deployment configuration"
+    - file: "backend/src/app.js"
+      change_type: "modified"
+      description: "Added security headers and request logging"
+    - file: "backend/src/middleware/require-owner.js"
+      change_type: "modified"
+      description: "Added production CSRF enforcement"
+    - file: "backend/src/services/session.js"
+      change_type: "modified"
+      description: "Added cross-origin production cookies"
+    - file: "backend/src/server.js"
+      change_type: "modified"
+      description: "Added graceful shutdown"
+    - file: "database/src/migrate-cli.js"
+      change_type: "created"
+      description: "Added migration command entrypoint"
+    - file: "docs/PRODUCTION-DEPLOYMENT.md"
+      change_type: "created"
+      description: "Added deployment backup and rollback runbook"
+    - file: "docs/M8-SMOKE-TEST.md"
+      change_type: "created"
+      description: "Added M8 production smoke checklist"
+traceability:
+  - requirement: "FR-8 Security and deployment"
+    plan_item: "M8.1,M8.2,M8.3,M8.4,M8.5"
+    task: "T083-T087"
+    files:
+      - "vercel.json"
+      - "render.yaml"
+      - "backend/src/app.js"
+      - "backend/src/middleware/require-owner.js"
+      - "backend/src/services/session.js"
+      - "backend/src/server.js"
+      - "database/src/migrate-cli.js"
+      - "docs/PRODUCTION-DEPLOYMENT.md"
+      - "docs/M8-SMOKE-TEST.md"
+    status: "completed"
+protocol_violation: false
+errors: []
+warnings: []
+test_results:
+  M8:
+    command: "npm test --workspace=@rental-owner/backend"
+    passed: 260
+    failed: 0
+    skipped: 0
+    failures: []

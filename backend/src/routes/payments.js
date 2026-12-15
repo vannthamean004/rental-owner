@@ -1,0 +1,261 @@
+import { Router } from 'express';
+import { PaymentRepositoryError } from '../repositories/payment-repository.js';
+import { AbaPayWayError, createAbaPayWayRequest } from '../services/aba-payway.js';
+import { PaymentTransitionError } from '../services/payment-transition.js';
+
+function paymentErrorResponse(res, error) {
+  if (
+    !(error instanceof PaymentRepositoryError) &&
+    !(error instanceof AbaPayWayError) &&
+    !(error instanceof PaymentTransitionError)
+  ) {
+    return null;
+  }
+
+  if (
+    error.code === 'VALIDATION_ERROR' ||
+    error.code === 'PAYMENT_AMOUNT_MISMATCH'
+  ) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      error: {
+        code: error.code,
+        message: error.message
+      }
+    });
+  }
+
+  if (error.code === 'NOT_FOUND') {
+    return res.status(404).json({
+      success: false,
+      data: null,
+      error: {
+        code: 'NOT_FOUND',
+        message: error.message
+      }
+    });
+  }
+
+  if (
+    error.code === 'FORBIDDEN' ||
+    error.code === 'INVOICE_ALREADY_PAID' ||
+    error.code === 'INVALID_PAYMENT_TRANSITION'
+  ) {
+    return res.status(409).json({
+      success: false,
+      data: null,
+      error: {
+        code: error.code,
+        message: error.message
+      }
+    });
+  }
+
+  if (error.code === 'DUPLICATE_PAYMENT') {
+    return res.status(409).json({
+      success: false,
+      data: null,
+      error: {
+        code: 'DUPLICATE_PAYMENT',
+        message: error.message
+      }
+    });
+  }
+
+  if (error.code === 'PAYWAY_CONFIGURATION_ERROR') {
+    return res.status(503).json({
+      success: false,
+      data: null,
+      error: {
+        code: 'PAYWAY_CONFIGURATION_ERROR',
+        message: error.message
+      }
+    });
+  }
+
+  return null;
+}
+
+export function createPaymentRouter({
+  paymentRepository,
+  invoiceRepository,
+  paymentTransitionService
+}) {
+  if (!paymentRepository) {
+    throw new Error('Payment repository is required');
+  }
+
+  const router = Router();
+
+  router.get('/', async (req, res, next) => {
+    try {
+      const payments =
+        await paymentRepository.listByOwner(req.ownerId);
+      res.status(200).json({
+        success: true,
+        data: { payments },
+        error: null
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:id/confirm', async (req, res, next) => {
+    try {
+      if (!paymentTransitionService) {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_TRANSITION_UNAVAILABLE',
+            message: 'Payment transition service is unavailable'
+          }
+        });
+      }
+      const payment =
+        await paymentTransitionService.confirmManually(
+          req.ownerId,
+          req.params.id,
+          req.body?.evidence
+        );
+      res.status(200).json({
+        success: true,
+        data: { payment },
+        error: null
+      });
+    } catch (error) {
+      const response = paymentErrorResponse(res, error);
+      if (response) return response;
+      next(error);
+    }
+  });
+
+  router.get('/:id', async (req, res, next) => {
+    try {
+      const payment =
+        await paymentRepository.findByOwner(
+          req.ownerId,
+          req.params.id
+        );
+      if (!payment) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Payment not found'
+          }
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: { payment },
+        error: null
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/create', async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const invoiceId = Number(body.invoiceId);
+      const amount = Number(body.amount);
+
+      if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'A valid invoice ID is required'
+          }
+        });
+      }
+
+      let invoice = null;
+      if (invoiceRepository) {
+        invoice =
+          await invoiceRepository.findByOwner(
+            req.ownerId,
+            invoiceId
+          );
+        if (!invoice) {
+          return res.status(404).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Invoice not found'
+            }
+          });
+        }
+        if (invoice.status === 'paid') {
+          return res.status(409).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'INVOICE_ALREADY_PAID',
+              message: 'Invoice is already paid'
+            }
+          });
+        }
+        if (amount !== invoice.totalAmount) {
+          return res.status(400).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'PAYMENT_AMOUNT_MISMATCH',
+              message: 'Payment amount must match invoice total'
+            }
+          });
+        }
+      }
+
+      const abaRequest = createAbaPayWayRequest({
+        invoiceId,
+        amount,
+        merchantId: process.env.ABA_PAYWAY_MERCHANT_ID,
+        apiKey: process.env.ABA_PAYWAY_API_KEY,
+        callbackUrl: process.env.ABA_PAYWAY_CALLBACK_URL,
+        returnUrl: process.env.ABA_PAYWAY_RETURN_URL
+      });
+
+      const payment =
+        await paymentRepository.create(
+          req.ownerId,
+          {
+            invoiceId,
+            amount,
+            method: 'aba-payway',
+            provider: 'aba-payway',
+            providerReference:
+              abaRequest.providerReference
+          }
+        );
+
+      res.status(201).json({
+        success: true,
+        data: {
+          payment,
+          redirectUrl: abaRequest.redirectUrl,
+          providerReference:
+            abaRequest.providerReference
+        },
+        error: null
+      });
+    } catch (error) {
+      const response = paymentErrorResponse(res, error);
+      if (response) {
+        return response;
+      }
+      next(error);
+    }
+  });
+
+  return router;
+}

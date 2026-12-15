@@ -1,0 +1,96 @@
+export class OwnerRepositoryError extends Error {
+  constructor(code, message, cause) {
+    super(message, { cause });
+    this.name = 'OwnerRepositoryError';
+    this.code = code;
+  }
+}
+
+export function createOwnerRepository(pool) {
+  if (!pool || typeof pool.query !== 'function') {
+    throw new Error('A MySQL pool is required');
+  }
+
+  function normalizeOwner(row) {
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: Number(row.id),
+      name: row.name,
+      email: row.email,
+      passwordHash: row.password_hash,
+      phone: row.phone,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  }
+
+  return {
+    async create({ name, email, passwordHash, phone = null }) {
+      if (!name || !email || !passwordHash) {
+        throw new OwnerRepositoryError(
+          'VALIDATION_ERROR',
+          'Name, email and password hash are required'
+        );
+      }
+
+      try {
+        const [result] = await pool.query(
+          `INSERT INTO owners
+           (name, email, password_hash, phone, status)
+           VALUES (?, ?, ?, ?, 'active')`,
+          [name, email, passwordHash, phone]
+        );
+
+        return this.findById(result.insertId);
+      } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+          throw new OwnerRepositoryError(
+            'EMAIL_EXISTS',
+            'An owner with this email already exists',
+            error
+          );
+        }
+
+        throw error;
+      }
+    },
+
+    async findByEmail(email) {
+      if (!email) {
+        return null;
+      }
+
+      const [rows] = await pool.query(
+        `SELECT id, name, email, password_hash, phone, status,
+                created_at, updated_at
+         FROM owners
+         WHERE email = ? AND deleted_at IS NULL
+         LIMIT 1`,
+        [email]
+      );
+
+      return normalizeOwner(rows[0]);
+    },
+
+    async findById(id) {
+      if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        return null;
+      }
+
+      const [rows] = await pool.query(
+        `SELECT id, name, email, password_hash, phone, status,
+                created_at, updated_at
+         FROM owners
+         WHERE id = ? AND deleted_at IS NULL
+         LIMIT 1`,
+        [Number(id)]
+      );
+
+      return normalizeOwner(rows[0]);
+    }
+  };
+}

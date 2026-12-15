@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS buildings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  property_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  floor_count SMALLINT UNSIGNED NULL,
+  status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at TIMESTAMP NULL,
+  PRIMARY KEY (id),
+  KEY idx_buildings_property_id (property_id),
+  CONSTRAINT fk_buildings_property
+    FOREIGN KEY (property_id) REFERENCES properties(id)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,189 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import PaymentsView from '../src/views/PaymentsView.vue';
+import * as paymentApi from '../src/services/payment-api.js';
+import * as invoiceApi from '../src/services/invoice-api.js';
+
+function createPaymentsApp() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/payments',
+        component: PaymentsView
+      },
+      {
+        path: '/dashboard',
+        component: { template: '<h1>Dashboard</h1>' }
+      }
+    ]
+  });
+  const app = createApp(PaymentsView);
+  app.use(router);
+  return { app, router };
+}
+
+describe('payments view', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('loads and displays payments', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([
+      {
+        id: 1,
+        invoiceId: 1,
+        amount: 300000,
+        provider: 'aba-payway',
+        providerReference: 'ABA-1-1',
+        status: 'pending'
+      }
+    ]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([
+      {
+        id: 1,
+        invoiceNumber: 'INV-2026-001',
+        totalAmount: 300000,
+        status: 'pending'
+      }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('ABA-1-1');
+    });
+    expect(host.textContent).toContain('300000');
+    expect(host.textContent).toContain('pending');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('creates a payment for the selected invoice', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([
+      {
+        id: 1,
+        invoiceNumber: 'INV-2026-001',
+        totalAmount: 300000,
+        status: 'pending'
+      }
+    ]);
+    const createSpy = vi.spyOn(paymentApi, 'createPayment')
+      .mockResolvedValue({
+        payment: { id: 1 },
+        providerReference: 'ABA-1-1'
+      });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#payment-invoice')).not.toBeNull();
+    });
+    host.querySelector('#payment-invoice').value = '1';
+    host.querySelector('#payment-invoice').dispatchEvent(
+      new Event('change', { bubbles: true })
+    );
+    host.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await vi.waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith({
+        invoiceId: 1,
+        amount: 300000
+      });
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('shows receipt status and manually confirms a payment', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([
+      {
+        id: 1,
+        invoiceId: 1,
+        amount: 300000,
+        provider: 'aba-payway',
+        providerReference: 'ABA-1-1',
+        status: 'processing',
+        receiptNumber: null
+      }
+    ]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([
+      {
+        id: 1,
+        invoiceNumber: 'INV-2026-001',
+        totalAmount: 300000,
+        status: 'pending'
+      }
+    ]);
+    vi.spyOn(window, 'prompt').mockReturnValue('Bank receipt 123');
+    vi.spyOn(paymentApi, 'confirmPayment')
+      .mockResolvedValue({
+        id: 1,
+        status: 'paid',
+        receiptNumber: 'RCT-1-001'
+      });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('processing');
+    });
+    const confirmButton = Array.from(host.querySelectorAll('button'))
+      .find((button) =>
+        button.textContent.includes('Confirm manually')
+      );
+    confirmButton.dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+
+    await vi.waitFor(() => {
+      expect(paymentApi.confirmPayment)
+        .toHaveBeenCalledWith(1, 'Bank receipt 123');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('shows API errors', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockRejectedValue(
+      new Error('Unable to load payments')
+    );
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Unable to load payments');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+});

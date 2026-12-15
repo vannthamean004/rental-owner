@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import BillingPeriodsView from '../src/views/BillingPeriodsView.vue';
+import * as billingPeriodApi from
+  '../src/services/billing-period-api.js';
+import * as leaseApi from '../src/services/lease-api.js';
+
+function createBillingPeriodsApp() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/billing-periods',
+        component: BillingPeriodsView
+      },
+      {
+        path: '/dashboard',
+        component: { template: '<h1>Dashboard</h1>' }
+      }
+    ]
+  });
+  const app = createApp(BillingPeriodsView);
+  app.use(router);
+  return { app, router };
+}
+
+describe('billing periods view', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('loads and displays billing periods', async () => {
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([
+      {
+        id: 1,
+        leaseId: 1,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        dueDate: '2026-02-05',
+        status: 'draft'
+      }
+    ]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 1, unitId: 1 }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createBillingPeriodsApp();
+    app.mount(host);
+    await router.push('/billing-periods');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('2026-01-01');
+    });
+    expect(host.textContent).toContain('2026-02-05');
+    expect(host.textContent).toContain('draft');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('shows API errors', async () => {
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockRejectedValue(
+      new Error('Unable to load billing periods')
+    );
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createBillingPeriodsApp();
+    app.mount(host);
+    await router.push('/billing-periods');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain(
+        'Unable to load billing periods'
+      );
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('creates a billing period', async () => {
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 1, unitId: 1 }
+    ]);
+    const createSpy =
+      vi.spyOn(billingPeriodApi, 'createBillingPeriod')
+        .mockResolvedValue({
+          id: 1,
+          leaseId: 1,
+          periodStart: '2026-03-01',
+          periodEnd: '2026-03-31',
+          dueDate: '2026-04-05',
+          status: 'draft'
+        });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createBillingPeriodsApp();
+    app.mount(host);
+    await router.push('/billing-periods');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#billing-lease')).not.toBeNull();
+    });
+    host.querySelector('#billing-period-start').value = '2026-03-01';
+    host.querySelector('#billing-period-start').dispatchEvent(
+      new Event('input')
+    );
+    host.querySelector('#billing-period-end').value = '2026-03-31';
+    host.querySelector('#billing-period-end').dispatchEvent(
+      new Event('input')
+    );
+    host.querySelector('#billing-due-date').value = '2026-04-05';
+    host.querySelector('#billing-due-date').dispatchEvent(
+      new Event('input')
+    );
+    host.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await vi.waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith({
+        leaseId: 1,
+        periodStart: '2026-03-01',
+        periodEnd: '2026-03-31',
+        dueDate: '2026-04-05',
+        status: 'draft'
+      });
+    });
+
+    app.unmount();
+    host.remove();
+  });
+});

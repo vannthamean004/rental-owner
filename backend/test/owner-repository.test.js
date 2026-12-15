@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createOwnerRepository,
+  OwnerRepositoryError
+} from '../src/repositories/owner-repository.js';
+
+function createFakePool(initialOwner = null) {
+  const owners = initialOwner ? [initialOwner] : [];
+  let nextId = 1;
+
+  return {
+    owners,
+    async query(sql, values = []) {
+      if (sql.includes('INSERT INTO owners')) {
+        const [name, email, passwordHash, phone] = values;
+        if (owners.some((owner) => owner.email === email)) {
+          const duplicateError = new Error('Duplicate email');
+          duplicateError.code = 'ER_DUP_ENTRY';
+          throw duplicateError;
+        }
+
+        const owner = {
+          id: nextId++,
+          name,
+          email,
+          password_hash: passwordHash,
+          phone,
+          status: 'active',
+          created_at: new Date(),
+          updated_at: new Date(),
+          deleted_at: null
+        };
+        owners.push(owner);
+        return [{ insertId: owner.id }];
+      }
+
+      if (sql.includes('WHERE email = ?')) {
+        const owner = owners.find((item) => item.email === values[0]);
+        return [[owner].filter(Boolean)];
+      }
+
+      if (sql.includes('WHERE id = ?')) {
+        const owner = owners.find((item) => item.id === Number(values[0]));
+        return [[owner].filter(Boolean)];
+      }
+
+      return [[]];
+    }
+  };
+}
+
+test('createOwner stores an owner and returns normalized data', async () => {
+  const pool = createFakePool();
+  const repository = createOwnerRepository(pool);
+
+  const owner = await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash',
+    phone: '012345678'
+  });
+
+  assert.equal(owner.id, 1);
+  assert.equal(owner.email, 'owner@example.com');
+  assert.equal(owner.passwordHash, 'scrypt$hash');
+  assert.equal(owner.status, 'active');
+});
+
+test('findByEmail finds an owner by email', async () => {
+  const pool = createFakePool();
+  const repository = createOwnerRepository(pool);
+  await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash'
+  });
+
+  const owner = await repository.findByEmail('owner@example.com');
+
+  assert.equal(owner.name, 'Owner One');
+  assert.equal(owner.passwordHash, 'scrypt$hash');
+  assert.equal(await repository.findByEmail('missing@example.com'), null);
+});
+
+test('findById finds an owner by id', async () => {
+  const pool = createFakePool();
+  const repository = createOwnerRepository(pool);
+  await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash'
+  });
+
+  assert.equal((await repository.findById(1)).email, 'owner@example.com');
+  assert.equal(await repository.findById(999), null);
+  assert.equal(await repository.findById('invalid'), null);
+});
+
+test('duplicate email returns EMAIL_EXISTS', async () => {
+  const pool = createFakePool();
+  const repository = createOwnerRepository(pool);
+  await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash'
+  });
+
+  await assert.rejects(
+    repository.create({
+      name: 'Owner Two',
+      email: 'owner@example.com',
+      passwordHash: 'scrypt$other'
+    }),
+    (error) =>
+      error instanceof OwnerRepositoryError &&
+      error.code === 'EMAIL_EXISTS'
+  );
+});
+
+test('create rejects missing required fields', async () => {
+  const repository = createOwnerRepository(createFakePool());
+
+  await assert.rejects(
+    repository.create({
+      name: '',
+      email: 'owner@example.com',
+      passwordHash: 'scrypt$hash'
+    }),
+    (error) =>
+      error instanceof OwnerRepositoryError &&
+      error.code === 'VALIDATION_ERROR'
+  );
+});

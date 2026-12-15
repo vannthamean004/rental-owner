@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: rental-owner-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SESSION_MAX_AGE_MS
+        value: 3600000
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: ABA_PAYWAY_MERCHANT_ID
+        sync: false
+      - key: ABA_PAYWAY_API_KEY
+        sync: false
+      - key: ABA_PAYWAY_PUBLIC_KEY
+        sync: false
+      - key: ABA_PAYWAY_CALLBACK_URL
+        sync: false
+      - key: ABA_PAYWAY_RETURN_URL
+        sync: false

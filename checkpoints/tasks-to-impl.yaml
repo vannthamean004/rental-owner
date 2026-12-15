@@ -1,0 +1,466 @@
+metadata:
+  generated: "2026"
+  source_tasks: "docs/TASKS.md"
+  last_updated: "2026"
+
+summary:
+  total_tasks: 87
+  completed_tasks: 87
+  in_progress_tasks: 0
+  pending_tasks: 0
+  completion_percentage: 100.0
+
+tasks:
+  - task_id: "T083-T087"
+    description: "Complete M8 production readiness configuration and runbook"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "vercel.json"
+          change_type: "created"
+          description: "Added Vercel frontend build and SPA routing configuration"
+        - file: "backend/src/app.js"
+          change_type: "modified"
+          description: "Added security headers and structured request logging"
+        - file: "backend/src/middleware/require-owner.js"
+          change_type: "modified"
+          description: "Added production CSRF enforcement"
+        - file: "backend/src/server.js"
+          change_type: "modified"
+          description: "Added graceful shutdown"
+        - file: "database/src/migrate-cli.js"
+          change_type: "created"
+          description: "Added database migration CLI entrypoint"
+        - file: "docs/PRODUCTION-DEPLOYMENT.md"
+          change_type: "created"
+          description: "Added deployment backup and rollback runbook"
+        - file: "backend/test/m8-production.test.js"
+          change_type: "created"
+          description: "Added production security and header tests"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 260
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "M8 production security tests pass; database 8 tests pass; audit 0 vulnerabilities."
+  - task_id: "T072"
+    description: "Run M5 smoke validation and document results"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "docs/M5-SMOKE-TEST.md"
+          changes:
+            - line_start: 1
+              line_end: 160
+              change_type: "created"
+              description: "Documented M5 automated and manual smoke checks"
+        - file: "docs/TASKS.md"
+          changes:
+            - line_start: 438
+              line_end: 452
+              change_type: "modified"
+              description: "Marked T072 and M5 completion items complete"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test && npm run lint && npm run build && npm audit"
+        passed: 293
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "48 frontend, 239 backend, and 6 database tests passed; lint/build passed; audit found 0 vulnerabilities."
+
+  - task_id: "T071"
+    description: "Add M5 owner and tenant payment isolation tests"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/test/m5-payment-isolation.test.js"
+          changes:
+            - line_start: 1
+              line_end: 340
+              change_type: "created"
+              description: "Added owner, webhook, duplicate, and Telegram tenant isolation coverage"
+        - file: "backend/src/app.js"
+          changes:
+            - line_start: 1
+              line_end: 170
+              change_type: "verified"
+              description: "Verified owner middleware and payment webhook/public route separation"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 239
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Cross-owner and unsigned/duplicate webhook isolation tests pass."
+
+  - task_id: "T070"
+    description: "Add owner receipt status UI and manual confirmation action"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/services/payment-api.js"
+          changes:
+            - line_start: 35
+              line_end: 80
+              change_type: "modified"
+              description: "Added owner manual confirmation API call"
+        - file: "frontend/src/views/PaymentsView.vue"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "modified"
+              description: "Added payment status badges, receipt column, and confirmation action"
+        - file: "frontend/test/payments.test.js"
+          changes:
+            - line_start: 110
+              line_end: 180
+              change_type: "modified"
+              description: "Added receipt status and manual confirmation UI test"
+        - file: "backend/src/repositories/payment-repository.js"
+          changes:
+            - line_start: 120
+              line_end: 190
+              change_type: "modified"
+              description: "Joined receipt status into owner payment list and detail"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/frontend"
+        passed: 48
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Frontend build passed and backend suite remains green."
+
+  - task_id: "T069"
+    description: "Create receipt repository, service, and Telegram payment lookup"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "database/migrations/015_receipts.sql"
+          changes:
+            - line_start: 1
+              line_end: 40
+              change_type: "created"
+              description: "Added itemized receipt persistence table"
+        - file: "backend/src/repositories/receipt-repository.js"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "created"
+              description: "Added idempotent paid-payment receipt storage"
+        - file: "backend/src/services/receipt.js"
+          changes:
+            - line_start: 1
+              line_end: 100
+              change_type: "created"
+              description: "Added receipt number and itemized formatting"
+        - file: "backend/src/services/telegram-payments.js"
+          changes:
+            - line_start: 1
+              line_end: 150
+              change_type: "created"
+              description: "Added linked-tenant Telegram payment lookup"
+        - file: "backend/src/routes/telegram-webhook.js"
+          changes:
+            - line_start: 120
+              line_end: 220
+              change_type: "modified"
+              description: "Added /payments Telegram command"
+        - file: "backend/test/receipt.test.js"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "created"
+              description: "Added receipt generation and repository tests"
+        - file: "backend/test/telegram-payments.test.js"
+          changes:
+            - line_start: 1
+              line_end: 150
+              change_type: "created"
+              description: "Added Telegram /payments isolation tests"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 234
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Receipt and Telegram payment tests pass; migration suite passes."
+
+  - task_id: "T068"
+    description: "Connect verified webhook and manual confirmation to payment and invoice states"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/src/services/payment-transition.js"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "created"
+              description: "Added verified webhook and owner manual transition orchestration"
+        - file: "backend/src/routes/payments.js"
+          changes:
+            - line_start: 80
+              line_end: 180
+              change_type: "modified"
+              description: "Added protected manual confirmation endpoint"
+        - file: "backend/src/routes/payment-webhook.js"
+          changes:
+            - line_start: 90
+              line_end: 150
+              change_type: "modified"
+              description: "Applied verified transition after webhook registration"
+        - file: "database/migrations/014_payment_confirmation_audit.sql"
+          changes:
+            - line_start: 1
+              line_end: 30
+              change_type: "created"
+              description: "Added manual confirmation evidence audit table"
+        - file: "backend/test/payment-transition.test.js"
+          changes:
+            - line_start: 1
+              line_end: 130
+              change_type: "created"
+              description: "Added webhook and manual transition tests"
+        - file: "backend/test/manual-payment-confirmation.test.js"
+          changes:
+            - line_start: 1
+              line_end: 140
+              change_type: "created"
+              description: "Added protected manual confirmation route tests"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 226
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Webhook and manual transition tests pass; migration suite passes."
+
+  - task_id: "T067"
+    description: "Create signed ABA PayWay webhook and replay protection"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/src/routes/payment-webhook.js"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "created"
+              description: "Added signed ABA PayWay public webhook route"
+        - file: "backend/src/repositories/payment-webhook-repository.js"
+          changes:
+            - line_start: 1
+              line_end: 130
+              change_type: "created"
+              description: "Added webhook event persistence and idempotency repository"
+        - file: "backend/src/app.js"
+          changes:
+            - line_start: 20
+              line_end: 55
+              change_type: "modified"
+              description: "Mounted public ABA PayWay webhook route"
+        - file: "backend/src/server.js"
+          changes:
+            - line_start: 10
+              line_end: 60
+              change_type: "modified"
+              description: "Wired webhook repository and API key"
+        - file: "backend/test/payment-webhook.test.js"
+          changes:
+            - line_start: 1
+              line_end: 180
+              change_type: "created"
+              description: "Added signature, replay, and payload mismatch tests"
+        - file: "backend/test/payment-webhook-repository.test.js"
+          changes:
+            - line_start: 1
+              line_end: 160
+              change_type: "created"
+              description: "Added webhook repository lifecycle tests"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 220
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Webhook signature, replay, payload hash, and event lifecycle tests pass."
+
+  - task_id: "T066"
+    description: "Create protected payment create/status API and owner payments UI"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/src/routes/payments.js"
+          changes:
+            - line_start: 1
+              line_end: 229
+              change_type: "modified"
+              description: "Owner-protected payment create, list, and status routes"
+        - file: "backend/src/app.js"
+          changes:
+            - line_start: 145
+              line_end: 158
+              change_type: "modified"
+              description: "Mounted payment routes with owner middleware"
+        - file: "frontend/src/views/PaymentsView.vue"
+          changes:
+            - line_start: 1
+              line_end: 142
+              change_type: "modified"
+              description: "Payment creation and payment list UI"
+        - file: "frontend/src/router.js"
+          changes:
+            - line_start: 1
+              line_end: 82
+              change_type: "modified"
+              description: "Registered payments route and removed duplicate import"
+        - file: "frontend/src/views/DashboardView.vue"
+          changes:
+            - line_start: 70
+              line_end: 90
+              change_type: "modified"
+              description: "Added Payments dashboard entry"
+        - file: "frontend/test/payments.test.js"
+          changes:
+            - line_start: 1
+              line_end: 130
+              change_type: "created"
+              description: "Added payment UI load, create, and error tests"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --workspace=@rental-owner/backend"
+        passed: 213
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Backend payment API tests pass; frontend 47 tests pass and Vite build succeeds."
+
+pending_tasks: []
+
+untracked_changes: []
+
+traceability_chain:
+  - chain_id: "TRACE-M8"
+    requirement: "FR-8 Security and deployment"
+    plan_phase: "M8"
+    plan_item: "M8.1-M8.5"
+    tasks: ["T083", "T084", "T085", "T086", "T087"]
+    files:
+      - "vercel.json"
+      - "render.yaml"
+      - "backend/src/app.js"
+      - "backend/src/middleware/require-owner.js"
+      - "backend/src/services/session.js"
+      - "backend/src/server.js"
+      - "database/src/migrate-cli.js"
+      - "docs/PRODUCTION-DEPLOYMENT.md"
+      - "docs/M8-SMOKE-TEST.md"
+    status: "complete"
+  - chain_id: "TRACE-T072"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.1,M5.2,M5.3,M5.4,M5.5,M5.6,M5.7"
+    tasks: ["T072"]
+    files:
+      - "docs/M5-SMOKE-TEST.md"
+      - "docs/TASKS.md"
+    status: "complete"
+  - chain_id: "TRACE-T071"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.7"
+    tasks: ["T071"]
+    files:
+      - "backend/test/m5-payment-isolation.test.js"
+      - "backend/src/app.js"
+      - "backend/test/payment-webhook.test.js"
+    status: "complete"
+  - chain_id: "TRACE-T070"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.5,M5.6"
+    tasks: ["T070"]
+    files:
+      - "frontend/src/services/payment-api.js"
+      - "frontend/src/views/PaymentsView.vue"
+      - "frontend/test/payments.test.js"
+      - "backend/src/repositories/payment-repository.js"
+      - "backend/src/routes/telegram-webhook.js"
+      - "backend/test/telegram-payments.test.js"
+    status: "complete"
+  - chain_id: "TRACE-T069"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.6"
+    tasks: ["T069"]
+    files:
+      - "database/migrations/015_receipts.sql"
+      - "backend/src/repositories/receipt-repository.js"
+      - "backend/src/services/receipt.js"
+      - "backend/src/services/telegram-payments.js"
+      - "backend/src/routes/telegram-webhook.js"
+      - "backend/test/receipt.test.js"
+      - "backend/test/telegram-payments.test.js"
+    status: "complete"
+  - chain_id: "TRACE-T068"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.3,M5.4"
+    tasks: ["T068"]
+    files:
+      - "backend/src/services/payment-transition.js"
+      - "backend/src/routes/payments.js"
+      - "backend/src/routes/payment-webhook.js"
+      - "backend/src/repositories/payment-repository.js"
+      - "backend/src/repositories/invoice-repository.js"
+      - "database/migrations/014_payment_confirmation_audit.sql"
+      - "backend/test/payment-transition.test.js"
+      - "backend/test/manual-payment-confirmation.test.js"
+    status: "complete"
+  - chain_id: "TRACE-T067"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.3"
+    tasks: ["T067"]
+    files:
+      - "backend/src/routes/payment-webhook.js"
+      - "backend/src/repositories/payment-webhook-repository.js"
+      - "backend/src/services/aba-payway.js"
+      - "backend/src/app.js"
+      - "backend/src/server.js"
+      - "backend/test/payment-webhook.test.js"
+      - "backend/test/payment-webhook-repository.test.js"
+    status: "complete"
+  - chain_id: "TRACE-T066"
+    requirement: "FR-4 Payments"
+    plan_phase: "M5"
+    plan_item: "M5.2"
+    tasks: ["T066"]
+    files:
+      - "backend/src/routes/payments.js"
+      - "backend/src/app.js"
+      - "frontend/src/views/PaymentsView.vue"
+      - "frontend/src/services/payment-api.js"
+      - "frontend/src/router.js"
+      - "frontend/test/payments.test.js"
+    status: "complete"
+
+validation:
+  passed: true
+  errors: []
+  warnings: []
+  blocking_issues: []

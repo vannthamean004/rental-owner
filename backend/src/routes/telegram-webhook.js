@@ -1,0 +1,451 @@
+import { Router } from 'express';
+import {
+  parseTelegramCommand,
+  telegramLinkPromptResponse,
+  telegramStartResponse,
+  verifyTelegramWebhookSecret
+} from '../services/telegram-api.js';
+import {
+  TelegramLinkError,
+  validateTelegramLinkCodeFormat
+} from '../services/telegram-link.js';
+import {
+  TelegramLeaseError,
+  findTelegramLease,
+  formatTelegramLeaseDetail
+} from '../services/telegram-lease.js';
+import {
+  TelegramBillsError,
+  findTelegramInvoices,
+  formatTelegramBillsDetail
+} from '../services/telegram-bills.js';
+import {
+  TelegramPaymentsError,
+  findTelegramPayments,
+  formatTelegramPaymentsDetail
+} from '../services/telegram-payments.js';
+import {
+  TelegramMaintenanceError,
+  findTelegramMaintenanceRequests,
+  formatTelegramMaintenanceDetail
+} from '../services/telegram-maintenance.js';
+
+export function createTelegramWebhookRouter({
+  telegramLinkRepository,
+  pool,
+  webhookSecret,
+  maintenanceRequestRepository
+}) {
+  if (!telegramLinkRepository) {
+    throw new Error('Telegram link repository is required');
+  }
+
+  const router = Router();
+
+  router.post('/', async (req, res, next) => {
+    try {
+      if (
+        webhookSecret &&
+        !verifyTelegramWebhookSecret(
+          req.get('x-telegram-bot-api-secret-token'),
+          webhookSecret
+        )
+      ) {
+        return res.status(401).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVALID_TELEGRAM_WEBHOOK_SECRET',
+            message: 'Telegram webhook secret is invalid'
+          }
+        });
+      }
+
+      const parsed = parseTelegramCommand(req.body);
+      if (!parsed.telegramUserId) {
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVALID_TELEGRAM_UPDATE',
+            message: 'Telegram update is missing a valid user'
+          }
+        });
+      }
+
+      if (parsed.command === 'start') {
+        return res.status(200).json({
+          success: true,
+          data: {
+            telegramUserId: parsed.telegramUserId,
+            replyText: telegramStartResponse()
+          },
+          error: null
+        });
+      }
+
+      if (parsed.command === 'link') {
+        if (!parsed.argument) {
+          return res.status(400).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'INVALID_LINK_CODE',
+              message: telegramLinkPromptResponse()
+            }
+          });
+        }
+
+        try {
+          validateTelegramLinkCodeFormat(parsed.argument);
+          const linked = await telegramLinkRepository.consume(
+            0,
+            parsed.argument,
+            parsed.telegramUserId
+          );
+
+          return res.status(200).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: linked.tenantId,
+              replyText: 'Telegram account linked successfully.'
+            },
+            error: null
+          });
+        } catch (error) {
+          const code =
+            error instanceof TelegramLinkError ||
+            error.code
+              ? error.code
+              : 'INVALID_LINK_CODE';
+          const message =
+            code === 'LINK_CODE_EXPIRED'
+              ? 'Link code has expired.'
+              : code === 'LINK_CODE_REUSED'
+                ? 'Link code has already been used.'
+                : code === 'LINK_CODE_REVOKED'
+                  ? 'Link code has been revoked.'
+                  : code === 'TELEGRAM_ACCOUNT_LINKED'
+                    ? 'Telegram account is already linked to another tenant.'
+                    : 'Link code is invalid.';
+
+          return res.status(
+            code === 'TELEGRAM_ACCOUNT_LINKED'
+              ? 409
+              : 400
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message
+            }
+          });
+        }
+      }
+
+      if (
+        parsed.command === 'maintenance_status'
+      ) {
+        if (!pool) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'MAINTENANCE_SERVICE_UNAVAILABLE',
+              message: 'Maintenance service is unavailable'
+            }
+          });
+        }
+        try {
+          const data =
+            await findTelegramMaintenanceRequests(
+              pool,
+              parsed.telegramUserId
+            );
+          return res.status(200).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: data.tenantId,
+              requests: data.requests,
+              replyText: formatTelegramMaintenanceDetail(data)
+            },
+            error: null
+          });
+        } catch (error) {
+          const code =
+            error instanceof TelegramMaintenanceError
+              ? error.code
+              : 'MAINTENANCE_SERVICE_ERROR';
+          return res.status(
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 403
+              : 404
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message:
+                code === 'UNLINKED_TELEGRAM_ACCOUNT'
+                  ? 'Telegram account is not linked.'
+                  : 'Unable to retrieve maintenance requests.'
+            }
+          });
+        }
+      }
+
+      if (parsed.command === 'maintenance') {
+        if (
+          !pool ||
+          !maintenanceRequestRepository
+        ) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'MAINTENANCE_SERVICE_UNAVAILABLE',
+              message: 'Maintenance service is unavailable'
+            }
+          });
+        }
+        if (!parsed.argument) {
+          return res.status(400).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Maintenance description is required'
+            }
+          });
+        }
+        try {
+          const [linkRows] = await pool.query(
+            `SELECT tenant_id
+             FROM telegram_links
+             WHERE telegram_user_id = ? AND status = 'used'
+             LIMIT 1`,
+            [parsed.telegramUserId]
+          );
+          if (!linkRows[0]) {
+            return res.status(403).json({
+              success: false,
+              data: null,
+              error: {
+                code: 'UNLINKED_TELEGRAM_ACCOUNT',
+                message: 'Telegram account is not linked.'
+              }
+            });
+          }
+          const photos = req.body?.message?.photo;
+          const imageUrl =
+            Array.isArray(photos) && photos.length
+              ? `telegram-file:${photos.at(-1).file_id}`
+              : null;
+          const request =
+            await maintenanceRequestRepository.createForTenant(
+              Number(linkRows[0].tenant_id),
+              {
+                description: parsed.argument,
+                imageUrl
+              }
+            );
+          return res.status(201).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: Number(linkRows[0].tenant_id),
+              request,
+              replyText:
+                `Maintenance request ${request.id} created (${request.status}).`
+            },
+            error: null
+          });
+        } catch (error) {
+          return res.status(
+            error.code === 'LEASE_NOT_FOUND'
+              ? 400
+              : 400
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code: error.code || 'VALIDATION_ERROR',
+              message: error.message || 'Unable to create maintenance request'
+            }
+          });
+        }
+      }
+
+      if (parsed.command === 'lease') {
+        if (!pool) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'LEASE_SERVICE_UNAVAILABLE',
+              message: 'Lease service is unavailable'
+            }
+          });
+        }
+
+        try {
+          const detail = await findTelegramLease(
+            pool,
+            parsed.telegramUserId
+          );
+          return res.status(200).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: detail.tenantId,
+              unitId: detail.unitId,
+              replyText: formatTelegramLeaseDetail(detail)
+            },
+            error: null
+          });
+        } catch (error) {
+          const code =
+            error instanceof TelegramLeaseError
+              ? error.code
+              : 'LEASE_SERVICE_ERROR';
+          const message =
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 'Telegram account is not linked.'
+              : code === 'LEASE_NOT_FOUND'
+                ? 'No lease is available for this Telegram account.'
+                : 'Unable to retrieve lease information.';
+
+          return res.status(
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 403
+              : 404
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message
+            }
+          });
+        }
+      }
+
+      if (parsed.command === 'payments') {
+        if (!pool) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'PAYMENTS_SERVICE_UNAVAILABLE',
+              message: 'Payments service is unavailable'
+            }
+          });
+        }
+        try {
+          const payments = await findTelegramPayments(
+            pool,
+            parsed.telegramUserId
+          );
+          return res.status(200).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: payments.tenantId,
+              payments: payments.payments,
+              replyText: formatTelegramPaymentsDetail(payments)
+            },
+            error: null
+          });
+        } catch (error) {
+          const code =
+            error instanceof TelegramPaymentsError
+              ? error.code
+              : 'PAYMENTS_SERVICE_ERROR';
+          return res.status(
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 403
+              : 404
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message:
+                code === 'UNLINKED_TELEGRAM_ACCOUNT'
+                  ? 'Telegram account is not linked.'
+                  : 'Unable to retrieve payments.'
+            }
+          });
+        }
+      }
+
+      if (parsed.command === 'bills') {
+        if (!pool) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'BILLS_SERVICE_UNAVAILABLE',
+              message: 'Bills service is unavailable'
+            }
+          });
+        }
+
+        try {
+          const bills = await findTelegramInvoices(
+            pool,
+            parsed.telegramUserId
+          );
+          return res.status(200).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: bills.tenantId,
+              invoices: bills.invoices,
+              replyText: formatTelegramBillsDetail(bills)
+            },
+            error: null
+          });
+        } catch (error) {
+          const code =
+            error instanceof TelegramBillsError
+              ? error.code
+              : 'BILLS_SERVICE_ERROR';
+          const message =
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 'Telegram account is not linked.'
+              : 'Unable to retrieve invoices.';
+
+          return res.status(
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 403
+              : 404
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message
+            }
+          });
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          telegramUserId: parsed.telegramUserId,
+          replyText: 'Unsupported command.'
+        },
+        error: null
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}

@@ -1,0 +1,18 @@
+{
+  "name": "rental-owner",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "database"
+  ],
+  "scripts": {
+    "dev": "npm run --workspaces --if-present dev",
+    "test": "npm run --workspaces --if-present test",
+    "lint": "node --check backend/src/app.js && node --check backend/src/server.js && node --check backend/src/routes/health.js && node --check backend/src/services/database.js && node --check database/src/migrate.js && node --check frontend/vite.config.js && node --check frontend/src/config.js && node --check frontend/src/services/api.js",
+    "build": "npm run --workspaces --if-present build"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
