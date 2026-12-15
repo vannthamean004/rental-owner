@@ -10,6 +10,18 @@
   - https://frontend-seven-wine-qatfsti70q.vercel.app
 - Repository commit:
   - `03b2c87 feat: complete Smart House Rental M0-M8`
+- Aiven MySQL service:
+  - `mysql-374c4ff9-rental-owner.d.aivencloud.com`
+  - Database `defaultdb`
+  - SSL `REQUIRED`
+- Render Web Service:
+  - https://rental-owner.onrender.com
+- Live backend health:
+  - https://rental-owner.onrender.com/api/health
+- Live database health:
+  - https://rental-owner.onrender.com/api/health/database
+- Database migrations:
+  - All 17 migrations applied successfully
 
 ## Required before backend can run
 
@@ -34,19 +46,12 @@
   - `VITE_API_BASE_URL=https://<render-backend-origin>`
 
 ## Remaining deployment actions
-
-1. Create the Render web service from:
-   https://github.com/vannthamean004/rental-owner
-2. Configure the existing external MySQL database.
-3. Run database migrations after the backend environment is configured.
-4. Set the Render origin in Vercel.
-5. Redeploy the frontend.
-6. Configure Telegram and ABA PayWay callbacks.
-7. Run `docs/M8-SMOKE-TEST.md`.
+ 
+1. Configure Telegram webhook credentials and callback URL.
+2. Configure ABA PayWay credentials and callback URL.
+3. Run the complete M8 smoke test.
 
 ## Current blocker
 
-- Aiven requires interactive account login and service credential access.
-- Render GitHub authorization is pending/disabled on the shared authorization page.
-- `RENDER_API_KEY` and database environment variables are absent from the local process.
-- The live backend cannot be deployed or migrated until these credentials are available.
+- Live backend, database, migrations, and frontend SPA routing are resolved.
+- Telegram and ABA PayWay production credentials remain optional external integrations.
