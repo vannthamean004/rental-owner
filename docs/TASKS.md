@@ -485,3 +485,10 @@ Milestone នេះអនុញ្ញាតឱ្យ tenant ទូទាត់ i
 ## ការបញ្ចប់ M8
 
 - [x] M8 បញ្ចប់: Production config, security, logging, migration និង release runbook។
+
+## Production Deployment Status
+
+- [x] Public source repository pushed.
+- [x] Vercel frontend production deployment completed.
+- [ ] Render backend provisioning waiting for credentials.
+- [ ] External MySQL connection waiting for credentials.
