@@ -36,6 +36,14 @@ async function authRequest(path, options = {}) {
     headers['X-CSRF-Token'] = csrfToken;
   }
 
+  if (import.meta.env.PROD && !API_BASE_URL) {
+    throw new AuthApiError(
+      'API_URL_NOT_CONFIGURED',
+      'Backend API URL is not configured. Set VITE_API_BASE_URL to the deployed backend URL.',
+      503
+    );
+  }
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     method,
