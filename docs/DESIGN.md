@@ -77,6 +77,7 @@ Express -> Telegram API -> tenant notifications
 - `/lease`
 - `/bills`
 - `/payments`
+- `/pay` ដើម្បីជ្រើសវិក្កយបត្រមិនទាន់បង់ និងទទួល ABA QR តាម Telegram
 - `/maintenance`
 - Inline keyboard សម្រាប់សកម្មភាពទូទាត់ និងសំណើ
 
@@ -277,13 +278,13 @@ Error:
 
 ### 6.4 ABA PayWay payment
 
-1. Tenant requests payment in Bot.
-2. Backend creates payment request និង provider reference.
-3. Backend returns payment instructions or redirect URL.
-4. ABA PayWay sends signed webhook.
-5. Backend verifies signature, event key និង provider reference.
+1. Tenant requests `/pay` in Bot and selects an unpaid invoice.
+2. Backend verifies the invoice belongs to the linked tenant and has USD or KHR currency.
+3. Backend creates a payment request and provider reference, then sends the ABA QR image to that tenant's private Telegram chat.
+4. ABA PayWay sends a signed webhook.
+5. Backend verifies the signature, event key, and provider reference.
 6. Transaction updates payment status.
-7. Backend sends receipt.
+7. Backend sends the receipt.
 
 ### 6.5 Manual fallback
 

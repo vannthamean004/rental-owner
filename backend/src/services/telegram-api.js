@@ -4,6 +4,7 @@ export const TELEGRAM_MENU_BUTTONS = Object.freeze({
   lease: '📄 ព័ត៌មានកិច្ចសន្យា',
   bills: '🧾 វិក្កយបត្រ',
   payments: '💳 ការបង់ប្រាក់',
+  pay: '💸 បង់វិក្កយបត្រ',
   maintenance: '🛠 ស្នើសុំជួសជុល',
   maintenanceStatus: '🔧 ស្ថានភាពជួសជុល',
   menu: '🏠 ម៉ឺនុយ'
@@ -16,6 +17,7 @@ const TELEGRAM_BUTTON_COMMANDS = new Map([
   [TELEGRAM_MENU_BUTTONS.lease, 'lease'],
   [TELEGRAM_MENU_BUTTONS.bills, 'bills'],
   [TELEGRAM_MENU_BUTTONS.payments, 'payments'],
+  [TELEGRAM_MENU_BUTTONS.pay, 'pay'],
   [TELEGRAM_MENU_BUTTONS.maintenance, 'maintenance_prompt'],
   [TELEGRAM_MENU_BUTTONS.maintenanceStatus, 'maintenance_status'],
   [TELEGRAM_MENU_BUTTONS.menu, 'start']
@@ -33,7 +35,10 @@ export function telegramReplyKeyboard() {
         { text: TELEGRAM_MENU_BUTTONS.maintenance }
       ],
       [
-        { text: TELEGRAM_MENU_BUTTONS.maintenanceStatus },
+        { text: TELEGRAM_MENU_BUTTONS.pay },
+        { text: TELEGRAM_MENU_BUTTONS.maintenanceStatus }
+      ],
+      [
         { text: TELEGRAM_MENU_BUTTONS.menu }
       ]
     ],
@@ -101,6 +106,16 @@ export function parseTelegramCommand(update) {
     };
   }
 
+  const payButtonMatch = /^💸 បង់ (.+)$/.exec(text);
+  if (payButtonMatch) {
+    return {
+      telegramUserId,
+      command: 'pay',
+      argument: payButtonMatch[1].trim(),
+      text
+    };
+  }
+
   if (/^\/start(?:@[\w]+)?$/i.test(text)) {
     return {
       telegramUserId,
@@ -133,6 +148,16 @@ export function parseTelegramCommand(update) {
       telegramUserId,
       command: 'payments',
       argument: null,
+      text
+    };
+  }
+
+  const payMatch = /^\/pay(?:@[\w]+)?(?:\s+(.+))?$/i.exec(text);
+  if (payMatch) {
+    return {
+      telegramUserId,
+      command: 'pay',
+      argument: payMatch[1]?.trim() || null,
       text
     };
   }

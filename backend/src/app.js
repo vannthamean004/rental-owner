@@ -191,6 +191,8 @@ export function createApp({
         pool,
         webhookSecret: telegramWebhookSecret,
         maintenanceRequestRepository,
+        paymentRepository,
+        abaPayWayClient: resolvedAbaPayWayClient,
         botToken: telegramBotToken,
         messageSender: telegramMessageSender,
         photoSender: telegramPhotoSender,

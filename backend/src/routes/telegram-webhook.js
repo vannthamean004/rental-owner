@@ -23,8 +23,13 @@ import {
 } from '../services/telegram-bills.js';
 import {
   TelegramPaymentsError,
+  createTelegramPaymentQr,
+  findTelegramUnpaidInvoices,
   findTelegramPayments,
-  formatTelegramPaymentsDetail
+  formatTelegramPayableInvoices,
+  formatTelegramPayQrCaption,
+  formatTelegramPaymentsDetail,
+  telegramPayableInvoiceKeyboard
 } from '../services/telegram-payments.js';
 import {
   TelegramMaintenanceError,
@@ -42,6 +47,8 @@ export function createTelegramWebhookRouter({
   pool,
   webhookSecret,
   maintenanceRequestRepository,
+  paymentRepository,
+  abaPayWayClient,
   botToken,
   messageSender = sendTelegramMessage,
   photoSender = sendTelegramPhoto,
@@ -417,6 +424,157 @@ export function createTelegramWebhookRouter({
             code === 'UNLINKED_TELEGRAM_ACCOUNT'
               ? 403
               : 404
+          ).json({
+            success: false,
+            data: null,
+            error: {
+              code,
+              message
+            }
+          });
+        }
+      }
+
+      if (parsed.command === 'pay') {
+        if (!pool || !paymentRepository || !abaPayWayClient) {
+          return res.status(503).json({
+            success: false,
+            data: null,
+            error: {
+              code: 'PAYMENT_QR_SERVICE_UNAVAILABLE',
+              message: 'មុខងារបង្កើត QR មិនទាន់ដំណើរការទេ។ សូមទាក់ទងម្ចាស់ផ្ទះ។'
+            }
+          });
+        }
+
+        try {
+          const tenant = await findTelegramUnpaidInvoices(
+            pool,
+            parsed.telegramUserId
+          );
+          if (!parsed.argument) {
+            return res.status(200).json({
+              success: true,
+              data: {
+                telegramUserId: parsed.telegramUserId,
+                tenantId: tenant.tenantId,
+                invoices: tenant.invoices,
+                replyText: formatTelegramPayableInvoices(
+                  tenant.invoices
+                ),
+                replyMarkup: telegramPayableInvoiceKeyboard(
+                  tenant.invoices
+                )
+              },
+              error: null
+            });
+          }
+
+          const invoice = tenant.invoices.find((item) =>
+            item.invoiceNumber === parsed.argument ||
+            String(item.id) === parsed.argument
+          );
+          if (!invoice) {
+            return res.status(404).json({
+              success: false,
+              data: null,
+              error: {
+                code: 'INVOICE_NOT_AVAILABLE',
+                message: 'មិនអាចរកឃើញវិក្កយបត្រនេះទេ ឬវិក្កយបត្រត្រូវបានបង់រួចហើយ។'
+              }
+            });
+          }
+
+          if (!invoice.currency) {
+            return res.status(400).json({
+              success: false,
+              data: null,
+              error: {
+                code: 'INVOICE_CURRENCY_REQUIRED',
+                message: 'វិក្កយបត្រនេះមិនទាន់កំណត់រូបិយប័ណ្ណទេ។ សូមម្ចាស់ផ្ទះកំណត់ជា USD ឬ KHR ជាមុន។'
+              }
+            });
+          }
+
+          const payments = await findTelegramPayments(
+            pool,
+            parsed.telegramUserId
+          );
+          const existingQr = payments.payments.find((payment) =>
+            payment.invoiceId === invoice.id &&
+            payment.status === 'pending' &&
+            payment.qrImage &&
+            (!payment.qrExpiresAt ||
+              new Date(payment.qrExpiresAt).getTime() > Date.now())
+          );
+          if (existingQr) {
+            return res.status(200).json({
+              success: true,
+              data: {
+                telegramUserId: parsed.telegramUserId,
+                tenantId: tenant.tenantId,
+                replyText: formatTelegramPayQrCaption({
+                  invoice,
+                  payment: existingQr
+                }),
+                photoData: existingQr.qrImage
+              },
+              error: null
+            });
+          }
+
+          const payment = await createTelegramPaymentQr({
+            tenantId: tenant.tenantId,
+            ownerId: tenant.ownerId,
+            invoice,
+            paymentRepository,
+            abaPayWayClient
+          });
+
+          return res.status(201).json({
+            success: true,
+            data: {
+              telegramUserId: parsed.telegramUserId,
+              tenantId: tenant.tenantId,
+              payment,
+              replyText: formatTelegramPayQrCaption({
+                invoice,
+                payment
+              }),
+              photoData: payment.qrImage
+            },
+            error: null
+          });
+        } catch (error) {
+          const code = error.code || 'PAYMENT_QR_ERROR';
+          const message =
+            code === 'UNLINKED_TELEGRAM_ACCOUNT'
+              ? 'Telegram account មិនទាន់បានភ្ជាប់ទេ។'
+              : code === 'DUPLICATE_PAYMENT'
+                ? 'ការទូទាត់នេះកំពុងដំណើរការ ឬ QR ចាស់នៅមានសុពលភាព។ សូមចុច “ការបង់ប្រាក់” ដើម្បីពិនិត្យ។'
+                : code === 'INVOICE_ALREADY_PAID'
+                  ? 'វិក្កយបត្រនេះបានបង់រួចហើយ។'
+                  : code === 'PAYWAY_CONFIGURATION_ERROR'
+                    ? 'មិនអាចបង្កើត QR បានទេ ព្រោះការកំណត់ ABA PayWay មិនទាន់រួចរាល់។ សូមទាក់ទងម្ចាស់ផ្ទះ។'
+                    : 'មិនអាចបង្កើត QR បានទេ។ សូមសាកល្បងម្ដងទៀត ឬទាក់ទងម្ចាស់ផ្ទះ។';
+
+          if (
+            ![
+              'UNLINKED_TELEGRAM_ACCOUNT',
+              'DUPLICATE_PAYMENT',
+              'INVOICE_ALREADY_PAID',
+              'INVOICE_CURRENCY_REQUIRED',
+              'PAYWAY_CONFIGURATION_ERROR'
+            ].includes(code)
+          ) {
+            logger?.error('telegram_payment_qr_failed', {
+              requestId: req.requestId,
+              code
+            });
+          }
+
+          return res.status(
+            code === 'UNLINKED_TELEGRAM_ACCOUNT' ? 403 : 400
           ).json({
             success: false,
             data: null,
