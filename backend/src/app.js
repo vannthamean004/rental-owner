@@ -63,6 +63,8 @@ export function createApp({
     'https://frontend-seven-wine-qatfsti70q.vercel.app',
     'https://frontend-vanntha-mean.vercel.app'
   ];
+  const isTrustedVercelPreviewOrigin = (origin) =>
+    /^https:\/\/frontend-[a-z0-9-]+-vanntha-mean\.vercel\.app$/.test(origin);
   const allowedOrigins = new Set(
     [
       ...String(allowedOrigin)
@@ -120,7 +122,11 @@ export function createApp({
     );
 
     const origin = req.get('origin');
-    if (origin && !allowedOrigins.has(origin)) {
+    if (
+      origin &&
+      !allowedOrigins.has(origin) &&
+      !isTrustedVercelPreviewOrigin(origin)
+    ) {
       return res.status(403).json({
         success: false,
         error: {
