@@ -59,10 +59,10 @@ npm run migrate:check --workspace database
 
 ## Vercel frontend
 
-1. Deploy `vercel.json`.
-2. Set `VITE_API_BASE_URL` to the Render backend HTTPS origin.
+1. Deploy `frontend/vercel.json`, which proxies `/api/*` to the Render backend before the SPA rewrite.
+2. Leave `VITE_API_BASE_URL` unset in Vercel so browser requests use the same-origin proxy and session cookies remain first-party.
 3. Set backend `FRONTEND_ORIGIN` to the Vercel frontend origin.
-4. Verify login, session cookie and CSRF flow in the browser.
+4. Verify login, session cookie and CSRF flow in desktop and mobile browsers.
 
 ## Rollback
 
