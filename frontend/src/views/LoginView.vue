@@ -28,9 +28,22 @@ async function submit() {
 </script>
 
 <template>
-  <main class="container py-5" style="max-width: 480px">
-    <h1 class="h3 mb-4">Owner Login</h1>
-    <form @submit.prevent="submit" novalidate>
+  <main class="auth-page">
+    <section class="auth-card" aria-labelledby="login-title">
+      <RouterLink class="auth-brand" to="/login">
+        <span class="auth-brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3V10.5Z" />
+          </svg>
+        </span>
+        <strong>Rental Owner</strong>
+      </RouterLink>
+      <p class="auth-eyebrow">WELCOME BACK</p>
+      <h1 id="login-title">Owner Login</h1>
+      <p class="auth-description">
+        Sign in to manage your rental properties and tenants.
+      </p>
+      <form @submit.prevent="submit" novalidate>
       <div class="mb-3">
         <label class="form-label" for="login-email">Email</label>
         <input
@@ -61,6 +74,7 @@ async function submit() {
       <RouterLink class="d-block mt-3 text-center" to="/register">
         Create an owner account
       </RouterLink>
-    </form>
+      </form>
+    </section>
   </main>
 </template>

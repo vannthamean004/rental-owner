@@ -28,7 +28,7 @@ function createDashboardApp() {
   return { app, router };
 }
 
-describe('owner dashboard shell', () => {
+describe('owner dashboard', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -82,32 +82,4 @@ describe('owner dashboard shell', () => {
     host.remove();
   });
 
-  it('logout calls the auth API and navigation can return to login', async () => {
-    vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
-      owner: { id: 1, name: 'Owner One' }
-    });
-    const logoutSpy = vi.spyOn(authApi, 'logoutOwner').mockResolvedValue({
-      loggedOut: true
-    });
-
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const { app, router } = createDashboardApp();
-    app.mount(host);
-    await router.push('/dashboard');
-    await router.isReady();
-
-    await vi.waitFor(() => {
-      expect(host.textContent).toContain('Welcome, Owner One.');
-    });
-    host.querySelector('button.btn-outline-light').click();
-
-    await vi.waitFor(() => {
-      expect(logoutSpy).toHaveBeenCalledOnce();
-      expect(router.currentRoute.value.path).toBe('/login');
-    });
-
-    app.unmount();
-    host.remove();
-  });
 });

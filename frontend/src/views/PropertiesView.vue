@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   createProperty,
   listProperties,
@@ -72,12 +74,11 @@ onMounted(loadProperties);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Properties</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="PORTFOLIO"
+      title="Properties"
+      description="Manage your rental locations and property details."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
@@ -148,7 +149,7 @@ onMounted(loadProperties);
           <tr v-for="property in properties" :key="property.id">
             <td>{{ property.name }}</td>
             <td>{{ property.address }}</td>
-            <td>{{ property.status }}</td>
+            <td><StatusBadge :status="property.status" /></td>
             <td class="text-end">
               <button
                 class="btn btn-sm btn-outline-primary"

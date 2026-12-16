@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   createLease,
   listLeases,
@@ -127,12 +129,11 @@ onMounted(loadData);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Leases</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="RESIDENTS"
+      title="Leases"
+      description="Manage tenancy terms, rent, deposits, and contract status."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
@@ -269,7 +270,7 @@ onMounted(loadData);
             <td>{{ lease.endDate }}</td>
             <td>{{ lease.monthlyRent }}</td>
             <td>{{ lease.depositAmount }}</td>
-            <td>{{ lease.status }}</td>
+            <td><StatusBadge :status="lease.status" /></td>
             <td class="text-end text-nowrap">
               <button
                 class="btn btn-sm btn-outline-primary me-1"

@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   createTenant,
   generateTelegramLinkCode,
@@ -120,24 +122,12 @@ onMounted(loadTenants);
 </script>
 
 <template>
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container">
-      <RouterLink class="navbar-brand" to="/dashboard">
-        Rental Owner
-      </RouterLink>
-      <div class="navbar-nav me-auto">
-        <RouterLink class="nav-link" to="/dashboard">Dashboard</RouterLink>
-        <RouterLink class="nav-link" to="/properties">Properties</RouterLink>
-        <RouterLink class="nav-link" to="/buildings">Buildings</RouterLink>
-        <RouterLink class="nav-link" to="/units">Units</RouterLink>
-        <RouterLink class="nav-link" to="/tenants">Tenants</RouterLink>
-      </div>
-    </div>
-  </nav>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Tenants</h1>
-    </div>
+    <PageHeading
+      eyebrow="RESIDENTS"
+      title="Tenants"
+      description="Manage tenant contacts and connect their Telegram accounts."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
@@ -237,7 +227,7 @@ onMounted(loadTenants);
             <td>{{ tenant.fullName }}</td>
             <td>{{ tenant.phone || '-' }}</td>
             <td>{{ tenant.email || '-' }}</td>
-            <td>{{ tenant.status }}</td>
+            <td><StatusBadge :status="tenant.status" /></td>
             <td class="text-end">
               <button
                 class="btn btn-sm btn-outline-primary"

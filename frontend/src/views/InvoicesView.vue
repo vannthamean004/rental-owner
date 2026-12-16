@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   createInvoice,
   listInvoices
@@ -126,12 +128,11 @@ function formatAmount(amount, currency) {
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Invoices</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="BILLING"
+      title="Invoices"
+      description="Create rent and utility invoices in USD or KHR, then track their status."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
@@ -315,7 +316,7 @@ function formatAmount(amount, currency) {
             <td>{{ formatAmount(invoice.electricityAmount, invoice.currency) }}</td>
             <td>{{ formatAmount(invoice.otherAmount, invoice.currency) }}</td>
             <td>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</td>
-            <td>{{ invoice.status }}</td>
+            <td><StatusBadge :status="invoice.status" /></td>
             <td>{{ invoice.dueDate }}</td>
           </tr>
         </tbody>

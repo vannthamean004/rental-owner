@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   listMaintenanceRequests,
   updateMaintenanceRequest
@@ -52,12 +54,11 @@ onMounted(loadData);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Maintenance</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="OPERATIONS"
+      title="Maintenance"
+      description="Review tenant requests and track repair progress."
+    />
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
     </p>
@@ -87,7 +88,7 @@ onMounted(loadData);
             <td>{{ request.tenantId }}</td>
             <td>{{ request.unitId }}</td>
             <td>{{ request.description }}</td>
-            <td>{{ request.status }}</td>
+            <td><StatusBadge :status="request.status" /></td>
             <td>
               <input
                 v-model.number="request.expense"

@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
+import StatusBadge from '../components/StatusBadge.vue';
 import {
   createPayment,
   confirmPayment,
@@ -153,12 +155,11 @@ onMounted(loadData);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Payments</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="BILLING"
+      title="Payments"
+      description="Create ABA PayWay QR payments and review payment activity."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
@@ -284,19 +285,7 @@ onMounted(loadData);
               <span v-else>-</span>
             </td>
             <td>
-              <span class="badge"
-                :class="{
-                  'text-bg-warning':
-                    payment.status === 'pending' ||
-                    payment.status === 'processing',
-                  'text-bg-success': payment.status === 'paid',
-                  'text-bg-danger':
-                    payment.status === 'failed' ||
-                    payment.status === 'cancelled'
-                }"
-              >
-                {{ payment.status }}
-              </span>
+              <StatusBadge :status="payment.status" />
             </td>
             <td>{{ payment.receiptNumber || '-' }}</td>
             <td>

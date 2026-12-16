@@ -60,7 +60,9 @@ describe('reports view', () => {
     await router.push('/reports');
     await router.isReady();
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('Occupied: 3');
+      expect(
+        host.querySelector('.report-stat-card--units > strong')?.textContent
+      ).toBe('3');
     });
 
     host.querySelector('#income-start').value =

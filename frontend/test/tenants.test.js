@@ -43,8 +43,8 @@ describe('tenants view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Tenant A');
     });
-    expect(host.querySelector('.navbar')).not.toBeNull();
-    expect(host.querySelector('.navbar a[href="/dashboard"]')).not.toBeNull();
+    expect(host.querySelector('.navbar')).toBeNull();
+    expect(host.textContent).toContain('Tenants');
     expect(host.textContent).toContain('tenant-a@example.com');
     expect(host.textContent).toContain('active');
 

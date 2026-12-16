@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
 import {
   createMeterReading,
   listMeterReadings,
@@ -128,12 +129,11 @@ onMounted(loadData);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Meter Readings</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="BILLING"
+      title="Meter readings"
+      description="Record utility usage and preview tenant charges."
+    />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}

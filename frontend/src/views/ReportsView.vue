@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
 import {
   getDashboard,
   getIncomeReport
@@ -50,51 +51,62 @@ onMounted(loadDashboard);
 
 <template>
   <main class="container py-5">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <h1 class="h3 mb-0">Dashboard & Reports</h1>
-      <RouterLink class="btn btn-outline-secondary" to="/dashboard">
-        Dashboard
-      </RouterLink>
-    </div>
+    <PageHeading
+      eyebrow="INSIGHTS"
+      title="Reports"
+      description="Review occupancy, invoice status, maintenance, and rental income."
+    />
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
     </p>
     <p v-if="isLoading" class="text-secondary">Loading dashboard...</p>
-    <div v-else-if="dashboard" class="row g-3 mb-4">
+    <div v-else-if="dashboard" class="row g-3 mb-4 report-stat-grid">
       <div class="col-md-4">
-        <div class="card card-body">
+        <div class="card card-body report-stat-card report-stat-card--units">
           <h2 class="h6">Units</h2>
-          <p class="mb-0">
-            Occupied: {{ dashboard.units.occupied }} |
-            Vacant: {{ dashboard.units.vacant }} |
-            Inactive: {{ dashboard.units.inactive }}
-          </p>
+          <strong>{{ dashboard.units.occupied }}</strong>
+          <p class="mb-0">Occupied</p>
+          <small>
+            {{ dashboard.units.vacant }} vacant
+            <span aria-hidden="true">·</span>
+            {{ dashboard.units.inactive }} inactive
+          </small>
         </div>
       </div>
       <div class="col-md-4">
-        <div class="card card-body">
+        <div class="card card-body report-stat-card report-stat-card--invoices">
           <h2 class="h6">Invoices</h2>
-          <p class="mb-0">
-            Paid: {{ dashboard.invoices.paid }} |
-            Pending: {{ dashboard.invoices.pending }} |
-            Overdue: {{ dashboard.invoices.overdue }}
-          </p>
+          <strong>{{ dashboard.invoices.paid }}</strong>
+          <p class="mb-0">Paid</p>
+          <small>
+            {{ dashboard.invoices.pending }} pending
+            <span aria-hidden="true">·</span>
+            {{ dashboard.invoices.overdue }} overdue
+          </small>
         </div>
       </div>
       <div class="col-md-4">
-        <div class="card card-body">
+        <div class="card card-body report-stat-card report-stat-card--maintenance">
           <h2 class="h6">Maintenance</h2>
-          <p class="mb-0">
-            Open: {{ dashboard.maintenance.open }} |
-            Assigned: {{ dashboard.maintenance.assigned }} |
-            In progress: {{ dashboard.maintenance.inProgress }}
-          </p>
+          <strong>{{ dashboard.maintenance.open }}</strong>
+          <p class="mb-0">Open requests</p>
+          <small>
+            {{ dashboard.maintenance.assigned }} assigned
+            <span aria-hidden="true">·</span>
+            {{ dashboard.maintenance.inProgress }} in progress
+          </small>
         </div>
       </div>
     </div>
 
-    <form class="card card-body" @submit.prevent="loadReport">
-      <h2 class="h5">Income report</h2>
+    <form class="card card-body income-report-card" @submit.prevent="loadReport">
+      <div class="income-report-card__heading">
+        <div>
+          <p class="page-heading__eyebrow">CUSTOM RANGE</p>
+          <h2 class="h5">Income report</h2>
+        </div>
+        <p>Choose a date range to calculate payment totals.</p>
+      </div>
       <div class="row g-3">
         <div class="col-md-5">
           <label class="form-label" for="income-start">Start date</label>
@@ -120,9 +132,15 @@ onMounted(loadDashboard);
           </button>
         </div>
       </div>
-      <p v-if="report" class="mt-3 mb-0">
-        Income: {{ report.incomeCents }} cents |
-        Payments: {{ report.paymentCount }}
+      <p v-if="report" class="income-report-result mt-3 mb-0">
+        <span>
+          <small>Total income</small>
+          <strong>{{ report.incomeCents }} cents</strong>
+        </span>
+        <span>
+          <small>Payments received</small>
+          <strong>{{ report.paymentCount }}</strong>
+        </span>
       </p>
     </form>
   </main>

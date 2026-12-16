@@ -1,19 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import {
-  getCurrentOwner,
-  logoutOwner
-} from '../services/auth-api.js';
+import { ref } from 'vue';
+import { getCurrentOwner } from '../services/auth-api.js';
 
-const router = useRouter();
 const owner = ref(null);
 const errorMessage = ref('');
-const isLoggingOut = ref(false);
-const ownerInitial = computed(() => {
-  const name = owner.value?.name?.trim();
-  return name ? name.charAt(0).toUpperCase() : 'O';
-});
 
 const dashboardLinks = [
   {
@@ -45,6 +35,34 @@ const dashboardLinks = [
     icon: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0m2 5a4 4 0 0 1 4 4v2'
   },
   {
+    title: 'Leases',
+    description: 'Track tenancy terms, rent, and contract status.',
+    to: '/leases',
+    color: 'blue',
+    icon: 'M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6m-6 4h6'
+  },
+  {
+    title: 'Billing periods',
+    description: 'Set billing cycles and upcoming due dates.',
+    to: '/billing-periods',
+    color: 'cyan',
+    icon: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h.01M12 14h.01M16 14h.01'
+  },
+  {
+    title: 'Meter readings',
+    description: 'Record water and electricity usage.',
+    to: '/meter-readings',
+    color: 'green',
+    icon: 'M4 19a8 8 0 1 1 16 0M12 11l4 4m-4-4v.01M4 21h16'
+  },
+  {
+    title: 'Invoices',
+    description: 'Create rent and utility invoices in USD or KHR.',
+    to: '/invoices',
+    color: 'violet',
+    icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3'
+  },
+  {
     title: 'Payments',
     description: 'Review payment requests, receipts, and status.',
     to: '/payments',
@@ -74,65 +92,10 @@ getCurrentOwner()
   .catch((error) => {
     errorMessage.value = error.message || 'Unable to load dashboard';
   });
-
-async function logout() {
-  isLoggingOut.value = true;
-
-  try {
-    await logoutOwner();
-    await router.push('/login');
-  } catch (error) {
-    errorMessage.value = error.message || 'Unable to logout';
-  } finally {
-    isLoggingOut.value = false;
-  }
-}
 </script>
 
 <template>
-  <div class="owner-shell">
-    <header class="owner-topbar">
-      <div class="owner-topbar__inner">
-        <RouterLink class="owner-brand" to="/dashboard">
-          <span class="owner-brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3V10.5Z" />
-              <path d="M8 10h.01M16 10h.01" />
-            </svg>
-          </span>
-          <span class="owner-brand__copy">
-            <strong>Rental Owner</strong>
-            <small>PROPERTY MANAGEMENT</small>
-          </span>
-        </RouterLink>
-
-        <nav class="owner-navigation" aria-label="Main navigation">
-          <RouterLink to="/properties">Properties</RouterLink>
-          <RouterLink to="/buildings">Buildings</RouterLink>
-          <RouterLink to="/units">Units</RouterLink>
-          <RouterLink to="/tenants">Tenants</RouterLink>
-        </nav>
-
-        <div class="owner-account">
-          <span class="owner-account__avatar" aria-hidden="true">
-            {{ ownerInitial }}
-          </span>
-          <span class="owner-account__name">
-            {{ owner?.name || 'Owner account' }}
-          </span>
-          <button
-            class="btn btn-outline-light btn-sm owner-logout"
-            type="button"
-            :disabled="isLoggingOut"
-            @click="logout"
-          >
-            {{ isLoggingOut ? 'Logging out...' : 'Log out' }}
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <main class="owner-content">
+  <main class="owner-content">
       <section class="welcome-panel" aria-labelledby="dashboard-title">
         <div class="welcome-panel__copy">
           <p class="eyebrow">YOUR RENTAL WORKSPACE</p>
@@ -185,8 +148,7 @@ async function logout() {
           <span class="dashboard-card__arrow" aria-hidden="true">→</span>
         </RouterLink>
       </div>
-    </main>
-  </div>
+  </main>
 </template>
 
 <style scoped>
