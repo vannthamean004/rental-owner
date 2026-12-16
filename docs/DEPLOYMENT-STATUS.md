@@ -46,15 +46,15 @@
   - `TELEGRAM_WEBHOOK_SECRET`
   - `ABA_PAYWAY_MERCHANT_ID`
   - `ABA_PAYWAY_API_KEY`
+  - `ABA_PAYWAY_API_URL`
   - `ABA_PAYWAY_CALLBACK_URL`
-  - `ABA_PAYWAY_RETURN_URL`
 - Vercel must set:
   - `VITE_API_BASE_URL=https://<render-backend-origin>`
 
 ## Remaining deployment actions
  
 1. Configure Telegram webhook credentials and callback URL.
-2. Configure ABA PayWay credentials and callback URL.
+2. Configure ABA PayWay Sandbox credentials, API URL and callback URL.
 3. Run the complete M8 smoke test.
 
 ## Current blocker

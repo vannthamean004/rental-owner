@@ -1,8 +1,9 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import {
   AbaPayWayError,
-  createAbaPayWayPayloadHash,
-  verifyAbaPayWaySignature
+  getVerifiedAbaPaymentStatus,
+  verifyAbaPayWayCallbackSignature
 } from '../services/aba-payway.js';
 import { PaymentWebhookRepositoryError } from
   '../repositories/payment-webhook-repository.js';
@@ -17,6 +18,12 @@ function webhookErrorResponse(res, error) {
         ? 503
         : error.code === 'VALIDATION_ERROR'
           ? 400
+          : [
+              'PAYWAY_NETWORK_ERROR',
+              'PAYWAY_RESPONSE_ERROR',
+              'PAYWAY_REQUEST_FAILED'
+            ].includes(error.code)
+            ? 502
           : 409;
     return res.status(status).json({
       success: false,
@@ -48,6 +55,8 @@ export function getAbaPayWayEventKey(payload) {
 export function createPaymentWebhookRouter({
   paymentWebhookRepository,
   paymentTransitionService,
+  paymentRepository,
+  abaPayWayClient,
   webhookSecret = process.env.ABA_PAYWAY_API_KEY
 }) {
   if (!paymentWebhookRepository) {
@@ -58,24 +67,22 @@ export function createPaymentWebhookRouter({
 
   router.post('/', async (req, res, next) => {
     try {
-      if (
-        typeof webhookSecret !== 'string' ||
-        webhookSecret.length === 0
-      ) {
+      if (!abaPayWayClient) {
+        throw new AbaPayWayError(
+          'PAYWAY_CONFIGURATION_ERROR',
+          'ABA PayWay transaction verification is not configured'
+        );
+      }
+      if (typeof webhookSecret !== 'string' || !webhookSecret) {
         throw new AbaPayWayError(
           'PAYWAY_CONFIGURATION_ERROR',
           'ABA PayWay API key is not configured'
         );
       }
-
-      const signature =
-        req.get('x-aba-signature') ||
-        req.get('x-payway-signature') ||
-        req.get('x-signature');
-      const payloadText = JSON.stringify(req.body || {});
+      const signature = req.get('x-payway-hmac-sha512');
       if (
-        !verifyAbaPayWaySignature(
-          payloadText,
+        !verifyAbaPayWayCallbackSignature(
+          req.body || {},
           signature,
           webhookSecret
         )
@@ -85,12 +92,15 @@ export function createPaymentWebhookRouter({
           data: null,
           error: {
             code: 'INVALID_PAYMENT_WEBHOOK_SIGNATURE',
-            message: 'Payment webhook signature is invalid'
+            message: 'ABA PayWay callback signature is invalid'
           }
         });
       }
 
-      const eventKey = getAbaPayWayEventKey(req.body);
+      const eventKey =
+        typeof req.body?.tran_id === 'string'
+          ? req.body.tran_id.trim()
+          : getAbaPayWayEventKey(req.body);
       if (!eventKey) {
         return res.status(400).json({
           success: false,
@@ -102,8 +112,9 @@ export function createPaymentWebhookRouter({
         });
       }
 
-      const payloadHash =
-        createAbaPayWayPayloadHash(payloadText);
+      const payloadHash = createHash('sha256')
+        .update(JSON.stringify(req.body || {}))
+        .digest('hex');
       const registered =
         await paymentWebhookRepository.register({
           provider: 'aba-payway',
@@ -111,27 +122,41 @@ export function createPaymentWebhookRouter({
           payloadHash
         });
 
-      if (registered.duplicate) {
-        if (registered.event?.payloadHash !== payloadHash) {
-          await paymentWebhookRepository.markFailed(
+      const payment = paymentRepository
+        ? await paymentRepository.findByProviderReference(
             'aba-payway',
             eventKey
-          );
-          return res.status(409).json({
-            success: false,
-            data: null,
-            error: {
-              code: 'PAYMENT_WEBHOOK_PAYLOAD_MISMATCH',
-              message: 'Webhook payload does not match the original event'
-            }
-          });
-        }
+          )
+        : null;
+      if (!payment) {
+        await paymentWebhookRepository.markFailed(
+          'aba-payway',
+          eventKey
+        );
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Payment for provider reference not found'
+          }
+        });
+      }
+
+      if (
+        registered.duplicate &&
+        ['paid', 'failed', 'cancelled'].includes(payment.status)
+      ) {
+        await paymentWebhookRepository.markProcessed(
+          'aba-payway',
+          eventKey
+        );
         return res.status(200).json({
           success: true,
           data: {
             eventKey,
             duplicate: true,
-            status: registered.event?.status || 'processed'
+            status: payment.status
           },
           error: null
         });
@@ -141,29 +166,37 @@ export function createPaymentWebhookRouter({
         'aba-payway',
         eventKey
       );
+      let verifiedStatus;
+      try {
+        const verifiedTransaction =
+          await abaPayWayClient.checkTransaction(eventKey);
+        verifiedStatus =
+          getVerifiedAbaPaymentStatus(verifiedTransaction);
+        if (verifiedStatus && paymentTransitionService) {
+          await paymentTransitionService.applyVerifiedWebhook({
+            status: verifiedStatus,
+            providerReference: eventKey,
+            amount: payment.amount
+          });
+        }
+      } catch (error) {
+        await paymentWebhookRepository.markFailed(
+          'aba-payway',
+          eventKey
+        );
+        throw error;
+      }
       await paymentWebhookRepository.markProcessed(
         'aba-payway',
         eventKey
       );
 
-      if (paymentTransitionService) {
-        try {
-          await paymentTransitionService.applyVerifiedWebhook(req.body);
-        } catch (error) {
-          await paymentWebhookRepository.markFailed(
-            'aba-payway',
-            eventKey
-          );
-          throw error;
-        }
-      }
-
       return res.status(200).json({
         success: true,
         data: {
           eventKey,
-          duplicate: false,
-          status: 'processed'
+          duplicate: registered.duplicate,
+          status: verifiedStatus || 'pending'
         },
         error: null
       });

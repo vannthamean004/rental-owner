@@ -29,8 +29,9 @@ export async function findTelegramPayments(pool, telegramUserId) {
 
   const tenantId = Number(linkRows[0].tenant_id);
   const [paymentRows] = await pool.query(
-    `SELECT p.id, p.invoice_id, p.amount, p.status,
-            p.provider, p.provider_reference, p.confirmed_at,
+    `SELECT p.id, p.invoice_id, p.amount, p.currency, p.status,
+            p.provider, p.provider_reference, p.qr_image,
+            p.payment_deeplink, p.qr_expires_at, p.confirmed_at,
             r.receipt_number, r.total_amount AS receipt_total
      FROM payments p
      INNER JOIN invoices i ON i.id = p.invoice_id
@@ -48,9 +49,13 @@ export async function findTelegramPayments(pool, telegramUserId) {
       id: Number(row.id),
       invoiceId: Number(row.invoice_id),
       amount: Number(row.amount),
+      currency: row.currency || null,
       status: row.status,
       provider: row.provider,
       providerReference: row.provider_reference,
+      qrImage: row.qr_image || null,
+      deeplink: row.payment_deeplink || null,
+      qrExpiresAt: row.qr_expires_at || null,
       confirmedAt: row.confirmed_at,
       receiptNumber: row.receipt_number,
       receiptTotal: row.receipt_total === null
@@ -69,7 +74,13 @@ export function formatTelegramPaymentsDetail({ payments }) {
     ...payments.map((payment) =>
       [
         `Payment ${payment.id} (${payment.status})`,
-        `Amount: ${payment.amount} cents`,
+        `Amount: ${
+          payment.currency === 'USD'
+            ? `USD $${(payment.amount / 100).toFixed(2)}`
+            : payment.currency === 'KHR'
+              ? `${payment.amount} KHR`
+              : `${payment.amount} (currency needs owner setup)`
+        }`,
         `Receipt: ${payment.receiptNumber || 'Not issued'}`
       ].join(' | ')
     )

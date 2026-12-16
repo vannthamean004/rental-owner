@@ -50,6 +50,17 @@ export async function createInvoice(input) {
   return data.invoice;
 }
 
+export async function updateInvoiceCurrency(invoiceId, currency) {
+  const data = await invoiceRequest(
+    `/api/invoices/${invoiceId}/currency`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ currency })
+    }
+  );
+  return data.invoice;
+}
+
 export async function getInvoice(invoiceId) {
   const data =
     await invoiceRequest(`/api/invoices/${invoiceId}`);

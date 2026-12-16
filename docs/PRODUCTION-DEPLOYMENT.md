@@ -9,14 +9,31 @@ Configure secrets only in Render/Vercel environment settings:
 - `FRONTEND_ORIGIN`: exact Vercel frontend origin.
 - `TELEGRAM_WEBHOOK_SECRET`.
 - `TELEGRAM_BOT_TOKEN`.
-- `ABA_PAYWAY_MERCHANT_ID`, `ABA_PAYWAY_API_KEY`, `ABA_PAYWAY_CALLBACK_URL`, `ABA_PAYWAY_RETURN_URL`.
+- `ABA_PAYWAY_MERCHANT_ID`, `ABA_PAYWAY_API_KEY`, `ABA_PAYWAY_API_URL`, `ABA_PAYWAY_CALLBACK_URL`.
 
 Never commit real secrets or provider private keys.
+
+## ABA PayWay QR payments
+
+Start with Sandbox credentials and keep `ABA_PAYWAY_API_URL` set to
+`https://checkout-sandbox.payway.com.kh`. The ABA-provided Public Key is the
+HMAC-SHA512 signing key; configure it as `ABA_PAYWAY_API_KEY` on the backend
+only. Never put it in a frontend environment variable.
+
+Set `ABA_PAYWAY_CALLBACK_URL` to
+`https://<backend-host>/api/payments/aba-payway/webhook`. The callback is only
+a notification: the backend validates PayWay's `X-PayWay-Hmac-Sha512` callback
+signature and checks the transaction with PayWay before changing payment or
+invoice status. Confirm the callback domain is whitelisted with ABA PayWay.
+
+Invoices created before currency support are intentionally left without a
+currency. Assign USD or KHR from Payments before creating a QR; USD invoice
+amounts are stored in cents, while KHR amounts are whole riel.
 
 ## Database migrations
 
 1. Take a database backup.
-2. Run migrations with:
+2. Run migrations before deploying code that reads the new columns:
 
 ```text
 npm run migrate --workspace database
@@ -32,12 +49,13 @@ npm run migrate:check --workspace database
 
 ## Render backend
 
-1. Deploy `render.yaml`.
-2. Set all `sync: false` environment variables.
-3. Verify `GET /api/health`.
-4. Verify `GET /api/health/database`.
-5. When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, the backend registers its HTTPS Telegram webhook at startup.
-6. Configure ABA PayWay callbacks to the deployed HTTPS backend.
+1. Set the Sandbox credentials and callback URL in Render.
+2. Deploy `render.yaml`.
+3. Set all `sync: false` environment variables, including `ABA_PAYWAY_API_URL`.
+4. Verify `GET /api/health`.
+5. Verify `GET /api/health/database`.
+6. When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, the backend registers its HTTPS Telegram webhook at startup.
+7. Test QR creation and payment using Sandbox before switching to production credentials and the production API URL.
 
 ## Vercel frontend
 

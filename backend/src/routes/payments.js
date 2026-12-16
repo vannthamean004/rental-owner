@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { PaymentRepositoryError } from '../repositories/payment-repository.js';
-import { AbaPayWayError, createAbaPayWayRequest } from '../services/aba-payway.js';
+import {
+  AbaPayWayError,
+  createAbaPayWayClient,
+  createAbaPayWayProviderReference,
+  createAbaPayWayRequest
+} from '../services/aba-payway.js';
 import { PaymentTransitionError } from '../services/payment-transition.js';
 
 function paymentErrorResponse(res, error) {
@@ -74,13 +79,29 @@ function paymentErrorResponse(res, error) {
     });
   }
 
+  if (
+    error.code === 'PAYWAY_NETWORK_ERROR' ||
+    error.code === 'PAYWAY_RESPONSE_ERROR' ||
+    error.code === 'PAYWAY_REQUEST_FAILED'
+  ) {
+    return res.status(502).json({
+      success: false,
+      data: null,
+      error: {
+        code: error.code,
+        message: error.message
+      }
+    });
+  }
+
   return null;
 }
 
 export function createPaymentRouter({
   paymentRepository,
   invoiceRepository,
-  paymentTransitionService
+  paymentTransitionService,
+  abaPayWayClient = createAbaPayWayClient()
 }) {
   if (!paymentRepository) {
     throw new Error('Payment repository is required');
@@ -216,35 +237,68 @@ export function createPaymentRouter({
         }
       }
 
-      const abaRequest = createAbaPayWayRequest({
+      if (!invoice?.currency) {
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_CURRENCY_REQUIRED',
+            message: 'Set this invoice currency to USD or KHR before creating a QR'
+          }
+        });
+      }
+
+      const providerReference =
+        createAbaPayWayProviderReference();
+      createAbaPayWayRequest({
         invoiceId,
         amount,
+        currency: invoice.currency,
         merchantId: process.env.ABA_PAYWAY_MERCHANT_ID,
         apiKey: process.env.ABA_PAYWAY_API_KEY,
         callbackUrl: process.env.ABA_PAYWAY_CALLBACK_URL,
-        returnUrl: process.env.ABA_PAYWAY_RETURN_URL
+        providerReference
       });
 
-      const payment =
-        await paymentRepository.create(
-          req.ownerId,
-          {
-            invoiceId,
-            amount,
-            method: 'aba-payway',
-            provider: 'aba-payway',
-            providerReference:
-              abaRequest.providerReference
-          }
+      const pendingPayment = await paymentRepository.create(
+        req.ownerId,
+        {
+          invoiceId,
+          amount,
+          method: 'aba-payway',
+          provider: 'aba-payway',
+          providerReference
+        }
+      );
+      let qrData;
+      try {
+        qrData = await abaPayWayClient.createQr({
+          invoiceId,
+          amount,
+          currency: invoice.currency,
+          providerReference
+        });
+      } catch (error) {
+        await paymentRepository.updateStatus(
+          pendingPayment.id,
+          'failed'
         );
+        throw error;
+      }
+      const payment = await paymentRepository.updateQrData(
+        pendingPayment.id,
+        qrData
+      );
 
       res.status(201).json({
         success: true,
         data: {
           payment,
-          redirectUrl: abaRequest.redirectUrl,
-          providerReference:
-            abaRequest.providerReference
+          qrImage: payment.qrImage,
+          qrString: payment.qrString,
+          deeplink: payment.deeplink,
+          expiresAt: payment.qrExpiresAt,
+          providerReference
         },
         error: null
       });

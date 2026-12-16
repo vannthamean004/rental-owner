@@ -43,6 +43,7 @@ function createInvoiceRepository() {
       electricityAmount: 30000,
       otherAmount: 5000,
       totalAmount: 300000,
+      currency: null,
       status: 'pending',
       dueDate: '2026-02-05'
     }
@@ -98,11 +99,30 @@ function createInvoiceRepository() {
         waterAmount: Number(input.waterAmount || 0),
         electricityAmount: Number(input.electricityAmount || 0),
         otherAmount: Number(input.otherAmount || 0),
+        currency: input.currency,
         totalAmount: total,
         status: input.status || 'pending',
         dueDate: input.dueDate
       };
       invoices.push(invoice);
+      return invoice;
+    },
+    async updateCurrency(ownerId, invoiceId, currency) {
+      if (!['USD', 'KHR'].includes(currency)) {
+        throw new InvoiceRepositoryError(
+          'VALIDATION_ERROR',
+          'Invoice currency must be USD or KHR'
+        );
+      }
+      const invoice = await this.findByOwner(ownerId, invoiceId);
+      if (!invoice) return null;
+      if (invoice.currency && invoice.currency !== currency) {
+        throw new InvoiceRepositoryError(
+          'CURRENCY_IMMUTABLE',
+          'Invoice currency cannot be changed after it is set'
+        );
+      }
+      invoice.currency = currency;
       return invoice;
     }
   };
@@ -142,6 +162,7 @@ test('owner can create invoice with server-calculated total', async () => {
       leaseId: 1,
       billingPeriodId: 11,
       invoiceNumber: 'INV-2026-002',
+      currency: 'KHR',
       rentAmount: 250000,
       waterAmount: 15000,
       electricityAmount: 30000,
@@ -152,6 +173,25 @@ test('owner can create invoice with server-calculated total', async () => {
 
   assert.equal(response.status, 201);
   assert.equal(response.body.data.invoice.totalAmount, 300000);
+  assert.equal(response.body.data.invoice.currency, 'KHR');
+});
+
+test('owner can assign currency to an existing invoice without one', async () => {
+  const app = createAppForTest();
+  const invoiceResponse = await request(app)
+    .patch('/api/invoices/1/currency')
+    .set('Cookie', authCookie(1))
+    .send({ currency: 'KHR' });
+
+  assert.equal(invoiceResponse.status, 200);
+  assert.equal(invoiceResponse.body.data.invoice.currency, 'KHR');
+  const currencyChange = await request(app)
+    .patch('/api/invoices/1/currency')
+    .set('Cookie', authCookie(1))
+    .send({ currency: 'USD' });
+
+  assert.equal(currencyChange.status, 409);
+  assert.equal(currencyChange.body.error.code, 'CURRENCY_IMMUTABLE');
 });
 
 test('invalid invoice number returns VALIDATION_ERROR', async () => {

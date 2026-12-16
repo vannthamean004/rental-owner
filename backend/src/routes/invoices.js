@@ -36,6 +36,20 @@ function invoiceErrorResponse(res, error) {
     });
   }
 
+  if (
+    error.code === 'INVOICE_ALREADY_PAID' ||
+    error.code === 'CURRENCY_IMMUTABLE'
+  ) {
+    return res.status(409).json({
+      success: false,
+      data: null,
+      error: {
+        code: error.code,
+        message: error.message
+      }
+    });
+  }
+
   if (error.code === 'FORBIDDEN') {
     return res.status(403).json({
       success: false,
@@ -99,6 +113,45 @@ export function createInvoiceRouter({ invoiceRepository }) {
       if (response) {
         return response;
       }
+      next(error);
+    }
+  });
+
+  router.patch('/:id/currency', async (req, res, next) => {
+    try {
+      if (typeof invoiceRepository.updateCurrency !== 'function') {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_CURRENCY_UPDATE_UNAVAILABLE',
+            message: 'Invoice currency updates are unavailable'
+          }
+        });
+      }
+      const invoice = await invoiceRepository.updateCurrency(
+        req.ownerId,
+        req.params.id,
+        req.body?.currency
+      );
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Invoice not found'
+          }
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        data: { invoice },
+        error: null
+      });
+    } catch (error) {
+      const response = invoiceErrorResponse(res, error);
+      if (response) return response;
       next(error);
     }
   });

@@ -35,9 +35,7 @@ services:
         sync: false
       - key: ABA_PAYWAY_API_KEY
         sync: false
-      - key: ABA_PAYWAY_PUBLIC_KEY
+      - key: ABA_PAYWAY_API_URL
         sync: false
       - key: ABA_PAYWAY_CALLBACK_URL
-        sync: false
-      - key: ABA_PAYWAY_RETURN_URL
         sync: false

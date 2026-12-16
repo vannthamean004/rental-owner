@@ -36,6 +36,7 @@ function createLinkedPool() {
           electricity_amount: 30000,
           other_amount: 5000,
           total_amount: 300000,
+          currency: 'USD',
           status: 'pending',
           due_date: '2026-02-05'
         }]];
@@ -56,6 +57,7 @@ test('normalizeTelegramInvoice exposes only tenant-safe invoice fields', () => {
     electricity_amount: 30000,
     other_amount: 5000,
     total_amount: 300000,
+    currency: 'USD',
     status: 'pending',
     due_date: '2026-02-05'
   });
@@ -106,15 +108,16 @@ test('formatTelegramBillsDetail includes itemized amounts and total', () => {
       electricityAmount: 30000,
       otherAmount: 5000,
       totalAmount: 300000,
+      currency: 'USD',
       dueDate: '2026-02-05'
     }]
   });
 
   assert.match(text, /Tenant 1 invoices/);
-  assert.match(text, /Rent: 250000 cents/);
-  assert.match(text, /Water: 15000 cents/);
-  assert.match(text, /Electricity: 30000 cents/);
-  assert.match(text, /Total: 300000 cents/);
+  assert.match(text, /Rent: USD \$2500\.00/);
+  assert.match(text, /Water: USD \$150\.00/);
+  assert.match(text, /Electricity: USD \$300\.00/);
+  assert.match(text, /Total: USD \$3000\.00/);
 });
 
 test('/bills returns itemized linked tenant invoice', async () => {
@@ -137,7 +140,7 @@ test('/bills returns itemized linked tenant invoice', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.body.data.tenantId, 1);
   assert.equal(response.body.data.invoices.length, 1);
-  assert.match(response.body.data.replyText, /300000 cents/);
+  assert.match(response.body.data.replyText, /USD \$3000\.00/);
 });
 
 test('/bills rejects unlinked Telegram account', async () => {

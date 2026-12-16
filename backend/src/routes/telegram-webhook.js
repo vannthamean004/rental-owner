@@ -33,7 +33,8 @@ import {
 } from '../services/telegram-maintenance.js';
 import {
   createTelegramWebhookSecretToken,
-  sendTelegramMessage
+  sendTelegramMessage,
+  sendTelegramPhoto
 } from '../services/telegram-bot.js';
 
 export function createTelegramWebhookRouter({
@@ -43,6 +44,7 @@ export function createTelegramWebhookRouter({
   maintenanceRequestRepository,
   botToken,
   messageSender = sendTelegramMessage,
+  photoSender = sendTelegramPhoto,
   logger
 }) {
   if (!telegramLinkRepository) {
@@ -121,15 +123,25 @@ export function createTelegramWebhookRouter({
           body?.error?.message;
         const replyMarkup =
           body?.data?.replyMarkup || telegramReplyKeyboard();
+        const photoData = body?.data?.photoData;
         if (botToken && chatId && replyText) {
           res.status(200);
           void Promise.resolve()
-            .then(() => messageSender({
-              token: botToken,
-              chatId,
-              text: replyText,
-              ...(replyMarkup ? { replyMarkup } : {})
-            }))
+            .then(() => photoData
+              ? photoSender({
+                  token: botToken,
+                  chatId,
+                  photoData,
+                  caption: replyText,
+                  ...(replyMarkup ? { replyMarkup } : {})
+                })
+              : messageSender({
+                  token: botToken,
+                  chatId,
+                  text: replyText,
+                  ...(replyMarkup ? { replyMarkup } : {})
+                })
+            )
             .catch((error) => {
               logger?.error('telegram_message_send_failed', {
                 requestId: req.requestId,
@@ -432,13 +444,20 @@ export function createTelegramWebhookRouter({
             pool,
             parsed.telegramUserId
           );
+          const currentQr = payments.payments.find((payment) =>
+            payment.status === 'pending' &&
+            payment.qrImage &&
+            (!payment.qrExpiresAt ||
+              new Date(payment.qrExpiresAt).getTime() > Date.now())
+          );
           return res.status(200).json({
             success: true,
             data: {
               telegramUserId: parsed.telegramUserId,
               tenantId: payments.tenantId,
               payments: payments.payments,
-              replyText: formatTelegramPaymentsDetail(payments)
+              replyText: formatTelegramPaymentsDetail(payments),
+              photoData: currentQr?.qrImage || null
             },
             error: null
           });

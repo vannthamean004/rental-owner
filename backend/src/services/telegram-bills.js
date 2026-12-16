@@ -21,6 +21,7 @@ export function normalizeTelegramInvoice(row) {
     electricityAmount: Number(row.electricity_amount),
     otherAmount: Number(row.other_amount),
     totalAmount: Number(row.total_amount),
+    currency: row.currency || null,
     status: row.status,
     dueDate: row.due_date
   };
@@ -52,7 +53,8 @@ export async function findTelegramInvoices(pool, telegramUserId) {
   const [invoiceRows] = await pool.query(
     `SELECT i.id, i.lease_id, i.invoice_number,
             i.rent_amount, i.water_amount, i.electricity_amount,
-            i.other_amount, i.total_amount, i.status, i.due_date,
+            i.other_amount, i.total_amount, i.currency,
+            i.status, i.due_date,
             l.tenant_id
      FROM invoices i
      INNER JOIN leases l ON l.id = i.lease_id
@@ -83,14 +85,24 @@ export function formatTelegramBillsDetail({
     lines.push(
       [
         `${invoice.invoiceNumber} (${invoice.status})`,
-        `Rent: ${invoice.rentAmount} cents`,
-        `Water: ${invoice.waterAmount} cents`,
-        `Electricity: ${invoice.electricityAmount} cents`,
-        `Other: ${invoice.otherAmount} cents`,
-        `Total: ${invoice.totalAmount} cents`,
+        `Rent: ${formatInvoiceAmount(invoice.rentAmount, invoice.currency)}`,
+        `Water: ${formatInvoiceAmount(invoice.waterAmount, invoice.currency)}`,
+        `Electricity: ${formatInvoiceAmount(invoice.electricityAmount, invoice.currency)}`,
+        `Other: ${formatInvoiceAmount(invoice.otherAmount, invoice.currency)}`,
+        `Total: ${formatInvoiceAmount(invoice.totalAmount, invoice.currency)}`,
         `Due: ${invoice.dueDate}`
       ].join(' | ')
     );
   }
   return lines.join('\n');
+}
+
+function formatInvoiceAmount(amount, currency) {
+  if (currency === 'USD') {
+    return `USD $${(amount / 100).toFixed(2)}`;
+  }
+  if (currency === 'KHR') {
+    return `KHR ${amount.toLocaleString()}៛`;
+  }
+  return `${amount} (currency needs owner setup)`;
 }

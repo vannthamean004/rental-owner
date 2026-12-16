@@ -69,6 +69,42 @@ function createFakePaymentPool() {
     payments,
     async query(sql, values = []) {
       if (
+        sql.includes('FROM payments p') &&
+        sql.includes('p.provider = ?')
+      ) {
+        const payment = payments.find((item) =>
+          item.provider === values[0] &&
+          item.provider_reference === values[1]
+        );
+        return [[payment].filter(Boolean)];
+      }
+
+      if (
+        sql.includes('SET qr_image = ?')
+      ) {
+        const [qrImage, qrString, deeplink, expiresAt, paymentId] = values;
+        const payment = payments.find((item) =>
+          item.id === Number(paymentId)
+        );
+        if (payment) {
+          payment.qr_image = qrImage;
+          payment.qr_string = qrString;
+          payment.payment_deeplink = deeplink;
+          payment.qr_expires_at = expiresAt;
+        }
+        return [{ affectedRows: payment ? 1 : 0 }];
+      }
+
+      if (sql.includes('SET status = ?')) {
+        const [status, , , paymentId] = values;
+        const payment = payments.find((item) =>
+          item.id === Number(paymentId)
+        );
+        if (payment) payment.status = status;
+        return [{ affectedRows: payment ? 1 : 0 }];
+      }
+
+      if (
         sql.includes('FROM invoices i') &&
         sql.includes('i.id = ?')
       ) {
@@ -76,6 +112,7 @@ function createFakePaymentPool() {
           return [[{
             id: 1,
             total_amount: 300000,
+            currency: 'USD',
             status: 'pending'
           }]];
         }
@@ -84,6 +121,7 @@ function createFakePaymentPool() {
             id: 2,
             tenant_id: 1,
             total_amount: 300000,
+            currency: 'USD',
             status: 'pending'
           }]];
         }
@@ -98,6 +136,7 @@ function createFakePaymentPool() {
           id: 1,
           tenant_id: 1,
           total_amount: 300000,
+          currency: 'USD',
           status: 'pending'
         }]];
       }
@@ -128,6 +167,7 @@ function createFakePaymentPool() {
         const [
           invoiceId,
           amount,
+          currency,
           method,
           provider,
           providerReference
@@ -136,6 +176,7 @@ function createFakePaymentPool() {
           id: nextId++,
           invoice_id: invoiceId,
           amount,
+          currency,
           method,
           status: 'pending',
           provider,
@@ -187,6 +228,34 @@ test('payment repository creates owner-owned payment', async () => {
   assert.equal(payment.invoiceId, 1);
   assert.equal(payment.amount, 300000);
   assert.equal(payment.status, 'pending');
+});
+
+test('payment repository persists QR data and finds provider transactions', async () => {
+  const repository =
+    createPaymentRepository(createFakePaymentPool());
+  const payment = await repository.create(1, {
+    invoiceId: 1,
+    amount: 300000,
+    method: 'aba-payway',
+    provider: 'aba-payway',
+    providerReference: 'ABA-001'
+  });
+  const expiry = new Date(Date.now() + 60_000);
+  const updated = await repository.updateQrData(payment.id, {
+    qrImage: 'data:image/png;base64,aGVsbG8=',
+    qrString: '000201',
+    deeplink: 'abamobilebank://payment',
+    expiresAt: expiry
+  });
+  const found = await repository.findByProviderReference(
+    'aba-payway',
+    'ABA-001'
+  );
+
+  assert.equal(updated.qrImage, 'data:image/png;base64,aGVsbG8=');
+  assert.equal(updated.qrString, '000201');
+  assert.equal(found.id, payment.id);
+  assert.equal(found.qrExpiresAt, expiry);
 });
 
 test('payment repository rejects amount mismatch', async () => {

@@ -27,6 +27,7 @@ import { createReportsRouter } from './routes/reports.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
 import { createReminderService } from './services/reminder-service.js';
+import { createAbaPayWayClient } from './services/aba-payway.js';
 import { randomUUID } from 'node:crypto';
 import { createLogger } from './services/logger.js';
 
@@ -44,12 +45,14 @@ export function createApp({
   telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET,
   telegramBotToken = process.env.TELEGRAM_BOT_TOKEN,
   telegramMessageSender,
+  telegramPhotoSender,
   billingPeriodRepository,
   meterReadingRepository,
   invoiceRepository,
   paymentRepository,
   paymentWebhookRepository,
   abaPayWayWebhookSecret = process.env.ABA_PAYWAY_API_KEY,
+  abaPayWayClient,
   receiptRepository,
   maintenanceRequestRepository,
   maintenanceNotificationRepository,
@@ -58,6 +61,11 @@ export function createApp({
   allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 } = {}) {
   const app = express();
+  const resolvedAbaPayWayClient =
+    abaPayWayClient ||
+    (paymentRepository || paymentWebhookRepository
+      ? createAbaPayWayClient()
+      : null);
   const logger = createLogger();
   const productionOrigins = [
     'https://frontend-seven-wine-qatfsti70q.vercel.app',
@@ -169,6 +177,8 @@ export function createApp({
       createPaymentWebhookRouter({
         paymentWebhookRepository,
         paymentTransitionService,
+        paymentRepository,
+        abaPayWayClient: resolvedAbaPayWayClient,
         webhookSecret: abaPayWayWebhookSecret
       })
     );
@@ -183,6 +193,7 @@ export function createApp({
         maintenanceRequestRepository,
         botToken: telegramBotToken,
         messageSender: telegramMessageSender,
+        photoSender: telegramPhotoSender,
         logger
       })
     );
@@ -269,7 +280,8 @@ export function createApp({
         createPaymentRouter({
           paymentRepository,
           invoiceRepository,
-          paymentTransitionService
+          paymentTransitionService,
+          abaPayWayClient: resolvedAbaPayWayClient
         })
       );
     }

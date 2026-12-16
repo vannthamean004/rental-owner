@@ -17,27 +17,6 @@ export function createInvoiceRepository(pool) {
     }
 
     return {
-      async markPaid(invoiceId) {
-        await pool.query(
-          `UPDATE invoices
-           SET status = 'paid'
-           WHERE id = ? AND status IN ('pending', 'overdue')
-             AND deleted_at IS NULL`,
-          [Number(invoiceId)]
-        );
-        const [rows] = await pool.query(
-          `SELECT i.id, i.lease_id, i.billing_period_id,
-                  i.invoice_number, i.rent_amount, i.water_amount,
-                  i.electricity_amount, i.other_amount, i.total_amount,
-                  i.status, i.due_date, i.created_at, i.updated_at
-           FROM invoices i
-           WHERE i.id = ? AND i.deleted_at IS NULL
-           LIMIT 1`,
-          [Number(invoiceId)]
-        );
-        return normalizeInvoice(rows[0]);
-      },
-
       id: Number(row.id),
       leaseId: Number(row.lease_id),
       billingPeriodId: Number(row.billing_period_id),
@@ -47,6 +26,7 @@ export function createInvoiceRepository(pool) {
       electricityAmount: Number(row.electricity_amount),
       otherAmount: Number(row.other_amount),
       totalAmount: Number(row.total_amount),
+      currency: row.currency || null,
       status: row.status,
       dueDate: row.due_date,
       createdAt: row.created_at,
@@ -103,6 +83,12 @@ export function createInvoiceRepository(pool) {
       calculationModule.validateInvoiceNumber(input.invoiceNumber);
     calculationModule.validateInvoiceDueDate(input.dueDate);
     calculationModule.validateInvoiceStatus(input.status);
+    if (!['USD', 'KHR'].includes(input.currency)) {
+      throw new InvoiceRepositoryError(
+        'VALIDATION_ERROR',
+        'Invoice currency must be USD or KHR'
+      );
+    }
 
     const amounts =
       calculationModule.calculateInvoiceTotal({
@@ -114,6 +100,7 @@ export function createInvoiceRepository(pool) {
 
     return {
       invoiceNumber,
+      currency: input.currency,
       dueDate: input.dueDate,
       status: input.status ?? 'pending',
       ...amounts
@@ -130,6 +117,7 @@ export function createInvoiceRepository(pool) {
         `SELECT i.id, i.lease_id, i.billing_period_id,
                 i.invoice_number, i.rent_amount, i.water_amount,
                 i.electricity_amount, i.other_amount, i.total_amount,
+                i.currency,
                 i.status, i.due_date, i.created_at, i.updated_at
          FROM invoices i
          INNER JOIN leases l ON l.id = i.lease_id
@@ -160,6 +148,7 @@ export function createInvoiceRepository(pool) {
         `SELECT i.id, i.lease_id, i.billing_period_id,
                 i.invoice_number, i.rent_amount, i.water_amount,
                 i.electricity_amount, i.other_amount, i.total_amount,
+                i.currency,
                 i.status, i.due_date, i.created_at, i.updated_at
          FROM invoices i
          INNER JOIN leases l ON l.id = i.lease_id
@@ -213,8 +202,8 @@ export function createInvoiceRepository(pool) {
           `INSERT INTO invoices
            (lease_id, billing_period_id, invoice_number,
             rent_amount, water_amount, electricity_amount,
-            other_amount, total_amount, status, due_date)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            other_amount, total_amount, currency, status, due_date)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             leaseId,
             billingPeriodId,
@@ -224,6 +213,7 @@ export function createInvoiceRepository(pool) {
             calculated.electricityAmount,
             calculated.otherAmount,
             calculated.totalAmount,
+            calculated.currency,
             calculated.status,
             calculated.dueDate
           ]
@@ -240,6 +230,61 @@ export function createInvoiceRepository(pool) {
         }
         throw error;
       }
+    },
+
+    async updateCurrency(ownerId, invoiceId, currency) {
+      if (!['USD', 'KHR'].includes(currency)) {
+        throw new InvoiceRepositoryError(
+          'VALIDATION_ERROR',
+          'Invoice currency must be USD or KHR'
+        );
+      }
+      const invoice = await this.findByOwner(ownerId, invoiceId);
+      if (!invoice) {
+        return null;
+      }
+      if (invoice.status === 'paid') {
+        throw new InvoiceRepositoryError(
+          'INVOICE_ALREADY_PAID',
+          'Paid invoices cannot change currency'
+        );
+      }
+      if (invoice.currency) {
+        if (invoice.currency !== currency) {
+          throw new InvoiceRepositoryError(
+            'CURRENCY_IMMUTABLE',
+            'Invoice currency cannot be changed after it is set'
+          );
+        }
+        return invoice;
+      }
+      await pool.query(
+        `UPDATE invoices SET currency = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [currency, Number(invoiceId)]
+      );
+      return this.findByOwner(ownerId, invoiceId);
+    },
+
+    async markPaid(invoiceId) {
+      await pool.query(
+        `UPDATE invoices
+         SET status = 'paid'
+         WHERE id = ? AND status IN ('pending', 'overdue')
+           AND deleted_at IS NULL`,
+        [Number(invoiceId)]
+      );
+      const [rows] = await pool.query(
+        `SELECT i.id, i.lease_id, i.billing_period_id,
+                i.invoice_number, i.rent_amount, i.water_amount,
+                i.electricity_amount, i.other_amount, i.total_amount,
+                i.currency, i.status, i.due_date, i.created_at, i.updated_at
+         FROM invoices i
+         WHERE i.id = ? AND i.deleted_at IS NULL
+         LIMIT 1`,
+        [Number(invoiceId)]
+      );
+      return normalizeInvoice(rows[0]);
     }
   };
 }

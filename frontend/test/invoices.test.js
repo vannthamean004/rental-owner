@@ -43,6 +43,7 @@ describe('invoices view', () => {
         electricityAmount: 30000,
         otherAmount: 5000,
         totalAmount: 300000,
+        currency: 'USD',
         status: 'pending',
         dueDate: '2026-02-05'
       }
@@ -67,7 +68,7 @@ describe('invoices view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-001');
     });
-    expect(host.textContent).toContain('300000');
+    expect(host.textContent).toContain('USD $3000.00');
     expect(host.textContent).toContain('pending');
 
     app.unmount();
@@ -119,6 +120,7 @@ describe('invoices view', () => {
           leaseId: 1,
           billingPeriodId: 10,
           invoiceNumber: 'INV-2026-002',
+          currency: 'USD',
           rentAmount: 250000,
           waterAmount: 15000,
           electricityAmount: 30000,
@@ -164,7 +166,7 @@ describe('invoices view', () => {
     );
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('300000 cents');
+      expect(host.textContent).toContain('USD $3000.00');
     });
 
     host.querySelector('form').dispatchEvent(
@@ -176,6 +178,7 @@ describe('invoices view', () => {
         leaseId: 1,
         billingPeriodId: 10,
         invoiceNumber: 'INV-2026-002',
+        currency: 'USD',
         rentAmount: 250000,
         waterAmount: 15000,
         electricityAmount: 30000,

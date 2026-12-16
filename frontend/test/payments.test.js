@@ -35,6 +35,7 @@ describe('payments view', () => {
         id: 1,
         invoiceId: 1,
         amount: 300000,
+        currency: 'USD',
         provider: 'aba-payway',
         providerReference: 'ABA-1-1',
         status: 'pending'
@@ -45,6 +46,7 @@ describe('payments view', () => {
         id: 1,
         invoiceNumber: 'INV-2026-001',
         totalAmount: 300000,
+        currency: 'USD',
         status: 'pending'
       }
     ]);
@@ -59,7 +61,7 @@ describe('payments view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('ABA-1-1');
     });
-    expect(host.textContent).toContain('300000');
+    expect(host.textContent).toContain('USD $3000.00');
     expect(host.textContent).toContain('pending');
 
     app.unmount();
@@ -73,13 +75,17 @@ describe('payments view', () => {
         id: 1,
         invoiceNumber: 'INV-2026-001',
         totalAmount: 300000,
+        currency: 'USD',
         status: 'pending'
       }
     ]);
     const createSpy = vi.spyOn(paymentApi, 'createPayment')
       .mockResolvedValue({
-        payment: { id: 1 },
-        providerReference: 'ABA-1-1'
+        payment: { id: 1, amount: 300000, currency: 'USD' },
+        providerReference: 'ABCDEF0123456789ABCD',
+        qrImage: 'data:image/png;base64,aGVsbG8=',
+        qrString: '000201',
+        deeplink: 'abamobilebank://payment'
       });
 
     const host = document.createElement('div');
@@ -106,6 +112,11 @@ describe('payments view', () => {
         amount: 300000
       });
     });
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('img[alt="ABA PayWay payment QR code"]')
+      ).not.toBeNull();
+    });
 
     app.unmount();
     host.remove();
@@ -128,6 +139,7 @@ describe('payments view', () => {
         id: 1,
         invoiceNumber: 'INV-2026-001',
         totalAmount: 300000,
+        currency: 'USD',
         status: 'pending'
       }
     ]);

@@ -111,6 +111,7 @@ function createFakeInvoicePool() {
           electricityAmount,
           otherAmount,
           totalAmount,
+          currency,
           status,
           dueDate
         ] = values;
@@ -134,6 +135,7 @@ function createFakeInvoicePool() {
           electricity_amount: electricityAmount,
           other_amount: otherAmount,
           total_amount: totalAmount,
+          currency,
           status,
           due_date: dueDate,
           created_at: new Date(),
@@ -142,6 +144,17 @@ function createFakeInvoicePool() {
         };
         invoices.push(invoice);
         return [{ insertId: invoice.id }];
+      }
+
+      if (
+        sql.includes('UPDATE invoices SET currency')
+      ) {
+        const [currency, invoiceId] = values;
+        const invoice = invoices.find((item) =>
+          item.id === Number(invoiceId)
+        );
+        if (invoice) invoice.currency = currency;
+        return [{ affectedRows: invoice ? 1 : 0 }];
       }
 
       if (
@@ -174,6 +187,7 @@ test('invoice repository creates server-calculated invoice', async () => {
     leaseId: 1,
     billingPeriodId: 10,
     invoiceNumber: 'INV-2026-001',
+    currency: 'USD',
     rentAmount: 250000,
     waterAmount: 15000,
     electricityAmount: 30000,
@@ -212,6 +226,7 @@ test('invoice repository rejects duplicate invoice or billing period', async () 
     leaseId: 1,
     billingPeriodId: 10,
     invoiceNumber: 'INV-2026-001',
+    currency: 'USD',
     rentAmount: 250000,
     dueDate: '2026-02-05'
   };

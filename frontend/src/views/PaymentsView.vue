@@ -1,11 +1,14 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import {
   createPayment,
   confirmPayment,
   listPayments
 } from '../services/payment-api.js';
-import { listInvoices } from '../services/invoice-api.js';
+import {
+  listInvoices,
+  updateInvoiceCurrency
+} from '../services/invoice-api.js';
 
 const payments = ref([]);
 const invoices = ref([]);
@@ -14,10 +17,20 @@ const isSubmitting = ref(false);
 const confirmingPaymentId = ref(null);
 const errorMessage = ref('');
 const successMessage = ref('');
+const createdPayment = ref(null);
 const form = ref({
   invoiceId: '',
-  amount: ''
+  amount: '',
+  currency: ''
 });
+const selectedInvoice = computed(() =>
+  invoices.value.find((invoice) =>
+    invoice.id === Number(form.value.invoiceId)
+  )
+);
+const effectiveCurrency = computed(() =>
+  selectedInvoice.value?.currency || form.value.currency
+);
 
 async function loadData() {
   isLoading.value = true;
@@ -38,6 +51,7 @@ async function loadData() {
     if (!form.value.invoiceId && unpaid) {
       form.value.invoiceId = unpaid.id;
       form.value.amount = unpaid.totalAmount;
+      form.value.currency = unpaid.currency || '';
     }
   } catch (error) {
     errorMessage.value =
@@ -53,19 +67,51 @@ function updateAmountFromInvoice() {
   );
   if (invoice) {
     form.value.amount = invoice.totalAmount;
+    form.value.currency = invoice.currency || '';
   }
+}
+
+function formatAmount(amount, currency) {
+  if (currency === 'USD') {
+    return `USD $${(Number(amount) / 100).toFixed(2)}`;
+  }
+  if (currency === 'KHR') {
+    return `KHR ${Number(amount).toLocaleString()}៛`;
+  }
+  return `${Number(amount).toLocaleString()} (currency required)`;
+}
+
+function isQrActive(payment) {
+  return payment.status === 'pending' &&
+    payment.qrImage &&
+    (!payment.qrExpiresAt ||
+      new Date(payment.qrExpiresAt).getTime() > Date.now());
 }
 
 async function submit() {
   isSubmitting.value = true;
   errorMessage.value = '';
   successMessage.value = '';
+  createdPayment.value = null;
 
   try {
+    const invoice = invoices.value.find((item) =>
+      item.id === Number(form.value.invoiceId)
+    );
+    if (!invoice) {
+      throw new Error('Select a valid invoice');
+    }
+    if (!invoice.currency) {
+      if (!form.value.currency) {
+        throw new Error('Choose USD or KHR for this invoice before payment');
+      }
+      await updateInvoiceCurrency(invoice.id, form.value.currency);
+    }
     const result = await createPayment({
       invoiceId: Number(form.value.invoiceId),
       amount: Number(form.value.amount)
     });
+    createdPayment.value = result;
     successMessage.value =
       `Payment created: ${result.providerReference}`;
     await loadData();
@@ -139,12 +185,28 @@ onMounted(loadData);
               :value="invoice.id"
               :disabled="invoice.status === 'paid'"
             >
-              {{ invoice.invoiceNumber }} - {{ invoice.totalAmount }} cents
+              {{ invoice.invoiceNumber }} -
+              {{ formatAmount(invoice.totalAmount, invoice.currency) }}
             </option>
           </select>
         </div>
+        <div v-if="selectedInvoice && !selectedInvoice.currency" class="col-md-6">
+          <label class="form-label" for="payment-currency">Invoice currency</label>
+          <select
+            id="payment-currency"
+            v-model="form.currency"
+            class="form-select"
+            required
+          >
+            <option value="" disabled>Choose invoice currency</option>
+            <option value="USD">USD</option>
+            <option value="KHR">KHR</option>
+          </select>
+        </div>
         <div class="col-md-6">
-          <label class="form-label" for="payment-amount">Amount (cents)</label>
+          <label class="form-label" for="payment-amount">
+            Amount ({{ effectiveCurrency === 'USD' ? 'USD cents' : 'KHR riel' }})
+          </label>
           <input
             id="payment-amount"
             v-model="form.amount"
@@ -166,6 +228,31 @@ onMounted(loadData);
       </div>
     </form>
 
+    <section
+      v-if="createdPayment?.qrImage"
+      class="card card-body mb-4 align-items-center text-center"
+      aria-live="polite"
+    >
+      <h2 class="h5">Scan to pay</h2>
+      <img
+        :src="createdPayment.qrImage"
+        alt="ABA PayWay payment QR code"
+        class="img-fluid mb-3"
+        style="max-width: 320px"
+      >
+      <p class="mb-1">
+        {{ formatAmount(createdPayment.payment?.amount, createdPayment.payment?.currency) }}
+      </p>
+      <p class="small text-muted">Reference: {{ createdPayment.providerReference }}</p>
+      <a
+        v-if="createdPayment.deeplink"
+        class="btn btn-outline-primary"
+        :href="createdPayment.deeplink"
+      >
+        Open ABA mobile app
+      </a>
+    </section>
+
     <p v-if="isLoading" class="text-secondary">Loading payments...</p>
     <div v-else-if="payments.length" class="table-responsive">
       <table class="table align-middle">
@@ -175,6 +262,7 @@ onMounted(loadData);
             <th>Amount</th>
             <th>Provider</th>
             <th>Reference</th>
+            <th>QR</th>
             <th>Status</th>
             <th>Receipt</th>
             <th>Action</th>
@@ -183,9 +271,18 @@ onMounted(loadData);
         <tbody>
           <tr v-for="payment in payments" :key="payment.id">
             <td>{{ payment.invoiceId }}</td>
-            <td>{{ payment.amount }}</td>
+            <td>{{ formatAmount(payment.amount, payment.currency) }}</td>
             <td>{{ payment.provider }}</td>
             <td>{{ payment.providerReference || '-' }}</td>
+            <td>
+              <img
+                v-if="isQrActive(payment)"
+                :src="payment.qrImage"
+                alt="ABA PayWay payment QR code"
+                width="120"
+              >
+              <span v-else>-</span>
+            </td>
             <td>
               <span class="badge"
                 :class="{

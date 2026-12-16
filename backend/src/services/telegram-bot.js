@@ -133,3 +133,69 @@ export function sendTelegramMessage({
 
   return callTelegramApi(token, 'sendMessage', parameters, fetchImplementation);
 }
+
+export async function sendTelegramPhoto({
+  token,
+  chatId,
+  photoData,
+  caption,
+  replyMarkup,
+  fetchImplementation = fetch
+}) {
+  if (
+    (typeof chatId !== 'number' && typeof chatId !== 'string') ||
+    String(chatId).length === 0
+  ) {
+    throw new Error('A valid Telegram chat ID is required');
+  }
+  const image = typeof photoData === 'string'
+    ? photoData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/)
+    : null;
+  if (!image) {
+    throw new Error('Telegram photo must be a PNG or JPEG data URI');
+  }
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new Error('TELEGRAM_BOT_TOKEN is required');
+  }
+
+  const form = new FormData();
+  form.set('chat_id', String(chatId));
+  form.set(
+    'photo',
+    new Blob(
+      [Buffer.from(image[2], 'base64')],
+      { type: `image/${image[1]}` }
+    ),
+    `payment-qr.${image[1] === 'jpeg' ? 'jpg' : 'png'}`
+  );
+  if (typeof caption === 'string' && caption.trim()) {
+    form.set('caption', caption);
+  }
+  if (replyMarkup !== undefined) {
+    form.set('reply_markup', JSON.stringify(replyMarkup));
+  }
+
+  let response;
+  try {
+    response = await fetchImplementation(
+      `https://api.telegram.org/bot${token}/sendPhoto`,
+      {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(10_000)
+      }
+    );
+  } catch (error) {
+    const failure = new Error('Telegram sendPhoto request could not connect', {
+      cause: error
+    });
+    failure.code = 'TELEGRAM_API_NETWORK_ERROR';
+    failure.method = 'sendPhoto';
+    throw failure;
+  }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.ok) {
+    throw new TelegramBotApiError('sendPhoto', response.status);
+  }
+  return result.result;
+}

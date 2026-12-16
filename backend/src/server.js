@@ -77,12 +77,12 @@ const app = createApp({
   invoiceRepository,
   paymentRepository,
   paymentWebhookRepository,
+  abaPayWayWebhookSecret: process.env.ABA_PAYWAY_API_KEY,
   receiptRepository,
   maintenanceRequestRepository,
   maintenanceNotificationRepository,
   dashboardRepository,
   notificationRepository,
-  abaPayWayWebhookSecret: process.env.ABA_PAYWAY_API_KEY,
   sessionSecret
 });
 

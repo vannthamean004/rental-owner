@@ -19,6 +19,7 @@ const form = ref({
   leaseId: '',
   billingPeriodId: '',
   invoiceNumber: '',
+  currency: 'USD',
   rentAmount: '',
   waterAmount: '',
   electricityAmount: '',
@@ -71,6 +72,7 @@ function resetForm() {
     leaseId: leases.value[0]?.id ?? '',
     billingPeriodId: billingPeriods.value[0]?.id ?? '',
     invoiceNumber: '',
+    currency: 'USD',
     rentAmount: '',
     waterAmount: '',
     electricityAmount: '',
@@ -90,6 +92,7 @@ async function submit() {
       billingPeriodId:
         Number(form.value.billingPeriodId),
       invoiceNumber: form.value.invoiceNumber,
+      currency: form.value.currency,
       rentAmount: Number(form.value.rentAmount || 0),
       waterAmount: Number(form.value.waterAmount || 0),
       electricityAmount:
@@ -109,6 +112,16 @@ async function submit() {
 }
 
 onMounted(loadData);
+
+function formatAmount(amount, currency) {
+  if (currency === 'USD') {
+    return `USD $${(Number(amount) / 100).toFixed(2)}`;
+  }
+  if (currency === 'KHR') {
+    return `KHR ${Number(amount).toLocaleString()}៛`;
+  }
+  return `${Number(amount).toLocaleString()} (currency required)`;
+}
 </script>
 
 <template>
@@ -164,6 +177,18 @@ onMounted(loadData);
           </select>
         </div>
         <div class="col-md-3">
+          <label class="form-label" for="invoice-currency">Currency</label>
+          <select
+            id="invoice-currency"
+            v-model="form.currency"
+            class="form-select"
+            required
+          >
+            <option value="USD">USD</option>
+            <option value="KHR">KHR</option>
+          </select>
+        </div>
+        <div class="col-md-3">
           <label class="form-label" for="invoice-number">Invoice number</label>
           <input
             id="invoice-number"
@@ -185,7 +210,9 @@ onMounted(loadData);
           >
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="invoice-rent">Rent amount (cents)</label>
+          <label class="form-label" for="invoice-rent">
+            Rent amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
+          </label>
           <input
             id="invoice-rent"
             v-model="form.rentAmount"
@@ -196,7 +223,9 @@ onMounted(loadData);
           >
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="invoice-water">Water amount (cents)</label>
+          <label class="form-label" for="invoice-water">
+            Water amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
+          </label>
           <input
             id="invoice-water"
             v-model="form.waterAmount"
@@ -207,7 +236,9 @@ onMounted(loadData);
           >
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="invoice-electricity">Electricity amount (cents)</label>
+          <label class="form-label" for="invoice-electricity">
+            Electricity amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
+          </label>
           <input
             id="invoice-electricity"
             v-model="form.electricityAmount"
@@ -218,7 +249,9 @@ onMounted(loadData);
           >
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="invoice-other">Other amount (cents)</label>
+          <label class="form-label" for="invoice-other">
+            Other amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
+          </label>
           <input
             id="invoice-other"
             v-model="form.otherAmount"
@@ -241,7 +274,7 @@ onMounted(loadData);
 
       <div class="alert alert-secondary mt-3 mb-0">
         <strong>Preview total:</strong>
-        {{ totalPreview }} cents
+        {{ formatAmount(totalPreview, form.currency) }}
       </div>
 
       <div class="mt-3">
@@ -277,11 +310,11 @@ onMounted(loadData);
             <td>{{ invoice.invoiceNumber }}</td>
             <td>{{ invoice.leaseId }}</td>
             <td>{{ invoice.billingPeriodId }}</td>
-            <td>{{ invoice.rentAmount }}</td>
-            <td>{{ invoice.waterAmount }}</td>
-            <td>{{ invoice.electricityAmount }}</td>
-            <td>{{ invoice.otherAmount }}</td>
-            <td>{{ invoice.totalAmount }}</td>
+            <td>{{ formatAmount(invoice.rentAmount, invoice.currency) }}</td>
+            <td>{{ formatAmount(invoice.waterAmount, invoice.currency) }}</td>
+            <td>{{ formatAmount(invoice.electricityAmount, invoice.currency) }}</td>
+            <td>{{ formatAmount(invoice.otherAmount, invoice.currency) }}</td>
+            <td>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</td>
             <td>{{ invoice.status }}</td>
             <td>{{ invoice.dueDate }}</td>
           </tr>

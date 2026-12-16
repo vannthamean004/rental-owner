@@ -35,13 +35,13 @@ function createFakeConnection() {
   };
 }
 
-test('applies each M1 through M7 migration once across repeated runs', async () => {
+test('applies each migration once across repeated runs', async () => {
   const connection = createFakeConnection();
 
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 17);
+  assert.equal(connection.migrationQueries.length, 18);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -59,8 +59,21 @@ test('applies each M1 through M7 migration once across repeated runs', async () 
     '014_payment_confirmation_audit',
     '015_receipts',
     '016_maintenance_requests',
-    '017_notifications'
+    '017_notifications',
+    '018_aba_payway_qr'
   ]);
+});
+
+test('ABA QR migration adds invoice currency and payment QR metadata', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  const migration = connection.migrationQueries.at(-1);
+  assert.match(migration, /ALTER TABLE invoices[\s\S]*ADD COLUMN currency CHAR\(3\) NULL/);
+  assert.match(migration, /ADD COLUMN qr_image LONGTEXT NULL/);
+  assert.match(migration, /ADD COLUMN qr_string TEXT NULL/);
+  assert.match(migration, /ADD COLUMN payment_deeplink TEXT NULL/);
+  assert.match(migration, /ADD COLUMN qr_expires_at TIMESTAMP NULL/);
 });
 
 test('M1 migrations define ownership foreign keys and unit uniqueness', async () => {

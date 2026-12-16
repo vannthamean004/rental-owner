@@ -6,9 +6,8 @@ import {
   SESSION_COOKIE_NAME,
   createSessionToken
 } from '../src/services/session.js';
-import {
-  createAbaPayWaySignature
-} from '../src/services/aba-payway.js';
+import { createAbaPayWayCallbackSignature } from
+  '../src/services/aba-payway.js';
 
 const secret = 'm5-isolation-secret';
 const apiKey = 'm5-isolation-api-key';
@@ -224,7 +223,7 @@ test('owner cannot manually confirm another owner payment', async () => {
   assert.equal(response.body.error.code, 'NOT_FOUND');
 });
 
-test('duplicate signed webhook does not double-update payment', async () => {
+test('duplicate ABA callback does not double-update a verified payment', async () => {
   const paymentRepository = createPaymentRepository();
   const webhookRepository = createWebhookRepository();
   const app = createApp({
@@ -233,25 +232,27 @@ test('duplicate signed webhook does not double-update payment', async () => {
     invoiceRepository: createInvoiceRepository(),
     paymentWebhookRepository: webhookRepository,
     abaPayWayWebhookSecret: apiKey,
+    abaPayWayClient: {
+      async checkTransaction() {
+        return { data: { payment_status: 'APPROVED' } };
+      }
+    },
     sessionSecret: secret
   });
   const payload = {
-    eventId: 'EVT-M5-1',
-    providerReference: 'ABA-10-A',
-    status: 'paid',
-    amount: 300000
+    tran_id: 'ABA-10-A',
+    status: '0'
   };
-  const payloadText = JSON.stringify(payload);
   const signature =
-    createAbaPayWaySignature(payloadText, apiKey);
+    createAbaPayWayCallbackSignature(payload, apiKey);
 
   const first = await request(app)
     .post('/api/payments/aba-payway/webhook')
-    .set('X-ABA-Signature', signature)
+    .set('X-PayWay-Hmac-Sha512', signature)
     .send(payload);
   const second = await request(app)
     .post('/api/payments/aba-payway/webhook')
-    .set('X-ABA-Signature', signature)
+    .set('X-PayWay-Hmac-Sha512', signature)
     .send(payload);
 
   assert.equal(first.status, 200);
@@ -261,33 +262,37 @@ test('duplicate signed webhook does not double-update payment', async () => {
   assert.equal(webhookRepository.events.size, 1);
 });
 
-test('unsigned webhook cannot update payment', async () => {
+test('callback status cannot bypass PayWay transaction verification', async () => {
   const paymentRepository = createPaymentRepository();
   const webhookRepository = createWebhookRepository();
   const app = createApp({
     paymentRepository,
     invoiceRepository: createInvoiceRepository(),
     paymentWebhookRepository: webhookRepository,
-    abaPayWayWebhookSecret: apiKey
+    abaPayWayWebhookSecret: apiKey,
+    abaPayWayClient: {
+      async checkTransaction() {
+        return { data: { payment_status: 'PENDING' } };
+      }
+    }
   });
 
+  const payload = {
+    tran_id: 'ABA-10-A',
+    status: '0'
+  };
   const response = await request(app)
     .post('/api/payments/aba-payway/webhook')
-    .set('X-ABA-Signature', 'invalid-signature')
-    .send({
-      eventId: 'EVT-M5-2',
-      providerReference: 'ABA-10-A',
-      status: 'paid',
-      amount: 300000
-    });
+    .set(
+      'X-PayWay-Hmac-Sha512',
+      createAbaPayWayCallbackSignature(payload, apiKey)
+    )
+    .send(payload);
 
-  assert.equal(response.status, 401);
-  assert.equal(
-    response.body.error.code,
-    'INVALID_PAYMENT_WEBHOOK_SIGNATURE'
-  );
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.status, 'pending');
   assert.equal(paymentRepository.payments[0].status, 'pending');
-  assert.equal(webhookRepository.events.size, 0);
+  assert.equal(webhookRepository.events.size, 1);
 });
 
 test('Telegram tenant cannot see another tenant payment', async () => {

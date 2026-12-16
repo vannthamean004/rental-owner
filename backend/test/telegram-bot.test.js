@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   configureTelegramWebhook,
   createTelegramWebhookSecretToken,
-  sendTelegramMessage
+  sendTelegramMessage,
+  sendTelegramPhoto
 } from '../src/services/telegram-bot.js';
 
 function telegramResponse(result) {
@@ -117,4 +118,36 @@ test('sends a Telegram message with a reply keyboard when provided', async () =>
     text: 'Choose an option',
     reply_markup: replyMarkup
   });
+});
+
+test('uploads a payment QR image with the persistent reply keyboard', async () => {
+  let request;
+  const replyMarkup = {
+    keyboard: [[{ text: 'Payments' }]],
+    resize_keyboard: true
+  };
+  await sendTelegramPhoto({
+    token: '123456:test-token',
+    chatId: 123456,
+    photoData: 'data:image/png;base64,aGVsbG8=',
+    caption: 'Scan to pay',
+    replyMarkup,
+    fetchImplementation: async (url, options) => {
+      request = { url, options };
+      return telegramResponse({ message_id: 2 });
+    }
+  });
+
+  assert.equal(request.url.endsWith('/sendPhoto'), true);
+  assert.ok(request.options.body instanceof FormData);
+  assert.equal(request.options.body.get('chat_id'), '123456');
+  assert.equal(request.options.body.get('caption'), 'Scan to pay');
+  assert.deepEqual(
+    JSON.parse(request.options.body.get('reply_markup')),
+    replyMarkup
+  );
+  assert.equal(
+    request.options.body.get('photo').type,
+    'image/png'
+  );
 });

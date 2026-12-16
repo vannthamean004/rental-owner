@@ -40,6 +40,7 @@ function createInvoiceRepository() {
         return {
           id: 1,
           totalAmount: 300000,
+          currency: 'USD',
           status: 'pending'
         };
       }
@@ -47,7 +48,16 @@ function createInvoiceRepository() {
         return {
           id: 2,
           totalAmount: 300000,
+          currency: 'USD',
           status: 'paid'
+        };
+      }
+      if (Number(invoiceId) === 3) {
+        return {
+          id: 3,
+          totalAmount: 300000,
+          currency: null,
+          status: 'pending'
         };
       }
       return null;
@@ -84,6 +94,7 @@ function createPaymentRepository() {
         id: payments.length + 1,
         invoiceId: input.invoiceId,
         amount: input.amount,
+        currency: 'USD',
         method: input.method,
         status: 'pending',
         provider: input.provider,
@@ -92,6 +103,25 @@ function createPaymentRepository() {
         confirmedAt: null
       };
       payments.push(payment);
+      return payment;
+    },
+    async updateQrData(paymentId, qrData) {
+      const payment = payments.find((item) =>
+        item.id === Number(paymentId)
+      );
+      Object.assign(payment, {
+        qrImage: qrData.qrImage,
+        qrString: qrData.qrString,
+        deeplink: qrData.deeplink,
+        qrExpiresAt: qrData.expiresAt
+      });
+      return payment;
+    },
+    async updateStatus(paymentId, status) {
+      const payment = payments.find((item) =>
+        item.id === Number(paymentId)
+      );
+      payment.status = status;
       return payment;
     }
   };
@@ -102,13 +132,26 @@ function createAppForTest() {
   process.env.ABA_PAYWAY_API_KEY = 'test-api-key';
   process.env.ABA_PAYWAY_CALLBACK_URL =
     'https://example.com/api/payments/aba-payway/webhook';
-  process.env.ABA_PAYWAY_RETURN_URL =
-    'https://example.com/payments/complete';
-
   return createApp({
     ownerRepository: createOwnerRepository(),
     invoiceRepository: createInvoiceRepository(),
     paymentRepository: createPaymentRepository(),
+    abaPayWayClient: {
+      async createQr({ providerReference, amount, currency }) {
+        return {
+          providerReference,
+          amount,
+          currency,
+          qrImage: 'data:image/png;base64,aGVsbG8=',
+          qrString: '000201',
+          deeplink: 'abamobilebank://payment',
+          expiresAt: new Date(Date.now() + 1_800_000)
+        };
+      },
+      async checkTransaction() {
+        return { data: { payment_status: 'PENDING' } };
+      }
+    },
     sessionSecret: secret
   });
 }
@@ -133,7 +176,9 @@ test('owner can create PayWay payment request', async () => {
   assert.equal(response.status, 201);
   assert.equal(response.body.data.payment.invoiceId, 1);
   assert.equal(response.body.data.payment.amount, 300000);
-  assert.match(response.body.data.providerReference, /^ABA-1-/);
+  assert.match(response.body.data.providerReference, /^[A-F0-9]{20}$/);
+  assert.equal(response.body.data.qrImage, 'data:image/png;base64,aGVsbG8=');
+  assert.equal(response.body.data.qrString, '000201');
 });
 
 test('payment amount mismatch returns 400', async () => {
@@ -156,6 +201,19 @@ test('paid invoice cannot create another payment', async () => {
     .send({
       invoiceId: 2,
       amount: 300000
+    });
+
+    test('legacy invoice without currency cannot create a payment QR', async () => {
+      const response = await request(createAppForTest())
+        .post('/api/payments/create')
+        .set('Cookie', authCookie(1))
+        .send({
+          invoiceId: 3,
+          amount: 300000
+        });
+
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error.code, 'INVOICE_CURRENCY_REQUIRED');
     });
 
   assert.equal(response.status, 409);

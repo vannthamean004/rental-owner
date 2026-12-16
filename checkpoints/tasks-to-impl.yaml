@@ -1,11 +1,11 @@
 metadata:
-  generated: "2026"
+  generated: "2026-12-16"
   source_tasks: "docs/TASKS.md"
-  last_updated: "2026"
+  last_updated: "2026-12-16"
 
 summary:
-  total_tasks: 87
-  completed_tasks: 87
+  total_tasks: 91
+  completed_tasks: 91
   in_progress_tasks: 0
   pending_tasks: 0
   completion_percentage: 100.0
@@ -349,11 +349,145 @@ tasks:
         failures: []
       notes: "Backend payment API tests pass; frontend 47 tests pass and Vite build succeeds."
 
+  - task_id: "T088"
+    description: "Implement Sandbox-first ABA PayWay QR generation and verified payment callbacks"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/src/services/aba-payway.js"
+          changes:
+            - change_type: "modified"
+              description: "Signs QR requests, validates callback HMAC, and checks provider transaction status"
+        - file: "backend/src/routes/payments.js"
+          changes:
+            - change_type: "modified"
+              description: "Creates ABA QR transactions and returns image, deeplink, and expiry"
+        - file: "backend/src/routes/payment-webhook.js"
+          changes:
+            - change_type: "modified"
+              description: "Verifies signed callbacks with PayWay before changing payment state"
+        - file: "backend/src/repositories/payment-repository.js"
+          changes:
+            - change_type: "modified"
+              description: "Persists QR data and supports transaction lookup"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 341
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Tests use mocked provider calls; no live payment was attempted."
+    upstream_trace:
+      plan_item: "Direct user request"
+      requirements: ["USER-REQUEST-ABA-QR"]
+      full_trace: "User request → T088 → PayWay client, payment route, and verified callback"
+  - task_id: "T089"
+    description: "Add USD/KHR invoice currency and safe assignment for existing invoices"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "database/migrations/018_aba_payway_qr.sql"
+          changes:
+            - change_type: "added"
+              description: "Adds invoice currency and payment QR metadata columns"
+        - file: "backend/src/repositories/invoice-repository.js"
+          changes:
+            - change_type: "modified"
+              description: "Stores currency and assigns it once on legacy invoices"
+        - file: "frontend/src/views/InvoicesView.vue"
+          changes:
+            - change_type: "modified"
+              description: "Adds USD/KHR selection and currency-aware totals"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 341
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Migration is additive and must be applied remotely before deploying."
+    upstream_trace:
+      plan_item: "Direct user request"
+      requirements: ["USER-REQUEST-ABA-QR"]
+      full_trace: "User request → T089 → currency migration and invoice UI"
+  - task_id: "T090"
+    description: "Show QR codes in the owner app and send them to tenants through Telegram"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/views/PaymentsView.vue"
+          changes:
+            - change_type: "modified"
+              description: "Displays payment QR and ABA mobile deeplink"
+        - file: "backend/src/routes/telegram-webhook.js"
+          changes:
+            - change_type: "modified"
+              description: "Sends the active tenant QR through the Payments menu"
+        - file: "backend/src/services/telegram-bot.js"
+          changes:
+            - change_type: "modified"
+              description: "Uploads payment QR images as Telegram photos"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 341
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Owner QR display and mocked Telegram photo sending are covered by tests."
+    upstream_trace:
+      plan_item: "Direct user request"
+      requirements: ["USER-REQUEST-ABA-QR"]
+      full_trace: "User request → T090 → owner Payments view and tenant Payments menu"
+  - task_id: "T091"
+    description: "Document Sandbox deployment configuration and validate the payment workflow"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/.env.example"
+          changes:
+            - change_type: "modified"
+              description: "Documents server-side Sandbox credentials and API URL"
+        - file: "docs/PRODUCTION-DEPLOYMENT.md"
+          changes:
+            - change_type: "modified"
+              description: "Documents migration order, callback verification, and Sandbox steps"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test; npm run build; npm run lint"
+        passed: 341
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "All backend, database, and frontend tests plus build and lint passed."
+    upstream_trace:
+      plan_item: "Direct user request"
+      requirements: ["USER-REQUEST-ABA-QR"]
+      full_trace: "User request → T091 → Sandbox deployment guidance and validation"
+
 pending_tasks: []
 
 untracked_changes: []
 
 traceability_chain:
+  - chain_id: "TRACE-ABA-QR-001"
+    requirement: "USER-REQUEST-ABA-QR"
+    plan_phase: "Direct implementation"
+    plan_item: "No formal plan supplied"
+    tasks: ["T088", "T089", "T090", "T091"]
+    files:
+      - "backend/src/services/aba-payway.js"
+      - "backend/src/routes/payments.js"
+      - "backend/src/routes/payment-webhook.js"
+      - "database/migrations/018_aba_payway_qr.sql"
+      - "frontend/src/views/PaymentsView.vue"
+      - "backend/src/routes/telegram-webhook.js"
+    status: "complete"
   - chain_id: "TRACE-M8"
     requirement: "FR-8 Security and deployment"
     plan_phase: "M8"
@@ -462,5 +596,6 @@ traceability_chain:
 validation:
   passed: true
   errors: []
-  warnings: []
+  warnings:
+    - "No live Sandbox payment or remote database migration was performed."
   blocking_issues: []
