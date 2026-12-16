@@ -47,9 +47,25 @@ function createAppForTest(options = {}) {
   return createApp({
     telegramLinkRepository: createTelegramLinkRepository(),
     telegramWebhookSecret: webhookSecret,
+    allowedOrigin: 'http://localhost:5173',
     ...options
   });
 }
+
+test('Telegram reply keyboard opens the Mini App only with an HTTPS URL', () => {
+  const keyboard = telegramReplyKeyboard(
+    'https://rental.example/telegram'
+  );
+  assert.deepEqual(keyboard.keyboard, [[{
+    text: '📱 បើកកម្មវិធី Rental Owner',
+    web_app: { url: 'https://rental.example/telegram' }
+  }]]);
+  assert.equal(
+    telegramReplyKeyboard('http://rental.example/telegram')
+      .keyboard[0][0].text,
+    TELEGRAM_MENU_BUTTONS.lease
+  );
+});
 
 test('parseTelegramCommand parses start and link commands', () => {
   assert.equal(parseTelegramCommand({

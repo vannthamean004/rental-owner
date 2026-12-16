@@ -1,0 +1,350 @@
+import { Router } from 'express';
+import { MaintenanceRequestRepositoryError } from
+  '../repositories/maintenance-request-repository.js';
+import {
+  TelegramBillsError,
+  findTelegramInvoices
+} from '../services/telegram-bills.js';
+import {
+  TelegramLeaseError,
+  findTelegramLease
+} from '../services/telegram-lease.js';
+import {
+  TelegramMaintenanceError,
+  findTelegramMaintenanceRequests
+} from '../services/telegram-maintenance.js';
+import {
+  TelegramPaymentsError,
+  createTelegramPaymentQr,
+  findTelegramPayments,
+  findTelegramUnpaidInvoices
+} from '../services/telegram-payments.js';
+import {
+  TelegramMiniAppAuthError,
+  verifyTelegramMiniAppInitData
+} from '../services/telegram-mini-app-auth.js';
+
+const UNLINKED_ACCOUNT = 'UNLINKED_TELEGRAM_ACCOUNT';
+
+function sendUnlinkedError(res) {
+  return res.status(403).json({
+    success: false,
+    data: null,
+    error: {
+      code: 'TELEGRAM_ACCOUNT_NOT_LINKED',
+      message: 'សូមភ្ជាប់គណនី Telegram ជាមួយគណនីអ្នកជួលជាមុនសិន។'
+    }
+  });
+}
+
+function sendAuthError(res) {
+  return res.status(401).json({
+    success: false,
+    data: null,
+    error: {
+      code: 'INVALID_TELEGRAM_AUTH',
+      message: 'សូមបិទហើយបើក Mini App ម្ដងទៀតតាមរយៈ Telegram។'
+    }
+  });
+}
+
+export function createTelegramMiniAppRouter({
+  botToken,
+  pool,
+  maintenanceRequestRepository,
+  paymentRepository,
+  abaPayWayClient
+}) {
+  const router = Router();
+
+  function authenticate(req, res) {
+    try {
+      return verifyTelegramMiniAppInitData(
+        req.body?.initData,
+        botToken
+      );
+    } catch (error) {
+      if (error instanceof TelegramMiniAppAuthError) {
+        sendAuthError(res);
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  router.post('/session', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!pool) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_MINI_APP_UNAVAILABLE',
+          message: 'មិនអាចភ្ជាប់ទៅសេវាកម្មបានទេ។ សូមព្យាយាមម្ដងទៀត។'
+        }
+      });
+    }
+
+    try {
+      const [lease, bills, payments, maintenance] = await Promise.all([
+        findTelegramLease(pool, identity.userId).catch((error) => {
+          if (
+            error instanceof TelegramLeaseError &&
+            error.code === 'LEASE_NOT_FOUND'
+          ) {
+            return null;
+          }
+          throw error;
+        }),
+        findTelegramInvoices(pool, identity.userId),
+        findTelegramPayments(pool, identity.userId),
+        findTelegramMaintenanceRequests(pool, identity.userId)
+      ]);
+      const displayName = [
+        identity.user.first_name,
+        identity.user.last_name
+      ].filter((part) => typeof part === 'string').join(' ').trim();
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          user: {
+            displayName: displayName || 'អ្នកជួល',
+            username: identity.user.username || null
+          },
+          lease: lease && {
+            unitNumber: lease.unitNumber,
+            startDate: lease.startDate,
+            endDate: lease.endDate,
+            monthlyRent: lease.monthlyRent,
+            depositAmount: lease.depositAmount,
+            status: lease.status
+          },
+          invoices: bills.invoices.map((invoice) => ({
+            id: invoice.invoiceId,
+            invoiceNumber: invoice.invoiceNumber,
+            rentAmount: invoice.rentAmount,
+            waterAmount: invoice.waterAmount,
+            electricityAmount: invoice.electricityAmount,
+            otherAmount: invoice.otherAmount,
+            totalAmount: invoice.totalAmount,
+            currency: invoice.currency,
+            status: invoice.status,
+            dueDate: invoice.dueDate
+          })),
+          payments: payments.payments.map((payment) => ({
+            id: payment.id,
+            invoiceId: payment.invoiceId,
+            amount: payment.amount,
+            currency: payment.currency,
+            status: payment.status,
+            receiptNumber: payment.receiptNumber,
+            confirmedAt: payment.confirmedAt
+          })),
+          maintenanceRequests: maintenance.requests.map((request) => ({
+            id: request.id,
+            unitId: request.unitId,
+            description: request.description,
+            status: request.status,
+            resolution: request.resolution,
+            createdAt: request.createdAt
+          }))
+        },
+        error: null
+      });
+    } catch (error) {
+      if (
+        error instanceof TelegramLeaseError ||
+        error instanceof TelegramBillsError ||
+        error instanceof TelegramPaymentsError ||
+        error instanceof TelegramMaintenanceError
+      ) {
+        if (error.code === UNLINKED_ACCOUNT) {
+          return sendUnlinkedError(res);
+        }
+      }
+      return next(error);
+    }
+  });
+
+  router.post('/invoices/:invoiceId/pay', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!pool || !paymentRepository || !abaPayWayClient) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_PAYMENT_UNAVAILABLE',
+          message: 'ការបង់ប្រាក់មិនទាន់ដំណើរការទេ។ សូមព្យាយាមម្ដងទៀត។'
+        }
+      });
+    }
+
+    const invoiceId = Number(req.params.invoiceId);
+    if (!Number.isSafeInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_INVOICE_ID',
+          message: 'លេខវិក្កយបត្រមិនត្រឹមត្រូវទេ។'
+        }
+      });
+    }
+
+    try {
+      const tenant = await findTelegramUnpaidInvoices(
+        pool,
+        identity.userId
+      );
+      const invoice = tenant.invoices.find((item) => item.id === invoiceId);
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_NOT_AVAILABLE',
+            message: 'មិនអាចរកឃើញវិក្កយបត្រមិនទាន់បង់នេះទេ។'
+          }
+        });
+      }
+      if (!invoice.currency) {
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_CURRENCY_REQUIRED',
+            message: 'វិក្កយបត្រនេះមិនទាន់កំណត់ USD ឬ KHR ទេ។'
+          }
+        });
+      }
+
+      const payments = await findTelegramPayments(pool, identity.userId);
+      const existingQr = payments.payments.find((payment) =>
+        payment.invoiceId === invoice.id &&
+        payment.status === 'pending' &&
+        payment.qrImage &&
+        (!payment.qrExpiresAt ||
+          new Date(payment.qrExpiresAt).getTime() > Date.now())
+      );
+      const payment = existingQr || await createTelegramPaymentQr({
+        tenantId: tenant.tenantId,
+        ownerId: tenant.ownerId,
+        invoice,
+        paymentRepository,
+        abaPayWayClient
+      });
+
+      return res.status(existingQr ? 200 : 201).json({
+        success: true,
+        data: {
+          invoice: {
+            id: invoice.id,
+            invoiceNumber: invoice.invoiceNumber,
+            amount: invoice.amount,
+            currency: invoice.currency,
+            dueDate: invoice.dueDate
+          },
+          payment: {
+            id: payment.id,
+            status: payment.status,
+            qrImage: payment.qrImage || null,
+            deeplink: payment.deeplink || payment.paymentDeeplink || null,
+            qrExpiresAt: payment.qrExpiresAt || null
+          }
+        },
+        error: null
+      });
+    } catch (error) {
+      if (
+        (
+          error instanceof TelegramPaymentsError ||
+          error instanceof TelegramBillsError
+        ) &&
+        error.code === UNLINKED_ACCOUNT
+      ) {
+        return sendUnlinkedError(res);
+      }
+      return next(error);
+    }
+  });
+
+  router.post('/maintenance-requests', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!pool || !maintenanceRequestRepository) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_MAINTENANCE_UNAVAILABLE',
+          message: 'សំណើជួសជុលមិនទាន់ដំណើរការទេ។ សូមព្យាយាមម្ដងទៀត។'
+        }
+      });
+    }
+
+    if (
+      typeof req.body?.description !== 'string' ||
+      req.body.description.trim().length < 3 ||
+      req.body.description.trim().length > 4000
+    ) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_MAINTENANCE_DESCRIPTION',
+          message: 'សូមពិពណ៌នាបញ្ហាយ៉ាងតិច 3 តួអក្សរ។'
+        }
+      });
+    }
+
+    try {
+      const { tenantId } = await findTelegramMaintenanceRequests(
+        pool,
+        identity.userId
+      );
+      const request = await maintenanceRequestRepository.createForTenant(
+        tenantId,
+        { description: req.body.description }
+      );
+      return res.status(201).json({
+        success: true,
+        data: {
+          request: {
+            id: request.id,
+            unitId: request.unitId,
+            description: request.description,
+            status: request.status,
+            createdAt: request.createdAt
+          }
+        },
+        error: null
+      });
+    } catch (error) {
+      if (
+        error instanceof TelegramMaintenanceError &&
+        error.code === UNLINKED_ACCOUNT
+      ) {
+        return sendUnlinkedError(res);
+      }
+      if (
+        error instanceof MaintenanceRequestRepositoryError &&
+        error.code === 'LEASE_NOT_FOUND'
+      ) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'ACTIVE_LEASE_REQUIRED',
+            message: 'សំណើជួសជុលត្រូវការកិច្ចសន្យាជួលសកម្ម។'
+          }
+        });
+      }
+      return next(error);
+    }
+  });
+
+  return router;
+}

@@ -13,6 +13,7 @@ import InvoicesView from './views/InvoicesView.vue';
 import PaymentsView from './views/PaymentsView.vue';
 import MaintenanceView from './views/MaintenanceView.vue';
 import ReportsView from './views/ReportsView.vue';
+import TelegramTenantView from './views/TelegramTenantView.vue';
 import { getCurrentOwner } from './services/auth-api.js';
 
 export function createAppRouter() {
@@ -106,6 +107,11 @@ export function createAppRouter() {
         name: 'reports',
         component: ReportsView,
         meta: { requiresAuth: true }
+      },
+      {
+        path: '/telegram',
+        name: 'telegram-tenant',
+        component: TelegramTenantView
       },
       {
         path: '/:pathMatch(.*)*',

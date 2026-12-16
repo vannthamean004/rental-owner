@@ -64,6 +64,13 @@ npm run migrate:check --workspace database
 3. Set backend `FRONTEND_ORIGIN` to the Vercel frontend origin.
 4. Verify login, session cookie and CSRF flow in desktop and mobile browsers.
 
+## Telegram tenant Mini App
+
+1. The Telegram bot opens the Mini App at `/telegram` on the first HTTPS origin in backend `FRONTEND_ORIGIN`.
+2. In BotFather, run `/setdomain` for the bot and register that same Vercel hostname.
+3. Send `/start` to the bot again to refresh the keyboard and open the Mini App.
+4. Link the Telegram account to the tenant before loading lease, invoice, payment, or maintenance data.
+
 ## Rollback
 
 1. Roll back the frontend/backend deployment to the previous release.

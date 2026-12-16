@@ -10,6 +10,7 @@ import { createTenantRouter } from './routes/tenants.js';
 import { createLeaseRouter } from './routes/leases.js';
 import { createTelegramLinksRouter } from './routes/telegram-links.js';
 import { createTelegramWebhookRouter } from './routes/telegram-webhook.js';
+import { createTelegramMiniAppRouter } from './routes/telegram-mini-app.js';
 import { createBillingPeriodRouter } from './routes/billing-periods.js';
 import { createMeterReadingRouter } from './routes/meter-readings.js';
 import { createInvoiceRouter } from './routes/invoices.js';
@@ -30,6 +31,22 @@ import { createReminderService } from './services/reminder-service.js';
 import { createAbaPayWayClient } from './services/aba-payway.js';
 import { randomUUID } from 'node:crypto';
 import { createLogger } from './services/logger.js';
+
+function getTelegramMiniAppUrl(frontendOrigin) {
+  try {
+    const url = new URL(String(frontendOrigin).split(',')[0].trim());
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+    return new URL('/telegram', url.origin).toString();
+  } catch {
+    return null;
+  }
+}
 
 export function createApp({
   databaseHealthCheck,
@@ -66,6 +83,7 @@ export function createApp({
     (paymentRepository || paymentWebhookRepository
       ? createAbaPayWayClient()
       : null);
+  const telegramWebAppUrl = getTelegramMiniAppUrl(allowedOrigin);
   const logger = createLogger();
   const productionOrigins = [
     'https://frontend-seven-wine-qatfsti70q.vercel.app',
@@ -171,6 +189,18 @@ export function createApp({
   });
   app.use(express.json());
   app.use('/api/health', createHealthRouter({ databaseHealthCheck }));
+  if (telegramLinkRepository && telegramBotToken && pool) {
+    app.use(
+      '/api/telegram/mini-app',
+      createTelegramMiniAppRouter({
+        botToken: telegramBotToken,
+        pool,
+        maintenanceRequestRepository,
+        paymentRepository,
+        abaPayWayClient: resolvedAbaPayWayClient
+      })
+    );
+  }
   if (paymentWebhookRepository) {
     app.use(
       '/api/payments/aba-payway/webhook',
@@ -194,6 +224,7 @@ export function createApp({
         paymentRepository,
         abaPayWayClient: resolvedAbaPayWayClient,
         botToken: telegramBotToken,
+        webAppUrl: telegramWebAppUrl,
         messageSender: telegramMessageSender,
         photoSender: telegramPhotoSender,
         logger

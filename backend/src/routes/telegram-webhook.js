@@ -50,6 +50,7 @@ export function createTelegramWebhookRouter({
   paymentRepository,
   abaPayWayClient,
   botToken,
+  webAppUrl,
   messageSender = sendTelegramMessage,
   photoSender = sendTelegramPhoto,
   logger
@@ -62,6 +63,7 @@ export function createTelegramWebhookRouter({
   const expectedWebhookSecret = botToken && webhookSecret
     ? createTelegramWebhookSecretToken(webhookSecret)
     : webhookSecret;
+  const defaultReplyKeyboard = () => telegramReplyKeyboard(webAppUrl);
 
   router.post('/', async (req, res, next) => {
     try {
@@ -129,7 +131,7 @@ export function createTelegramWebhookRouter({
           body?.data?.replyText ||
           body?.error?.message;
         const replyMarkup =
-          body?.data?.replyMarkup || telegramReplyKeyboard();
+          body?.data?.replyMarkup || defaultReplyKeyboard();
         const photoData = body?.data?.photoData;
         const parseMode = body?.data?.parseMode;
         if (botToken && chatId && replyText) {
@@ -170,7 +172,7 @@ export function createTelegramWebhookRouter({
           data: {
             telegramUserId: parsed.telegramUserId,
             replyText: telegramStartResponse(),
-            replyMarkup: telegramReplyKeyboard()
+            replyMarkup: defaultReplyKeyboard()
           },
           error: null
         });
@@ -202,7 +204,7 @@ export function createTelegramWebhookRouter({
               telegramUserId: parsed.telegramUserId,
               tenantId: linked.tenantId,
               replyText: 'Telegram account linked successfully.',
-              replyMarkup: telegramReplyKeyboard()
+              replyMarkup: defaultReplyKeyboard()
             },
             error: null
           });
@@ -244,7 +246,7 @@ export function createTelegramWebhookRouter({
           data: {
             telegramUserId: parsed.telegramUserId,
             replyText: TELEGRAM_MAINTENANCE_PROMPT,
-            replyMarkup: telegramReplyKeyboard()
+            replyMarkup: defaultReplyKeyboard()
           },
           error: null
         });
@@ -709,7 +711,7 @@ export function createTelegramWebhookRouter({
         data: {
           telegramUserId: parsed.telegramUserId,
           replyText: 'សូមជ្រើសរើសមុខងារពីប៊ូតុងខាងក្រោម។',
-          replyMarkup: telegramReplyKeyboard()
+          replyMarkup: defaultReplyKeyboard()
         },
         error: null
       });
