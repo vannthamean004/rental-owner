@@ -69,9 +69,11 @@ test('maintenance status format is tenant-safe', () => {
       unitId: 5,
       status: 'in_progress',
       description: 'Kitchen tap leaking',
-      expense: 12000
+      expense: 12000,
+      createdAt: '2026-01-01'
     }]
   });
-  assert.match(text, /Request 1 \(in_progress\)/);
+  assert.match(text, /សំណើ #1<\/b> · កំពុងដោះស្រាយ/);
   assert.match(text, /Kitchen tap leaking/);
+  assert.match(text, /USD \$120\.00/);
 });

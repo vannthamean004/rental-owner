@@ -113,11 +113,11 @@ test('formatTelegramBillsDetail includes itemized amounts and total', () => {
     }]
   });
 
-  assert.match(text, /Tenant 1 invoices/);
-  assert.match(text, /Rent: USD \$2500\.00/);
-  assert.match(text, /Water: USD \$150\.00/);
-  assert.match(text, /Electricity: USD \$300\.00/);
-  assert.match(text, /Total: USD \$3000\.00/);
+  assert.match(text, /🧾 <b>វិក្កយបត្ររបស់អ្នក<\/b>/);
+  assert.match(text, /ថ្លៃជួល៖ USD \$2,500\.00/);
+  assert.match(text, /ទឹក៖ USD \$150\.00/);
+  assert.match(text, /ភ្លើង៖ USD \$300\.00/);
+  assert.match(text, /សរុប៖ USD \$3,000\.00/);
 });
 
 test('/bills returns itemized linked tenant invoice', async () => {
@@ -140,7 +140,7 @@ test('/bills returns itemized linked tenant invoice', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.body.data.tenantId, 1);
   assert.equal(response.body.data.invoices.length, 1);
-  assert.match(response.body.data.replyText, /USD \$3000\.00/);
+  assert.match(response.body.data.replyText, /USD \$3,000\.00/);
 });
 
 test('/bills rejects unlinked Telegram account', async () => {

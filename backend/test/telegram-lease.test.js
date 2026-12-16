@@ -83,8 +83,24 @@ test('formatTelegramLeaseDetail does not leak unrelated data', () => {
     status: 'active'
   });
 
-  assert.match(text, /Unit: A-101/);
-  assert.match(text, /Monthly rent: 250000 cents/);
+  assert.match(text, /🏠 <b>ព័ត៌មានកិច្ចសន្យាជួល<\/b>/);
+  assert.match(text, /បន្ទប់៖ <b>A-101<\/b>/);
+  assert.match(text, /USD \$2,500\.00/);
+  assert.match(text, /1 មករា 2026/);
   assert.doesNotMatch(text, /tenant 2/i);
   assert.doesNotMatch(text, /unit 2/i);
+});
+
+test('formatTelegramLeaseDetail escapes dynamic Telegram HTML fields', () => {
+  const text = formatTelegramLeaseDetail({
+    unitNumber: '<b>A & B</b>',
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    monthlyRent: 10000,
+    depositAmount: 0,
+    status: 'active'
+  });
+
+  assert.match(text, /&lt;b&gt;A &amp; B&lt;\/b&gt;/);
+  assert.doesNotMatch(text, /<b><b>A/);
 });

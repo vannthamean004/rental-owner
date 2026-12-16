@@ -2,6 +2,13 @@ import {
   createAbaPayWayProviderReference,
   createAbaPayWayRequest
 } from './aba-payway.js';
+import {
+  escapeTelegramHtml,
+  formatTelegramCurrency,
+  formatTelegramDate,
+  formatTelegramDateTime,
+  formatTelegramStatus
+} from './telegram-format.js';
 
 export class TelegramPaymentsError extends Error {
   constructor(code, message) {
@@ -44,7 +51,7 @@ export async function findTelegramUnpaidInvoices(pool, telegramUserId) {
      WHERE l.tenant_id = ? AND i.status IN ('pending', 'overdue')
        AND i.deleted_at IS NULL AND l.deleted_at IS NULL
      ORDER BY i.due_date ASC, i.id ASC
-     LIMIT 20`,
+     LIMIT 10`,
     [tenantId]
   );
 
@@ -120,15 +127,17 @@ export function formatTelegramPayableInvoices(invoices) {
     return 'មិនមានវិក្កយបត្រមិនទាន់បង់ទេ។';
   }
 
-  const lines = ['វិក្កយបត្រមិនទាន់បង់របស់អ្នក៖'];
-  for (const invoice of invoices) {
-    const amount = invoice.currency === 'USD'
-      ? `USD $${(invoice.amount / 100).toFixed(2)}`
-      : invoice.currency === 'KHR'
-        ? `KHR ${invoice.amount.toLocaleString()}៛`
-        : 'រង់ចាំម្ចាស់ផ្ទះកំណត់ USD ឬ KHR';
+  const lines = [
+    '💳 <b>វិក្កយបត្រមិនទាន់បង់</b>',
+    '━━━━━━━━━━━━━━━━'
+  ];
+  for (const invoice of invoices.slice(0, 10)) {
     lines.push(
-      `${invoice.invoiceNumber}: ${amount} | កំណត់បង់: ${invoice.dueDate}`
+      [
+        `🧾 <b>${escapeTelegramHtml(invoice.invoiceNumber)}</b>`,
+        `💵 ចំនួនទឹកប្រាក់៖ <b>${formatTelegramCurrency(invoice.amount, invoice.currency)}</b>`,
+        `📅 កាលកំណត់៖ ${formatTelegramDate(invoice.dueDate)}`
+      ].join('\n')
     );
   }
   lines.push(
@@ -136,7 +145,7 @@ export function formatTelegramPayableInvoices(invoices) {
       ? 'ជ្រើសប៊ូតុងវិក្កយបត្រខាងក្រោម ដើម្បីបង្កើត QR ABA។'
       : 'សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណ USD ឬ KHR លើវិក្កយបត្រ មុនពេលបង្កើត QR។'
   );
-  return lines.join('\n');
+  return lines.join('\n\n');
 }
 
 export function telegramPayableInvoiceKeyboard(invoices) {
@@ -163,17 +172,11 @@ export function formatTelegramPayQrCaption({
   invoice,
   payment
 }) {
-  const amount = invoice.currency === 'USD'
-    ? `USD $${(invoice.amount / 100).toFixed(2)}`
-    : `KHR ${invoice.amount.toLocaleString()}៛`;
-  const expiresAt = payment.qrExpiresAt
-    ? new Date(payment.qrExpiresAt).toLocaleString()
-    : 'មិនមានកំណត់';
-
   return [
-    `QR សម្រាប់វិក្កយបត្រ ${invoice.invoiceNumber}`,
-    `ចំនួនទឹកប្រាក់: ${amount}`,
-    `ផុតកំណត់: ${expiresAt}`,
+    `✅ <b>QR បង់ប្រាក់វិក្កយបត្រ ${escapeTelegramHtml(invoice.invoiceNumber)}</b>`,
+    '━━━━━━━━━━━━━━━━',
+    `💵 ចំនួនទឹកប្រាក់៖ <b>${formatTelegramCurrency(invoice.amount, invoice.currency)}</b>`,
+    `⏳ ផុតកំណត់៖ ${formatTelegramDateTime(payment.qrExpiresAt)}`,
     'សូមពិនិត្យចំនួនទឹកប្រាក់មុនពេលបង់។'
   ].join('\n');
 }
@@ -239,22 +242,17 @@ export async function findTelegramPayments(pool, telegramUserId) {
 
 export function formatTelegramPaymentsDetail({ payments }) {
   if (!payments || payments.length === 0) {
-    return 'No payments are available for your tenant account.';
+    return 'មិនទាន់មានប្រវត្តិការបង់ប្រាក់ទេ។';
   }
   return [
-    'Tenant payments:',
-    ...payments.map((payment) =>
+    '💳 <b>ប្រវត្តិការបង់ប្រាក់</b>',
+    '━━━━━━━━━━━━━━━━',
+    ...payments.slice(0, 15).map((payment) =>
       [
-        `Payment ${payment.id} (${payment.status})`,
-        `Amount: ${
-          payment.currency === 'USD'
-            ? `USD $${(payment.amount / 100).toFixed(2)}`
-            : payment.currency === 'KHR'
-              ? `${payment.amount} KHR`
-              : `${payment.amount} (currency needs owner setup)`
-        }`,
-        `Receipt: ${payment.receiptNumber || 'Not issued'}`
-      ].join(' | ')
+        `💳 <b>ការបង់ប្រាក់ #${payment.id}</b> · ${formatTelegramStatus(payment.status)}`,
+        `💵 ចំនួន៖ ${formatTelegramCurrency(payment.amount, payment.currency)}`,
+        `🧾 បង្កាន់ដៃ៖ ${escapeTelegramHtml(payment.receiptNumber || 'មិនទាន់ចេញ')}`
+      ].join('\n')
     )
-  ].join('\n');
+  ].join('\n\n');
 }

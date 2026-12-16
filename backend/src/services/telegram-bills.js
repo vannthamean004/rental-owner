@@ -1,3 +1,10 @@
+import {
+  escapeTelegramHtml,
+  formatTelegramCurrency,
+  formatTelegramDate,
+  formatTelegramStatus
+} from './telegram-format.js';
+
 export class TelegramBillsError extends Error {
   constructor(code, message) {
     super(message);
@@ -72,37 +79,28 @@ export async function findTelegramInvoices(pool, telegramUserId) {
   };
 }
 
-export function formatTelegramBillsDetail({
-  tenantId,
-  invoices
-}) {
+export function formatTelegramBillsDetail({ invoices }) {
   if (!invoices || invoices.length === 0) {
-    return 'No invoices are available for your tenant account.';
+    return 'មិនមានវិក្កយបត្រសម្រាប់គណនីអ្នកទេ។';
   }
 
-  const lines = [`Tenant ${tenantId} invoices:`];
-  for (const invoice of invoices) {
+  const visibleInvoices = invoices.slice(0, 8);
+  const lines = ['🧾 <b>វិក្កយបត្ររបស់អ្នក</b>', '━━━━━━━━━━━━━━━━'];
+  if (invoices.length > visibleInvoices.length) {
+    lines.push(`បង្ហាញ ${visibleInvoices.length} វិក្កយបត្រចុងក្រោយ`);
+  }
+  for (const invoice of visibleInvoices) {
     lines.push(
       [
-        `${invoice.invoiceNumber} (${invoice.status})`,
-        `Rent: ${formatInvoiceAmount(invoice.rentAmount, invoice.currency)}`,
-        `Water: ${formatInvoiceAmount(invoice.waterAmount, invoice.currency)}`,
-        `Electricity: ${formatInvoiceAmount(invoice.electricityAmount, invoice.currency)}`,
-        `Other: ${formatInvoiceAmount(invoice.otherAmount, invoice.currency)}`,
-        `Total: ${formatInvoiceAmount(invoice.totalAmount, invoice.currency)}`,
-        `Due: ${invoice.dueDate}`
-      ].join(' | ')
+        `🧾 <b>${escapeTelegramHtml(invoice.invoiceNumber)}</b> · ${formatTelegramStatus(invoice.status)}`,
+        `├ ថ្លៃជួល៖ ${formatTelegramCurrency(invoice.rentAmount, invoice.currency)}`,
+        `├ ទឹក៖ ${formatTelegramCurrency(invoice.waterAmount, invoice.currency)}`,
+        `├ ភ្លើង៖ ${formatTelegramCurrency(invoice.electricityAmount, invoice.currency)}`,
+        `├ ផ្សេងៗ៖ ${formatTelegramCurrency(invoice.otherAmount, invoice.currency)}`,
+        `├ កាលកំណត់៖ ${formatTelegramDate(invoice.dueDate)}`,
+        `└ <b>សរុប៖ ${formatTelegramCurrency(invoice.totalAmount, invoice.currency)}</b>`
+      ].join('\n')
     );
   }
-  return lines.join('\n');
-}
-
-function formatInvoiceAmount(amount, currency) {
-  if (currency === 'USD') {
-    return `USD $${(amount / 100).toFixed(2)}`;
-  }
-  if (currency === 'KHR') {
-    return `KHR ${amount.toLocaleString()}៛`;
-  }
-  return `${amount} (currency needs owner setup)`;
+  return lines.join('\n\n');
 }

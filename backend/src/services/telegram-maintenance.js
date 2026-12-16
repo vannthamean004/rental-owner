@@ -1,3 +1,10 @@
+import {
+  escapeTelegramHtml,
+  formatTelegramCurrency,
+  formatTelegramDate,
+  formatTelegramStatus
+} from './telegram-format.js';
+
 export class TelegramMaintenanceError extends Error {
   constructor(code, message) {
     super(message);
@@ -62,17 +69,22 @@ export async function findTelegramMaintenanceRequests(
 
 export function formatTelegramMaintenanceDetail({ requests }) {
   if (!requests || requests.length === 0) {
-    return 'No maintenance requests are available for your tenant account.';
+    return 'មិនមានសំណើជួសជុលសម្រាប់គណនីអ្នកទេ។';
   }
   return [
-    'Tenant maintenance requests:',
-    ...requests.map((request) =>
+    '🛠️ <b>សំណើជួសជុលរបស់អ្នក</b>',
+    '━━━━━━━━━━━━━━━━',
+    ...requests.slice(0, 5).map((request) =>
       [
-        `Request ${request.id} (${request.status})`,
-        `Unit: ${request.unitId}`,
-        `Description: ${request.description}`,
-        `Expense: ${request.expense} cents`
-      ].join(' | ')
-    )
-  ].join('\n');
+        `🔧 <b>សំណើ #${request.id}</b> · ${formatTelegramStatus(request.status)}`,
+        `🚪 បន្ទប់៖ ${request.unitId}`,
+        `📝 ព័ត៌មាន៖ ${escapeTelegramHtml(String(request.description || '').slice(0, 250))}`,
+        `💵 ចំណាយ៖ ${formatTelegramCurrency(request.expense, 'USD')}`,
+        `📅 ថ្ងៃស្នើ៖ ${formatTelegramDate(request.createdAt)}`
+      ].join('\n')
+    ),
+    ...(requests.length > 5
+      ? [`បង្ហាញតែសំណើជួសជុលថ្មីៗចំនួន 5 ប៉ុណ្ណោះ។`]
+      : [])
+  ].join('\n\n');
 }

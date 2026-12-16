@@ -111,6 +111,7 @@ export function sendTelegramMessage({
   chatId,
   text,
   replyMarkup,
+  parseMode,
   fetchImplementation = fetch
 }) {
   if (
@@ -130,6 +131,9 @@ export function sendTelegramMessage({
   if (replyMarkup !== undefined) {
     parameters.reply_markup = replyMarkup;
   }
+  if (parseMode !== undefined) {
+    parameters.parse_mode = parseMode;
+  }
 
   return callTelegramApi(token, 'sendMessage', parameters, fetchImplementation);
 }
@@ -140,6 +144,7 @@ export async function sendTelegramPhoto({
   photoData,
   caption,
   replyMarkup,
+  parseMode,
   fetchImplementation = fetch
 }) {
   if (
@@ -170,6 +175,9 @@ export async function sendTelegramPhoto({
   );
   if (typeof caption === 'string' && caption.trim()) {
     form.set('caption', caption);
+  }
+  if (parseMode !== undefined) {
+    form.set('parse_mode', parseMode);
   }
   if (replyMarkup !== undefined) {
     form.set('reply_markup', JSON.stringify(replyMarkup));

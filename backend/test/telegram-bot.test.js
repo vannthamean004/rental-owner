@@ -107,6 +107,7 @@ test('sends a Telegram message with a reply keyboard when provided', async () =>
     chatId: 123456,
     text: 'Choose an option',
     replyMarkup,
+    parseMode: 'HTML',
     fetchImplementation: async (url, options) => {
       request = { url, options };
       return telegramResponse({ message_id: 1 });
@@ -116,7 +117,8 @@ test('sends a Telegram message with a reply keyboard when provided', async () =>
   assert.deepEqual(JSON.parse(request.options.body), {
     chat_id: 123456,
     text: 'Choose an option',
-    reply_markup: replyMarkup
+    reply_markup: replyMarkup,
+    parse_mode: 'HTML'
   });
 });
 
@@ -132,6 +134,7 @@ test('uploads a payment QR image with the persistent reply keyboard', async () =
     photoData: 'data:image/png;base64,aGVsbG8=',
     caption: 'Scan to pay',
     replyMarkup,
+    parseMode: 'HTML',
     fetchImplementation: async (url, options) => {
       request = { url, options };
       return telegramResponse({ message_id: 2 });
@@ -142,6 +145,7 @@ test('uploads a payment QR image with the persistent reply keyboard', async () =
   assert.ok(request.options.body instanceof FormData);
   assert.equal(request.options.body.get('chat_id'), '123456');
   assert.equal(request.options.body.get('caption'), 'Scan to pay');
+  assert.equal(request.options.body.get('parse_mode'), 'HTML');
   assert.deepEqual(
     JSON.parse(request.options.body.get('reply_markup')),
     replyMarkup

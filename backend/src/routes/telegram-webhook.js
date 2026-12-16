@@ -131,6 +131,7 @@ export function createTelegramWebhookRouter({
         const replyMarkup =
           body?.data?.replyMarkup || telegramReplyKeyboard();
         const photoData = body?.data?.photoData;
+        const parseMode = body?.data?.parseMode;
         if (botToken && chatId && replyText) {
           res.status(200);
           void Promise.resolve()
@@ -140,13 +141,15 @@ export function createTelegramWebhookRouter({
                   chatId,
                   photoData,
                   caption: replyText,
-                  ...(replyMarkup ? { replyMarkup } : {})
+                  ...(replyMarkup ? { replyMarkup } : {}),
+                  ...(parseMode ? { parseMode } : {})
                 })
               : messageSender({
                   token: botToken,
                   chatId,
                   text: replyText,
-                  ...(replyMarkup ? { replyMarkup } : {})
+                  ...(replyMarkup ? { replyMarkup } : {}),
+                  ...(parseMode ? { parseMode } : {})
                 })
             )
             .catch((error) => {
@@ -272,7 +275,8 @@ export function createTelegramWebhookRouter({
               telegramUserId: parsed.telegramUserId,
               tenantId: data.tenantId,
               requests: data.requests,
-              replyText: formatTelegramMaintenanceDetail(data)
+              replyText: formatTelegramMaintenanceDetail(data),
+              parseMode: 'HTML'
             },
             error: null
           });
@@ -404,7 +408,8 @@ export function createTelegramWebhookRouter({
               telegramUserId: parsed.telegramUserId,
               tenantId: detail.tenantId,
               unitId: detail.unitId,
-              replyText: formatTelegramLeaseDetail(detail)
+              replyText: formatTelegramLeaseDetail(detail),
+              parseMode: 'HTML'
             },
             error: null
           });
@@ -462,6 +467,7 @@ export function createTelegramWebhookRouter({
                 replyText: formatTelegramPayableInvoices(
                   tenant.invoices
                 ),
+                parseMode: 'HTML',
                 replyMarkup: telegramPayableInvoiceKeyboard(
                   tenant.invoices
                 )
@@ -517,6 +523,7 @@ export function createTelegramWebhookRouter({
                   invoice,
                   payment: existingQr
                 }),
+                parseMode: 'HTML',
                 photoData: existingQr.qrImage
               },
               error: null
@@ -541,6 +548,7 @@ export function createTelegramWebhookRouter({
                 invoice,
                 payment
               }),
+              parseMode: 'HTML',
               photoData: payment.qrImage
             },
             error: null
@@ -615,6 +623,7 @@ export function createTelegramWebhookRouter({
               tenantId: payments.tenantId,
               payments: payments.payments,
               replyText: formatTelegramPaymentsDetail(payments),
+              parseMode: 'HTML',
               photoData: currentQr?.qrImage || null
             },
             error: null
@@ -665,7 +674,8 @@ export function createTelegramWebhookRouter({
               telegramUserId: parsed.telegramUserId,
               tenantId: bills.tenantId,
               invoices: bills.invoices,
-              replyText: formatTelegramBillsDetail(bills)
+              replyText: formatTelegramBillsDetail(bills),
+              parseMode: 'HTML'
             },
             error: null
           });

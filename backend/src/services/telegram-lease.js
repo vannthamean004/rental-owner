@@ -1,3 +1,10 @@
+import {
+  escapeTelegramHtml,
+  formatTelegramDate,
+  formatTelegramLeaseCurrency,
+  formatTelegramStatus
+} from './telegram-format.js';
+
 export class TelegramLeaseError extends Error {
   constructor(code, message) {
     super(message);
@@ -73,14 +80,17 @@ export async function findTelegramLease(pool, telegramUserId) {
 
 export function formatTelegramLeaseDetail(detail) {
   if (!detail) {
-    return 'No lease information is available.';
+    return 'មិនមានព័ត៌មានកិច្ចសន្យាជួលទេ។';
   }
 
   return [
-    `Unit: ${detail.unitNumber}`,
-    `Lease: ${detail.startDate} to ${detail.endDate}`,
-    `Monthly rent: ${detail.monthlyRent} cents`,
-    `Deposit: ${detail.depositAmount} cents`,
-    `Status: ${detail.status}`
+    '🏠 <b>ព័ត៌មានកិច្ចសន្យាជួល</b>',
+    '━━━━━━━━━━━━━━━━',
+    `🚪 បន្ទប់៖ <b>${escapeTelegramHtml(detail.unitNumber)}</b>`,
+    `📅 ចាប់ពី៖ <b>${formatTelegramDate(detail.startDate)}</b>`,
+    `📅 ដល់៖ <b>${formatTelegramDate(detail.endDate)}</b>`,
+    `💵 ថ្លៃជួលប្រចាំខែ៖ <b>${formatTelegramLeaseCurrency(detail.monthlyRent)}</b>`,
+    `💰 ប្រាក់កក់៖ <b>${formatTelegramLeaseCurrency(detail.depositAmount)}</b>`,
+    `📌 ស្ថានភាព៖ <b>${formatTelegramStatus(detail.status)}</b>`
   ].join('\n');
 }

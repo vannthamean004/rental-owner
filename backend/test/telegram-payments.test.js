@@ -210,9 +210,9 @@ test('Telegram payments formats status and receipt safely', () => {
       receiptNumber: 'RCT-1-001'
     }]
   });
-  assert.match(text, /Payment 1 \(paid\)/);
+  assert.match(text, /ការបង់ប្រាក់ #1<\/b> · បានបង់រួច/);
   assert.match(text, /RCT-1-001/);
-  assert.match(text, /USD \$3000\.00/);
+  assert.match(text, /USD \$3,000\.00/);
 });
 
 test('Telegram payments menu sends the pending ABA QR as a photo', async () => {
@@ -261,7 +261,8 @@ test('Telegram payments menu sends the pending ABA QR as a photo', async () => {
   assert.equal(response.status, 200);
   assert.equal(sentPhotos.length, 1);
   assert.equal(sentPhotos[0].photoData, photoData);
-  assert.match(sentPhotos[0].caption, /USD \$3000\.00/);
+  assert.match(sentPhotos[0].caption, /USD \$3,000\.00/);
+  assert.equal(sentPhotos[0].parseMode, 'HTML');
 });
 
 test('Telegram pay button lists invoices and sends the selected ABA QR', async (t) => {
@@ -378,6 +379,7 @@ test('Telegram pay button lists invoices and sends the selected ABA QR', async (
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(listResponse.status, 200);
   assert.match(sentMessages[0].text, /INV-2026-001/);
+  assert.equal(sentMessages[0].parseMode, 'HTML');
   assert.equal(
     sentMessages[0].replyMarkup.keyboard[0][0].text,
     '💸 បង់ INV-2026-001'
@@ -390,6 +392,7 @@ test('Telegram pay button lists invoices and sends the selected ABA QR', async (
   assert.equal(sentPhotos[0].chatId, 123);
   assert.equal(sentPhotos[0].photoData, payment.qrImage);
   assert.match(sentPhotos[0].caption, /KHR 258,000៛/);
+  assert.equal(sentPhotos[0].parseMode, 'HTML');
 });
 
 test('/payments rejects unlinked Telegram account', async () => {
