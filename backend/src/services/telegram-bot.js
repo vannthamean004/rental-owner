@@ -110,6 +110,7 @@ export function sendTelegramMessage({
   token,
   chatId,
   text,
+  replyMarkup,
   fetchImplementation = fetch
 }) {
   if (
@@ -122,13 +123,13 @@ export function sendTelegramMessage({
     throw new Error('Telegram message text is required');
   }
 
-  return callTelegramApi(
-    token,
-    'sendMessage',
-    {
-      chat_id: chatId,
-      text
-    },
-    fetchImplementation
-  );
+  const parameters = {
+    chat_id: chatId,
+    text
+  };
+  if (replyMarkup !== undefined) {
+    parameters.reply_markup = replyMarkup;
+  }
+
+  return callTelegramApi(token, 'sendMessage', parameters, fetchImplementation);
 }

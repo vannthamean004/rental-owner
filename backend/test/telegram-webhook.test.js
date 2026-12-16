@@ -5,6 +5,9 @@ import { createApp } from '../src/app.js';
 import { TelegramLinkRepositoryError } from '../src/repositories/telegram-link-repository.js';
 import {
   parseTelegramCommand,
+  TELEGRAM_MAINTENANCE_PROMPT,
+  TELEGRAM_MENU_BUTTONS,
+  telegramReplyKeyboard,
   verifyTelegramWebhookSecret
 } from '../src/services/telegram-api.js';
 import { createTelegramWebhookSecretToken } from '../src/services/telegram-bot.js';
@@ -72,6 +75,34 @@ test('parseTelegramCommand parses start and link commands', () => {
   );
 });
 
+test('parseTelegramCommand maps tenant menu buttons and maintenance replies', () => {
+  assert.equal(parseTelegramCommand({
+    message: {
+      text: TELEGRAM_MENU_BUTTONS.bills,
+      from: { id: 123456 }
+    }
+  }).command, 'bills');
+
+  assert.deepEqual(
+    parseTelegramCommand({
+      message: {
+        text: 'Kitchen tap is leaking',
+        from: { id: 123456 },
+        reply_to_message: {
+          from: { is_bot: true },
+          text: TELEGRAM_MAINTENANCE_PROMPT
+        }
+      }
+    }),
+    {
+      telegramUserId: 123456,
+      command: 'maintenance',
+      argument: 'Kitchen tap is leaking',
+      text: 'Kitchen tap is leaking'
+    }
+  );
+});
+
 test('webhook secret verifier uses exact secret', () => {
   assert.equal(
     verifyTelegramWebhookSecret(
@@ -105,7 +136,7 @@ test('/start returns linking instructions', async () => {
   assert.match(response.body.data.replyText, /\/link/);
 });
 
-test('bot sends command replies to the Telegram private chat', async () => {
+test('bot sends a tenant menu to the Telegram private chat on /start', async () => {
   const sentMessages = [];
   const response = await request(createAppForTest({
     telegramBotToken: '123456:test-token',
@@ -130,8 +161,73 @@ test('bot sends command replies to the Telegram private chat', async () => {
   assert.deepEqual(sentMessages, [{
     token: '123456:test-token',
     chatId: 123456,
-    text: 'Welcome. Send /link <12-character-code> to link your Telegram account.'
+    text: 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីជ្រើសរើសមុខងារ។ បើគណនីមិនទាន់ភ្ជាប់ សូមផ្ញើ /link <12-character-code>។',
+    replyMarkup: telegramReplyKeyboard()
   }]);
+});
+
+test('tenant can request maintenance with a button and reply with a description', async () => {
+  const sentMessages = [];
+  const app = createAppForTest({
+    telegramBotToken: '123456:test-token',
+    telegramMessageSender: async (message) => {
+      sentMessages.push(message);
+    },
+    pool: {
+      async query(sql) {
+        assert.match(sql, /FROM telegram_links/);
+        return [[{ tenant_id: 1 }]];
+      }
+    },
+    maintenanceRequestRepository: {
+      async createForTenant(tenantId, input) {
+        assert.equal(tenantId, 1);
+        assert.equal(input.description, 'Kitchen tap is leaking');
+        return { id: 42, status: 'open' };
+      }
+    }
+  });
+  const headers = {
+    'X-Telegram-Bot-Api-Secret-Token':
+      createTelegramWebhookSecretToken(webhookSecret)
+  };
+
+  const prompt = await request(app)
+    .post('/api/telegram/webhook')
+    .set(headers)
+    .send({
+      message: {
+        text: TELEGRAM_MENU_BUTTONS.maintenance,
+        from: { id: 123456 },
+        chat: { id: 123456, type: 'private' }
+      }
+    });
+
+  assert.equal(prompt.status, 200);
+  assert.deepEqual(sentMessages[0].replyMarkup, {
+    force_reply: true,
+    selective: true,
+    input_field_placeholder: 'ពិពណ៌នាបញ្ហា'
+  });
+
+  const result = await request(app)
+    .post('/api/telegram/webhook')
+    .set(headers)
+    .send({
+      message: {
+        text: 'Kitchen tap is leaking',
+        from: { id: 123456 },
+        chat: { id: 123456, type: 'private' },
+        reply_to_message: {
+          from: { is_bot: true },
+          text: TELEGRAM_MAINTENANCE_PROMPT
+        }
+      }
+    });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.success, true);
+  assert.match(sentMessages[1].text, /Maintenance request 42 created/);
 });
 
 test('bot acknowledges invalid link codes without asking Telegram to retry', async () => {

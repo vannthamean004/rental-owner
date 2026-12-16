@@ -94,3 +94,27 @@ test('sends a Telegram message to the supplied chat', async () => {
     text: 'Hello'
   });
 });
+
+test('sends a Telegram message with a reply keyboard when provided', async () => {
+  let request;
+  const replyMarkup = {
+    keyboard: [[{ text: 'Bills' }]],
+    resize_keyboard: true
+  };
+  await sendTelegramMessage({
+    token: '123456:test-token',
+    chatId: 123456,
+    text: 'Choose an option',
+    replyMarkup,
+    fetchImplementation: async (url, options) => {
+      request = { url, options };
+      return telegramResponse({ message_id: 1 });
+    }
+  });
+
+  assert.deepEqual(JSON.parse(request.options.body), {
+    chat_id: 123456,
+    text: 'Choose an option',
+    reply_markup: replyMarkup
+  });
+});

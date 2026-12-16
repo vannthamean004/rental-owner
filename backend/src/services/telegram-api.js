@@ -1,5 +1,47 @@
 import { timingSafeEqual } from 'node:crypto';
 
+export const TELEGRAM_MENU_BUTTONS = Object.freeze({
+  lease: '📄 ព័ត៌មានកិច្ចសន្យា',
+  bills: '🧾 វិក្កយបត្រ',
+  payments: '💳 ការបង់ប្រាក់',
+  maintenance: '🛠 ស្នើសុំជួសជុល',
+  maintenanceStatus: '🔧 ស្ថានភាពជួសជុល',
+  menu: '🏠 ម៉ឺនុយ'
+});
+
+export const TELEGRAM_MAINTENANCE_PROMPT =
+  'សូមឆ្លើយតបសារនេះ ដោយពិពណ៌នាបញ្ហាដែលត្រូវជួសជុល។';
+
+const TELEGRAM_BUTTON_COMMANDS = new Map([
+  [TELEGRAM_MENU_BUTTONS.lease, 'lease'],
+  [TELEGRAM_MENU_BUTTONS.bills, 'bills'],
+  [TELEGRAM_MENU_BUTTONS.payments, 'payments'],
+  [TELEGRAM_MENU_BUTTONS.maintenance, 'maintenance_prompt'],
+  [TELEGRAM_MENU_BUTTONS.maintenanceStatus, 'maintenance_status'],
+  [TELEGRAM_MENU_BUTTONS.menu, 'start']
+]);
+
+export function telegramReplyKeyboard() {
+  return {
+    keyboard: [
+      [
+        { text: TELEGRAM_MENU_BUTTONS.lease },
+        { text: TELEGRAM_MENU_BUTTONS.bills }
+      ],
+      [
+        { text: TELEGRAM_MENU_BUTTONS.payments },
+        { text: TELEGRAM_MENU_BUTTONS.maintenance }
+      ],
+      [
+        { text: TELEGRAM_MENU_BUTTONS.maintenanceStatus },
+        { text: TELEGRAM_MENU_BUTTONS.menu }
+      ]
+    ],
+    resize_keyboard: true,
+    is_persistent: true
+  };
+}
+
 export function verifyTelegramWebhookSecret(requestSecret, configuredSecret) {
   if (
     typeof requestSecret !== 'string' ||
@@ -35,7 +77,31 @@ export function parseTelegramCommand(update) {
     };
   }
 
-  if (text === '/start') {
+  const maintenanceReply = message?.reply_to_message;
+  if (
+    text &&
+    maintenanceReply?.from?.is_bot === true &&
+    maintenanceReply.text === TELEGRAM_MAINTENANCE_PROMPT
+  ) {
+    return {
+      telegramUserId,
+      command: 'maintenance',
+      argument: text,
+      text
+    };
+  }
+
+  const buttonCommand = TELEGRAM_BUTTON_COMMANDS.get(text);
+  if (buttonCommand) {
+    return {
+      telegramUserId,
+      command: buttonCommand,
+      argument: null,
+      text
+    };
+  }
+
+  if (/^\/start(?:@[\w]+)?$/i.test(text)) {
     return {
       telegramUserId,
       command: 'start',
@@ -110,9 +176,9 @@ export function parseTelegramCommand(update) {
 }
 
 export function telegramStartResponse() {
-  return 'Welcome. Send /link <12-character-code> to link your Telegram account.';
+  return 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីជ្រើសរើសមុខងារ។ បើគណនីមិនទាន់ភ្ជាប់ សូមផ្ញើ /link <12-character-code>។';
 }
 
 export function telegramLinkPromptResponse() {
-  return 'Send /link <12-character-code>. The code expires in 15 minutes.';
+  return 'សូមផ្ញើ /link <12-character-code>។ លេខកូដផុតកំណត់ក្នុងរយៈពេល 15 នាទី។';
 }

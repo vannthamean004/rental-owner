@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   parseTelegramCommand,
+  TELEGRAM_MAINTENANCE_PROMPT,
+  telegramReplyKeyboard,
   telegramLinkPromptResponse,
   telegramStartResponse,
   verifyTelegramWebhookSecret
@@ -117,13 +119,15 @@ export function createTelegramWebhookRouter({
         const replyText =
           body?.data?.replyText ||
           body?.error?.message;
+        const replyMarkup = body?.data?.replyMarkup;
         if (botToken && chatId && replyText) {
           res.status(200);
           void Promise.resolve()
             .then(() => messageSender({
               token: botToken,
               chatId,
-              text: replyText
+              text: replyText,
+              ...(replyMarkup ? { replyMarkup } : {})
             }))
             .catch((error) => {
               logger?.error('telegram_message_send_failed', {
@@ -142,7 +146,8 @@ export function createTelegramWebhookRouter({
           success: true,
           data: {
             telegramUserId: parsed.telegramUserId,
-            replyText: telegramStartResponse()
+            replyText: telegramStartResponse(),
+            replyMarkup: telegramReplyKeyboard()
           },
           error: null
         });
@@ -173,7 +178,8 @@ export function createTelegramWebhookRouter({
             data: {
               telegramUserId: parsed.telegramUserId,
               tenantId: linked.tenantId,
-              replyText: 'Telegram account linked successfully.'
+              replyText: 'Telegram account linked successfully.',
+              replyMarkup: telegramReplyKeyboard()
             },
             error: null
           });
@@ -207,6 +213,22 @@ export function createTelegramWebhookRouter({
             }
           });
         }
+      }
+
+      if (parsed.command === 'maintenance_prompt') {
+        return res.status(200).json({
+          success: true,
+          data: {
+            telegramUserId: parsed.telegramUserId,
+            replyText: TELEGRAM_MAINTENANCE_PROMPT,
+            replyMarkup: {
+              force_reply: true,
+              selective: true,
+              input_field_placeholder: 'ពិពណ៌នាបញ្ហា'
+            }
+          },
+          error: null
+        });
       }
 
       if (
@@ -502,7 +524,8 @@ export function createTelegramWebhookRouter({
         success: true,
         data: {
           telegramUserId: parsed.telegramUserId,
-          replyText: 'Unsupported command.'
+          replyText: 'សូមជ្រើសរើសមុខងារពីប៊ូតុងខាងក្រោម។',
+          replyMarkup: telegramReplyKeyboard()
         },
         error: null
       });
