@@ -204,11 +204,7 @@ test('tenant can request maintenance with a button and reply with a description'
     });
 
   assert.equal(prompt.status, 200);
-  assert.deepEqual(sentMessages[0].replyMarkup, {
-    force_reply: true,
-    selective: true,
-    input_field_placeholder: 'ពិពណ៌នាបញ្ហា'
-  });
+  assert.deepEqual(sentMessages[0].replyMarkup, telegramReplyKeyboard());
 
   const result = await request(app)
     .post('/api/telegram/webhook')
@@ -228,6 +224,7 @@ test('tenant can request maintenance with a button and reply with a description'
   assert.equal(result.status, 200);
   assert.equal(result.body.success, true);
   assert.match(sentMessages[1].text, /Maintenance request 42 created/);
+  assert.deepEqual(sentMessages[1].replyMarkup, telegramReplyKeyboard());
 });
 
 test('bot acknowledges invalid link codes without asking Telegram to retry', async () => {

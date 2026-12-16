@@ -119,7 +119,8 @@ export function createTelegramWebhookRouter({
         const replyText =
           body?.data?.replyText ||
           body?.error?.message;
-        const replyMarkup = body?.data?.replyMarkup;
+        const replyMarkup =
+          body?.data?.replyMarkup || telegramReplyKeyboard();
         if (botToken && chatId && replyText) {
           res.status(200);
           void Promise.resolve()
@@ -221,11 +222,7 @@ export function createTelegramWebhookRouter({
           data: {
             telegramUserId: parsed.telegramUserId,
             replyText: TELEGRAM_MAINTENANCE_PROMPT,
-            replyMarkup: {
-              force_reply: true,
-              selective: true,
-              input_field_placeholder: 'ពិពណ៌នាបញ្ហា'
-            }
+            replyMarkup: telegramReplyKeyboard()
           },
           error: null
         });
