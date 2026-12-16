@@ -8,12 +8,16 @@ function createDashboardApp() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/', redirect: '/dashboard' },
       { path: '/dashboard', component: DashboardView },
       { path: '/login', component: { template: '<h1>Login</h1>' } },
       { path: '/properties', component: { template: '<h1>Properties</h1>' } },
       { path: '/buildings', component: { template: '<h1>Buildings</h1>' } },
       { path: '/units', component: { template: '<h1>Units</h1>' } },
-      { path: '/tenants', component: { template: '<h1>Tenants</h1>' } }
+      { path: '/tenants', component: { template: '<h1>Tenants</h1>' } },
+      { path: '/payments', component: { template: '<h1>Payments</h1>' } },
+      { path: '/maintenance', component: { template: '<h1>Maintenance</h1>' } },
+      { path: '/reports', component: { template: '<h1>Reports</h1>' } }
     ]
   });
   const app = createApp({
