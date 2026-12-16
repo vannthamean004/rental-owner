@@ -106,6 +106,26 @@ test('tenant maintenance repository creates active-lease request', async () => {
   assert.equal(request.description, 'Kitchen tap is leaking');
 });
 
+test('maintenance update preserves an unassigned owner as null', async () => {
+  const repository =
+    createMaintenanceRequestRepository(createFakePool());
+  const request = await repository.createForTenant(7, {
+    description: 'Kitchen tap is leaking'
+  });
+
+  const updated = await repository.update(1, request.id, {
+    status: 'assigned',
+    assignedTo: null,
+    resolution: 'Technician notified',
+    expense: 100
+  });
+
+  assert.equal(updated.status, 'assigned');
+  assert.equal(updated.assignedTo, null);
+  assert.equal(updated.resolution, 'Technician notified');
+  assert.equal(updated.expense, 100);
+});
+
 test('maintenance repository rejects short description', async () => {
   const repository =
     createMaintenanceRequestRepository(createFakePool());

@@ -169,7 +169,9 @@ export function createMaintenanceRequestRepository(pool) {
       const assignedTo =
         input.assignedTo === undefined
           ? existing.assignedTo
-          : Number(input.assignedTo);
+          : input.assignedTo === null
+            ? null
+            : Number(input.assignedTo);
       const resolution =
         input.resolution === undefined
           ? existing.resolution
