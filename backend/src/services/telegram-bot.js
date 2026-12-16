@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export class TelegramBotApiError extends Error {
   constructor(method, status) {
     super(`Telegram ${method} request failed with status ${status}`);
@@ -8,22 +10,40 @@ export class TelegramBotApiError extends Error {
   }
 }
 
+export function createTelegramWebhookSecretToken(secret) {
+  if (typeof secret !== 'string' || !secret) {
+    throw new Error('TELEGRAM_WEBHOOK_SECRET is required');
+  }
+
+  return createHash('sha256')
+    .update(secret)
+    .digest('base64url');
+}
+
 async function callTelegramApi(token, method, parameters, fetchImplementation) {
   if (typeof token !== 'string' || !token.trim()) {
     throw new Error('TELEGRAM_BOT_TOKEN is required');
   }
 
-  const response = await fetchImplementation(
-    `https://api.telegram.org/bot${token}/${method}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(parameters),
-      signal: AbortSignal.timeout(10_000)
-    }
-  );
+  let response;
+  try {
+    response = await fetchImplementation(
+      `https://api.telegram.org/bot${token}/${method}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(parameters),
+        signal: AbortSignal.timeout(10_000)
+      }
+    );
+  } catch {
+    const error = new Error(`Telegram ${method} request could not connect`);
+    error.code = 'TELEGRAM_API_NETWORK_ERROR';
+    error.method = method;
+    throw error;
+  }
   const result = await response.json().catch(() => null);
 
   if (!response.ok || !result?.ok) {
@@ -43,10 +63,14 @@ export async function configureTelegramWebhook({
   try {
     url = new URL(webhookUrl);
   } catch {
-    throw new Error('A valid TELEGRAM webhook URL is required');
+    const error = new Error('A valid Telegram webhook URL is required');
+    error.code = 'INVALID_TELEGRAM_WEBHOOK_URL';
+    throw error;
   }
   if (url.protocol !== 'https:') {
-    throw new Error('Telegram webhook URL must use HTTPS');
+    const error = new Error('Telegram webhook URL must use HTTPS');
+    error.code = 'INVALID_TELEGRAM_WEBHOOK_URL';
+    throw error;
   }
 
   const webhookParameters = {
@@ -55,9 +79,11 @@ export async function configureTelegramWebhook({
   };
   if (secretToken) {
     if (!/^[A-Za-z0-9_-]{1,256}$/.test(secretToken)) {
-      throw new Error(
+      const error = new Error(
         'TELEGRAM_WEBHOOK_SECRET must contain only letters, numbers, underscores, or hyphens'
       );
+      error.code = 'INVALID_TELEGRAM_WEBHOOK_SECRET';
+      throw error;
     }
     webhookParameters.secret_token = secretToken;
   }

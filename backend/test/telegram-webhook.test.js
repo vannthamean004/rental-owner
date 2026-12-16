@@ -7,6 +7,7 @@ import {
   parseTelegramCommand,
   verifyTelegramWebhookSecret
 } from '../src/services/telegram-api.js';
+import { createTelegramWebhookSecretToken } from '../src/services/telegram-bot.js';
 
 const webhookSecret = 'telegram-webhook-test-secret';
 
@@ -113,7 +114,10 @@ test('bot sends command replies to the Telegram private chat', async () => {
     }
   }))
     .post('/api/telegram/webhook')
-    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .set(
+      'X-Telegram-Bot-Api-Secret-Token',
+      createTelegramWebhookSecretToken(webhookSecret)
+    )
     .send({
       message: {
         text: '/start',
@@ -139,7 +143,10 @@ test('bot acknowledges invalid link codes without asking Telegram to retry', asy
     }
   }))
     .post('/api/telegram/webhook')
-    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .set(
+      'X-Telegram-Bot-Api-Secret-Token',
+      createTelegramWebhookSecretToken(webhookSecret)
+    )
     .send({
       message: {
         text: '/link EXPIRED12345',
@@ -168,7 +175,10 @@ test('bot ignores group messages to keep tenant data private', async () => {
 
   const response = await request(app)
     .post('/api/telegram/webhook')
-    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .set(
+      'X-Telegram-Bot-Api-Secret-Token',
+      createTelegramWebhookSecretToken(webhookSecret)
+    )
     .send({
       message: {
         text: '/lease',

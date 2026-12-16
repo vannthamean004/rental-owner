@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   configureTelegramWebhook,
+  createTelegramWebhookSecretToken,
   sendTelegramMessage
 } from '../src/services/telegram-bot.js';
 
@@ -67,6 +68,12 @@ test('does not configure an insecure or invalid webhook secret', async () => {
     }),
     /only letters, numbers, underscores, or hyphens/
   );
+});
+
+test('derives a Telegram-compatible webhook secret from configured secret', () => {
+  const token = createTelegramWebhookSecretToken('secret with punctuation !');
+
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
 });
 
 test('sends a Telegram message to the supplied chat', async () => {

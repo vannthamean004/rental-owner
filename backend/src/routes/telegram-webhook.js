@@ -29,7 +29,10 @@ import {
   findTelegramMaintenanceRequests,
   formatTelegramMaintenanceDetail
 } from '../services/telegram-maintenance.js';
-import { sendTelegramMessage } from '../services/telegram-bot.js';
+import {
+  createTelegramWebhookSecretToken,
+  sendTelegramMessage
+} from '../services/telegram-bot.js';
 
 export function createTelegramWebhookRouter({
   telegramLinkRepository,
@@ -45,6 +48,9 @@ export function createTelegramWebhookRouter({
   }
 
   const router = Router();
+  const expectedWebhookSecret = botToken && webhookSecret
+    ? createTelegramWebhookSecretToken(webhookSecret)
+    : webhookSecret;
 
   router.post('/', async (req, res, next) => {
     try {
@@ -63,7 +69,7 @@ export function createTelegramWebhookRouter({
         webhookSecret &&
         !verifyTelegramWebhookSecret(
           req.get('x-telegram-bot-api-secret-token'),
-          webhookSecret
+          expectedWebhookSecret
         )
       ) {
         return res.status(401).json({

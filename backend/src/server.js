@@ -18,7 +18,10 @@ import { createMaintenanceRequestRepository } from './repositories/maintenance-r
 import { createMaintenanceNotificationRepository } from './repositories/maintenance-notification-repository.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
 import { createDashboardRepository } from './services/dashboard.js';
-import { configureTelegramWebhook } from './services/telegram-bot.js';
+import {
+  configureTelegramWebhook,
+  createTelegramWebhookSecretToken
+} from './services/telegram-bot.js';
 import { createLogger } from './services/logger.js';
 
 const port = Number(process.env.PORT) || 3000;
@@ -113,7 +116,7 @@ const server = app.listen(port, () => {
   void configureTelegramWebhook({
     token: botToken,
     webhookUrl: `${externalUrl.replace(/\/+$/, '')}/api/telegram/webhook`,
-    secretToken: webhookSecret
+    secretToken: createTelegramWebhookSecretToken(webhookSecret)
   })
     .then(({ username }) => {
       logger.info('telegram_webhook_configured', {
