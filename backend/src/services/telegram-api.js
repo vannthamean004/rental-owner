@@ -23,26 +23,7 @@ const TELEGRAM_BUTTON_COMMANDS = new Map([
   [TELEGRAM_MENU_BUTTONS.menu, 'start']
 ]);
 
-export function telegramReplyKeyboard(webAppUrl) {
-  if (typeof webAppUrl === 'string') {
-    let url;
-    try {
-      url = new URL(webAppUrl);
-    } catch {
-      url = null;
-    }
-    if (url?.protocol === 'https:' && !url.username && !url.password) {
-      return {
-        keyboard: [[{
-          text: '📱 បើកកម្មវិធី Rental Owner',
-          web_app: { url: url.toString() }
-        }]],
-        resize_keyboard: true,
-        is_persistent: true
-      };
-    }
-  }
-
+export function telegramReplyKeyboard() {
   return {
     keyboard: [
       [
@@ -63,6 +44,27 @@ export function telegramReplyKeyboard(webAppUrl) {
     ],
     resize_keyboard: true,
     is_persistent: true
+  };
+}
+
+export function telegramMiniAppInlineKeyboard(webAppUrl) {
+  if (typeof webAppUrl !== 'string') return null;
+
+  let url;
+  try {
+    url = new URL(webAppUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    return null;
+  }
+
+  return {
+    inline_keyboard: [[{
+      text: '📱 បើកកម្មវិធី Rental Owner',
+      web_app: { url: url.toString() }
+    }]]
   };
 }
 

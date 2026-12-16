@@ -7,6 +7,7 @@ import {
   parseTelegramCommand,
   TELEGRAM_MAINTENANCE_PROMPT,
   TELEGRAM_MENU_BUTTONS,
+  telegramMiniAppInlineKeyboard,
   telegramReplyKeyboard,
   verifyTelegramWebhookSecret
 } from '../src/services/telegram-api.js';
@@ -52,17 +53,24 @@ function createAppForTest(options = {}) {
   });
 }
 
-test('Telegram reply keyboard opens the Mini App only with an HTTPS URL', () => {
-  const keyboard = telegramReplyKeyboard(
-    'https://rental.example/telegram'
+test('Telegram Mini App uses an inline launch button and keeps the command keyboard', () => {
+  assert.deepEqual(
+    telegramMiniAppInlineKeyboard('https://rental.example/telegram'),
+    {
+      inline_keyboard: [[{
+        text: '📱 បើកកម្មវិធី Rental Owner',
+        web_app: { url: 'https://rental.example/telegram' }
+      }]]
+    }
   );
-  assert.deepEqual(keyboard.keyboard, [[{
-    text: '📱 បើកកម្មវិធី Rental Owner',
-    web_app: { url: 'https://rental.example/telegram' }
-  }]]);
+  assert.equal(telegramMiniAppInlineKeyboard('http://rental.example/telegram'), null);
+  const replyKeyboard = telegramReplyKeyboard();
   assert.equal(
-    telegramReplyKeyboard('http://rental.example/telegram')
-      .keyboard[0][0].text,
+    replyKeyboard.keyboard.flat().some((button) => button.web_app),
+    false
+  );
+  assert.equal(
+    replyKeyboard.keyboard[0][0].text,
     TELEGRAM_MENU_BUTTONS.lease
   );
 });
@@ -156,6 +164,7 @@ test('bot sends a tenant menu to the Telegram private chat on /start', async () 
   const sentMessages = [];
   const response = await request(createAppForTest({
     telegramBotToken: '123456:test-token',
+    allowedOrigin: 'https://rental.example',
     telegramMessageSender: async (message) => {
       sentMessages.push(message);
     }
@@ -174,12 +183,22 @@ test('bot sends a tenant menu to the Telegram private chat on /start', async () 
     });
 
   assert.equal(response.status, 200);
-  assert.deepEqual(sentMessages, [{
-    token: '123456:test-token',
-    chatId: 123456,
-    text: 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីជ្រើសរើសមុខងារ។ បើគណនីមិនទាន់ភ្ជាប់ សូមផ្ញើ /link <12-character-code>។',
-    replyMarkup: telegramReplyKeyboard()
-  }]);
+  assert.deepEqual(sentMessages, [
+    {
+      token: '123456:test-token',
+      chatId: 123456,
+      text: 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីជ្រើសរើសមុខងារ។ បើគណនីមិនទាន់ភ្ជាប់ សូមផ្ញើ /link <12-character-code>។',
+      replyMarkup: telegramReplyKeyboard()
+    },
+    {
+      token: '123456:test-token',
+      chatId: 123456,
+      text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
+      replyMarkup: telegramMiniAppInlineKeyboard(
+        'https://rental.example/telegram'
+      )
+    }
+  ]);
 });
 
 test('tenant can request maintenance with a button and reply with a description', async () => {

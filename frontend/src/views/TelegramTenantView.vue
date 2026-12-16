@@ -200,7 +200,7 @@ onMounted(() => {
       <div class="tenant-gate__icon" aria-hidden="true">🏠</div>
       <p class="tenant-eyebrow">RENTAL OWNER</p>
       <h1>បើក Mini App តាម Telegram</h1>
-      <p>សូមចូល bot ហើយចុចប៊ូតុង «បើកកម្មវិធី Rental Owner» ដើម្បីមើលព័ត៌មានជួលរបស់អ្នក។</p>
+      <p>សូមចូល bot ផ្ញើ /start ហើយចុចប៊ូតុង Mini App នៅក្រោមសារ ដើម្បីមើលព័ត៌មានជួលរបស់អ្នក។</p>
     </section>
 
     <template v-else>

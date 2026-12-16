@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   parseTelegramCommand,
   TELEGRAM_MAINTENANCE_PROMPT,
+  telegramMiniAppInlineKeyboard,
   telegramReplyKeyboard,
   telegramLinkPromptResponse,
   telegramStartResponse,
@@ -63,7 +64,7 @@ export function createTelegramWebhookRouter({
   const expectedWebhookSecret = botToken && webhookSecret
     ? createTelegramWebhookSecretToken(webhookSecret)
     : webhookSecret;
-  const defaultReplyKeyboard = () => telegramReplyKeyboard(webAppUrl);
+  const defaultReplyKeyboard = () => telegramReplyKeyboard();
 
   router.post('/', async (req, res, next) => {
     try {
@@ -134,26 +135,40 @@ export function createTelegramWebhookRouter({
           body?.data?.replyMarkup || defaultReplyKeyboard();
         const photoData = body?.data?.photoData;
         const parseMode = body?.data?.parseMode;
+        const miniAppKeyboard = parsed.command === 'start'
+          ? telegramMiniAppInlineKeyboard(webAppUrl)
+          : null;
         if (botToken && chatId && replyText) {
           res.status(200);
           void Promise.resolve()
-            .then(() => photoData
-              ? photoSender({
+            .then(async () => {
+              if (photoData) {
+                await photoSender({
                   token: botToken,
                   chatId,
                   photoData,
                   caption: replyText,
                   ...(replyMarkup ? { replyMarkup } : {}),
                   ...(parseMode ? { parseMode } : {})
-                })
-              : messageSender({
+                });
+              } else {
+                await messageSender({
                   token: botToken,
                   chatId,
                   text: replyText,
                   ...(replyMarkup ? { replyMarkup } : {}),
                   ...(parseMode ? { parseMode } : {})
-                })
-            )
+                });
+              }
+              if (miniAppKeyboard) {
+                await messageSender({
+                  token: botToken,
+                  chatId,
+                  text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
+                  replyMarkup: miniAppKeyboard
+                });
+              }
+            })
             .catch((error) => {
               logger?.error('telegram_message_send_failed', {
                 requestId: req.requestId,

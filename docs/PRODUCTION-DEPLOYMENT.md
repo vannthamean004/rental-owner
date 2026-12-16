@@ -67,8 +67,8 @@ npm run migrate:check --workspace database
 ## Telegram tenant Mini App
 
 1. The Telegram bot opens the Mini App at `/telegram` on the first HTTPS origin in backend `FRONTEND_ORIGIN`.
-2. In BotFather, run `/setdomain` for the bot and register that same Vercel hostname.
-3. Send `/start` to the bot again to refresh the keyboard and open the Mini App.
+2. Send `/start` to the bot and open the Mini App from the inline `web_app` button under the bot's message; Telegram supplies the signed launch data used for tenant authentication.
+3. `/setdomain` configures the Telegram Login Widget; it is not required for this Mini App.
 4. Link the Telegram account to the tenant before loading lease, invoice, payment, or maintenance data.
 
 ## Rollback
