@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import App from '../src/App.vue';
 import * as authApi from '../src/services/auth-api.js';
@@ -56,6 +56,21 @@ describe('App', () => {
     expect(host.querySelector('.workspace-shell')).not.toBeNull();
     expect(host.querySelector('.workspace-navigation a[href="/properties"]')).not.toBeNull();
     expect(host.textContent).toContain('Dashboard content');
+
+    const sidebarToggle = host.querySelector('.workspace-sidebar-toggle');
+    const workspaceShell = host.querySelector('.workspace-shell');
+    expect(sidebarToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(sidebarToggle.getAttribute('aria-controls')).toBe('workspace-sidebar');
+
+    sidebarToggle.click();
+    await nextTick();
+    expect(sidebarToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(workspaceShell.classList.contains('workspace-shell--sidebar-collapsed')).toBe(true);
+
+    sidebarToggle.click();
+    await nextTick();
+    expect(sidebarToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(workspaceShell.classList.contains('workspace-shell--sidebar-collapsed')).toBe(false);
 
     app.unmount();
     host.remove();

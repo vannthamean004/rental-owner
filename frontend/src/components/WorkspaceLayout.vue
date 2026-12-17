@@ -5,6 +5,7 @@ import { logoutOwner } from '../services/auth-api.js';
 
 const router = useRouter();
 const isLoggingOut = ref(false);
+const isSidebarOpen = ref(true);
 const errorMessage = ref('');
 
 const navigationSections = [
@@ -111,8 +112,8 @@ async function logout() {
 </script>
 
 <template>
-  <div class="workspace-shell">
-    <aside class="workspace-sidebar">
+  <div class="workspace-shell" :class="{ 'workspace-shell--sidebar-collapsed': !isSidebarOpen }">
+    <aside id="workspace-sidebar" class="workspace-sidebar">
       <RouterLink class="workspace-brand" to="/dashboard">
         <span class="workspace-brand__mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none">
@@ -159,9 +160,25 @@ async function logout() {
 
     <div class="workspace-main">
       <header class="workspace-topbar">
-        <div class="workspace-topbar__context">
-          <p class="workspace-topbar__eyebrow">RENTAL MANAGEMENT</p>
-          <span>Owner workspace</span>
+        <div class="workspace-topbar__identity">
+          <button
+            class="workspace-sidebar-toggle"
+            type="button"
+            :aria-label="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
+            :aria-expanded="isSidebarOpen"
+            aria-controls="workspace-sidebar"
+            :title="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
+            @click="isSidebarOpen = !isSidebarOpen"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+            </svg>
+          </button>
+          <div class="workspace-topbar__context">
+            <p class="workspace-topbar__eyebrow">RENTAL MANAGEMENT</p>
+            <span>Owner workspace</span>
+          </div>
         </div>
         <div class="workspace-topbar__actions">
           <span class="workspace-account">

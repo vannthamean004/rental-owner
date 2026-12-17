@@ -64,6 +64,9 @@ a {
   background:
     radial-gradient(ellipse at 8% 0, rgba(105, 110, 231, 0.28), transparent 19rem),
     #171b38;
+  transition:
+    transform 180ms ease,
+    visibility 180ms ease;
 }
 
 .workspace-brand {
@@ -224,6 +227,16 @@ a {
   min-width: 0;
   min-height: 100vh;
   margin-left: 258px;
+  transition: margin-left 180ms ease;
+}
+
+.workspace-shell--sidebar-collapsed .workspace-sidebar {
+  visibility: hidden;
+  transform: translateX(-100%);
+}
+
+.workspace-shell--sidebar-collapsed .workspace-main {
+  margin-left: 0;
 }
 
 .workspace-topbar {
@@ -239,6 +252,50 @@ a {
   border-bottom: 1px solid rgba(227, 231, 240, 0.9);
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(18px);
+}
+
+.workspace-topbar__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.workspace-sidebar-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #e3e7f0;
+  border-radius: 10px;
+  color: #505a70;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.workspace-sidebar-toggle:hover {
+  border-color: #dedcff;
+  color: var(--workspace-accent-dark);
+  background: #f6f5ff;
+}
+
+.workspace-sidebar-toggle:focus-visible {
+  outline: 3px solid rgba(91, 95, 232, 0.25);
+  outline-offset: 2px;
+}
+
+.workspace-sidebar-toggle svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .workspace-topbar__context {
@@ -822,6 +879,15 @@ a {
     inset: auto;
     width: 100%;
     padding: 0.75rem 1rem 0.55rem;
+  }
+
+  .workspace-shell--sidebar-collapsed .workspace-sidebar {
+    visibility: visible;
+    transform: none;
+  }
+
+  .workspace-shell--sidebar-collapsed .workspace-navigation {
+    display: none;
   }
 
   .workspace-brand {
