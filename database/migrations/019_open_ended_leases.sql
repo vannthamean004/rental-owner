@@ -1,0 +1,2 @@
+ALTER TABLE leases
+  MODIFY COLUMN end_date DATE NULL;

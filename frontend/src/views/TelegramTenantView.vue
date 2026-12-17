@@ -299,7 +299,11 @@ onMounted(() => {
               </div>
               <div>
                 <span>ដល់</span>
-                <strong>{{ formatDate(tenantData.lease.endDate) }}</strong>
+                <strong>
+                  {{ tenantData.lease.endDate
+                    ? formatDate(tenantData.lease.endDate)
+                    : 'មិនកំណត់ — កំពុងជួល' }}
+                </strong>
               </div>
             </div>
           </article>

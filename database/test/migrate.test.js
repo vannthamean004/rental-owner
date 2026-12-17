@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 18);
+  assert.equal(connection.migrationQueries.length, 19);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -60,15 +60,28 @@ test('applies each migration once across repeated runs', async () => {
     '015_receipts',
     '016_maintenance_requests',
     '017_notifications',
-    '018_aba_payway_qr'
+    '018_aba_payway_qr',
+    '019_open_ended_leases'
   ]);
+});
+
+test('open-ended lease migration allows a missing lease end date', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  assert.match(
+    connection.migrationQueries.at(-1),
+    /ALTER TABLE leases\s+MODIFY COLUMN end_date DATE NULL/
+  );
 });
 
 test('ABA QR migration adds invoice currency and payment QR metadata', async () => {
   const connection = createFakeConnection();
   await runMigrations(connection, migrationsDirectory);
 
-  const migration = connection.migrationQueries.at(-1);
+  const migration = connection.migrationQueries.find((sql) =>
+    sql.includes('ALTER TABLE invoices')
+  );
   assert.match(migration, /ALTER TABLE invoices[\s\S]*ADD COLUMN currency CHAR\(3\) NULL/);
   assert.match(migration, /ADD COLUMN qr_image LONGTEXT NULL/);
   assert.match(migration, /ADD COLUMN qr_string TEXT NULL/);

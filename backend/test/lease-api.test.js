@@ -49,7 +49,7 @@ function createLeaseRepository() {
         tenantId: Number(input.tenantId),
         unitId: Number(input.unitId),
         startDate: input.startDate,
-        endDate: input.endDate,
+        endDate: input.endDate ?? null,
         monthlyRent: Number(input.monthlyRent ?? 0),
         depositAmount: Number(input.depositAmount ?? 0),
         status: input.status || 'draft'
@@ -147,6 +147,22 @@ test('owner can create valid lease', async () => {
   assert.equal(response.status, 201);
   assert.equal(response.body.data.lease.tenantId, 1);
   assert.equal(response.body.data.lease.unitId, 1);
+});
+
+test('owner can create an ongoing lease without an end date', async () => {
+  const response = await request(createAppForTest())
+    .post('/api/leases')
+    .set('Cookie', authCookie(1))
+    .send({
+      tenantId: 1,
+      unitId: 1,
+      startDate: '2026-01-01',
+      monthlyRent: 250000,
+      status: 'active'
+    });
+
+  assert.equal(response.status, 201);
+  assert.equal(response.body.data.lease.endDate, null);
 });
 
 test('lease overlap returns LEASE_OVERLAP', async () => {

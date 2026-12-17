@@ -31,6 +31,13 @@ test('lease date range accepts valid dates', () => {
   assert.equal(range.end.toISOString().slice(0, 10), '2026-12-31');
 });
 
+test('lease date range accepts a missing end date for ongoing rentals', () => {
+  const range = validateLeaseDateRange('2026-01-01', null);
+
+  assert.equal(range.start.toISOString().slice(0, 10), '2026-01-01');
+  assert.equal(range.end, null);
+});
+
 test('datesOverlap detects intersecting ranges and not adjacent ranges', () => {
   assert.equal(
     datesOverlap(
@@ -65,6 +72,29 @@ test('lease overlap rejects draft or active lease on same unit', () => {
             unitId: 1,
             startDate: '2026-01-01',
             endDate: '2026-06-30',
+            status: 'active'
+          }
+        ]
+      }),
+    (error) =>
+      error instanceof LeaseValidationError &&
+      error.code === 'LEASE_OVERLAP'
+  );
+});
+
+test('open-ended active lease blocks another lease on the same unit', () => {
+  assert.throws(
+    () =>
+      validateLeaseOverlap({
+        unitId: 1,
+        startDate: '2027-01-01',
+        endDate: null,
+        leases: [
+          {
+            id: 10,
+            unitId: 1,
+            startDate: '2026-01-01',
+            endDate: null,
             status: 'active'
           }
         ]

@@ -88,7 +88,9 @@ export function formatTelegramLeaseDetail(detail) {
     '━━━━━━━━━━━━━━━━',
     `🚪 បន្ទប់៖ <b>${escapeTelegramHtml(detail.unitNumber)}</b>`,
     `📅 ចាប់ពី៖ <b>${formatTelegramDate(detail.startDate)}</b>`,
-    `📅 ដល់៖ <b>${formatTelegramDate(detail.endDate)}</b>`,
+    `📅 ដល់៖ <b>${detail.endDate
+      ? formatTelegramDate(detail.endDate)
+      : 'មិនកំណត់ — កំពុងជួល'}</b>`,
     `💵 ថ្លៃជួលប្រចាំខែ៖ <b>${formatTelegramLeaseCurrency(detail.monthlyRent)}</b>`,
     `💰 ប្រាក់កក់៖ <b>${formatTelegramLeaseCurrency(detail.depositAmount)}</b>`,
     `📌 ស្ថានភាព៖ <b>${formatTelegramStatus(detail.status)}</b>`

@@ -177,7 +177,9 @@ export function createLeaseRouter({
           tenantId: body.tenantId ?? existing.tenantId,
           unitId: body.unitId ?? existing.unitId,
           startDate: body.startDate ?? existing.startDate,
-          endDate: body.endDate ?? existing.endDate,
+          endDate: body.endDate === undefined
+            ? existing.endDate
+            : body.endDate,
           excludedLeaseId: existing.id
         });
       }

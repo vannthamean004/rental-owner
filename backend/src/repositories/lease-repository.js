@@ -32,18 +32,27 @@ export function createLeaseRepository(pool) {
 
   function validateLeaseInput(input) {
     const startDate = input.startDate;
-    const endDate = input.endDate;
-    const start = typeof startDate === 'string' ? new Date(`${startDate}T00:00:00Z`) : null;
-    const end = typeof endDate === 'string' ? new Date(`${endDate}T00:00:00Z`) : null;
+    const endDate = input.endDate === '' ? null : input.endDate;
+    const isValidDate = (value) => {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+      }
+      const date = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value;
+    };
 
-    if (!startDate || !endDate || Number.isNaN(start?.getTime()) || Number.isNaN(end?.getTime())) {
+    if (
+      !isValidDate(startDate) ||
+      (endDate != null && !isValidDate(endDate))
+    ) {
       throw new LeaseRepositoryError(
         'VALIDATION_ERROR',
-        'Valid start date and end date are required'
+        'A valid start date and optional end date are required'
       );
     }
 
-    if (end <= start) {
+    if (endDate != null && endDate <= startDate) {
       throw new LeaseRepositoryError(
         'VALIDATION_ERROR',
         'End date must be after start date'
@@ -168,7 +177,7 @@ export function createLeaseRepository(pool) {
           tenantId,
           unitId,
           input.startDate,
-          input.endDate,
+          input.endDate || null,
           Number(input.monthlyRent ?? 0),
           Number(input.depositAmount ?? 0),
           input.status ?? 'draft'
@@ -216,7 +225,9 @@ export function createLeaseRepository(pool) {
         tenantId: input.tenantId === undefined ? existing.tenantId : Number(input.tenantId),
         unitId: input.unitId === undefined ? existing.unitId : Number(input.unitId),
         startDate: input.startDate ?? existing.startDate,
-        endDate: input.endDate ?? existing.endDate,
+        endDate: input.endDate === undefined
+          ? existing.endDate
+          : input.endDate || null,
         monthlyRent:
           input.monthlyRent === undefined
             ? existing.monthlyRent

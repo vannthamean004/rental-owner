@@ -33,7 +33,7 @@ amounts are stored in cents, while KHR amounts are whole riel.
 ## Database migrations
 
 1. Take a database backup.
-2. Run migrations before deploying code that reads the new columns:
+2. Run migrations before deploying code that reads the new columns or allows open-ended leases:
 
 ```text
 npm run migrate --workspace database
@@ -46,6 +46,7 @@ npm run migrate:check --workspace database
 ```
 
 4. Use the migration runner repeatedly safely; it skips applied versions.
+5. Migration `019_open_ended_leases` allows `leases.end_date` to be empty. An empty end date means the tenancy continues until the owner terminates it.
 
 ## Render backend
 

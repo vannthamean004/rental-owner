@@ -162,6 +162,22 @@ test('lease repository creates and lists owned leases', async () => {
   assert.equal((await repository.listByOwner(2)).length, 0);
 });
 
+test('lease repository supports ongoing leases without an end date', async () => {
+  const pool = createFakeLeasePool();
+  const repository = createLeaseRepository(pool);
+
+  const lease = await repository.create(1, {
+    tenantId: 1,
+    unitId: 1,
+    startDate: '2026-01-01',
+    endDate: '',
+    status: 'active'
+  });
+
+  assert.equal(lease.endDate, null);
+  assert.equal(pool.leases[0].end_date, null);
+});
+
 test('lease cannot attach cross-owner tenant or unit', async () => {
   const repository = createLeaseRepository(createFakeLeasePool());
 
@@ -247,10 +263,12 @@ test('lease repository updates and terminates owned lease', async () => {
 
   const updated = await repository.update(1, 1, {
     monthlyRent: 275000,
-    status: 'active'
+    status: 'active',
+    endDate: null
   });
   assert.equal(updated.monthlyRent, 275000);
   assert.equal(updated.status, 'active');
+  assert.equal(updated.endDate, null);
 
   const terminated = await repository.terminate(1, 1);
   assert.equal(terminated.status, 'terminated');

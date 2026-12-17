@@ -28,16 +28,18 @@ function parseDateOnly(value) {
 
 export function validateLeaseDateRange(startDate, endDate) {
   const start = parseDateOnly(startDate);
-  const end = parseDateOnly(endDate);
+  const end = endDate == null || endDate === ''
+    ? null
+    : parseDateOnly(endDate);
 
-  if (!start || !end) {
+  if (!start || (endDate != null && endDate !== '' && !end)) {
     throw new LeaseValidationError(
       'VALIDATION_ERROR',
-      'Valid start date and end date are required'
+      'A valid start date and optional end date are required'
     );
   }
 
-  if (end <= start) {
+  if (end && end <= start) {
     throw new LeaseValidationError(
       'VALIDATION_ERROR',
       'End date must be after start date'
@@ -52,11 +54,19 @@ export function validateLeaseDateRange(startDate, endDate) {
 
 export function datesOverlap(startA, endA, startB, endB) {
   const aStart = typeof startA === 'string' ? parseDateOnly(startA) : startA;
-  const aEnd = typeof endA === 'string' ? parseDateOnly(endA) : endA;
+  const aEnd = endA == null || endA === ''
+    ? Infinity
+    : typeof endA === 'string'
+      ? parseDateOnly(endA)
+      : endA;
   const bStart = typeof startB === 'string' ? parseDateOnly(startB) : startB;
-  const bEnd = typeof endB === 'string' ? parseDateOnly(endB) : endB;
+  const bEnd = endB == null || endB === ''
+    ? Infinity
+    : typeof endB === 'string'
+      ? parseDateOnly(endB)
+      : endB;
 
-  if (!aStart || !aEnd || !bStart || !bEnd) {
+  if (!aStart || !bStart || !aEnd || !bEnd) {
     return false;
   }
 

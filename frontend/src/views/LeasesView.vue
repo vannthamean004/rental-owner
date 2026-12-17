@@ -191,14 +191,16 @@ onMounted(loadData);
           >
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="lease-end-date">End date</label>
+          <label class="form-label" for="lease-end-date">End date (optional)</label>
           <input
             id="lease-end-date"
             v-model="form.endDate"
             type="date"
             class="form-control"
-            required
           >
+          <div class="form-text">
+            Leave blank if the tenant's move-out date is unknown.
+          </div>
         </div>
         <div class="col-md-4">
           <label class="form-label" for="lease-monthly-rent">Monthly rent (cents)</label>
@@ -267,7 +269,7 @@ onMounted(loadData);
             <td>{{ lease.tenantId }}</td>
             <td>{{ lease.unitId }}</td>
             <td>{{ lease.startDate }}</td>
-            <td>{{ lease.endDate }}</td>
+            <td>{{ lease.endDate || 'Ongoing' }}</td>
             <td>{{ lease.monthlyRent }}</td>
             <td>{{ lease.depositAmount }}</td>
             <td><StatusBadge :status="lease.status" /></td>
