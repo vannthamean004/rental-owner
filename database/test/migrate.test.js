@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 19);
+  assert.equal(connection.migrationQueries.length, 20);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -61,7 +61,8 @@ test('applies each migration once across repeated runs', async () => {
     '016_maintenance_requests',
     '017_notifications',
     '018_aba_payway_qr',
-    '019_open_ended_leases'
+    '019_open_ended_leases',
+    '020_payment_qr_delivery'
   ]);
 });
 
@@ -70,8 +71,20 @@ test('open-ended lease migration allows a missing lease end date', async () => {
   await runMigrations(connection, migrationsDirectory);
 
   assert.match(
-    connection.migrationQueries.at(-1),
+    connection.migrationQueries.find((sql) =>
+      sql.includes('ALTER TABLE leases')
+    ),
     /ALTER TABLE leases\s+MODIFY COLUMN end_date DATE NULL/
+  );
+});
+
+test('payment QR delivery migration tracks when a QR was sent', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  assert.match(
+    connection.migrationQueries.at(-1),
+    /ALTER TABLE payments\s+ADD COLUMN qr_sent_at TIMESTAMP NULL/
   );
 });
 

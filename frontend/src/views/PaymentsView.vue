@@ -5,7 +5,8 @@ import StatusBadge from '../components/StatusBadge.vue';
 import {
   createPayment,
   confirmPayment,
-  listPayments
+  listPayments,
+  sendPaymentQrToTenant
 } from '../services/payment-api.js';
 import {
   listInvoices,
@@ -17,6 +18,7 @@ const invoices = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const confirmingPaymentId = ref(null);
+const sendingQrPaymentId = ref(null);
 const errorMessage = ref('');
 const successMessage = ref('');
 const createdPayment = ref(null);
@@ -147,6 +149,23 @@ async function confirm(payment) {
       error.message || 'Unable to confirm payment';
   } finally {
     confirmingPaymentId.value = null;
+  }
+}
+
+async function sendQr(payment) {
+  sendingQrPaymentId.value = payment.id;
+  errorMessage.value = '';
+  successMessage.value = '';
+  try {
+    await sendPaymentQrToTenant(payment.id);
+    await loadData();
+    successMessage.value =
+      `Payment QR sent to the tenant for invoice ${payment.invoiceId}`;
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to send payment QR to tenant';
+  } finally {
+    sendingQrPaymentId.value = null;
   }
 }
 
@@ -289,6 +308,21 @@ onMounted(loadData);
             </td>
             <td>{{ payment.receiptNumber || '-' }}</td>
             <td>
+              <button
+                v-if="isQrActive(payment)"
+                type="button"
+                class="btn btn-sm btn-outline-success me-2"
+                :disabled="sendingQrPaymentId === payment.id"
+                @click="sendQr(payment)"
+              >
+                {{
+                  sendingQrPaymentId === payment.id
+                    ? 'Sending...'
+                    : payment.qrSentAt
+                      ? 'Resend QR'
+                      : 'Send QR to tenant'
+                }}
+              </button>
               <button
                 v-if="payment.status !== 'paid'"
                 type="button"

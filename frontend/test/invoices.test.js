@@ -6,6 +6,12 @@ import * as invoiceApi from '../src/services/invoice-api.js';
 import * as leaseApi from '../src/services/lease-api.js';
 import * as billingPeriodApi from
   '../src/services/billing-period-api.js';
+import * as tenantApi from '../src/services/tenant-api.js';
+import * as propertyApi from '../src/services/property-api.js';
+import * as buildingApi from '../src/services/building-api.js';
+import * as unitApi from '../src/services/unit-api.js';
+import * as meterReadingApi from '../src/services/meter-reading-api.js';
+import * as authApi from '../src/services/auth-api.js';
 
 function createInvoicesApp() {
   const router = createRouter({
@@ -187,6 +193,102 @@ describe('invoices view', () => {
         dueDate: '2026-03-05'
       });
     });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('prepares an invoice with tenant, property and meter details for printing', async () => {
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([{
+      id: 1,
+      leaseId: 1,
+      billingPeriodId: 10,
+      invoiceNumber: 'INV-2026-001',
+      rentAmount: 6000,
+      waterAmount: 75,
+      electricityAmount: 450,
+      otherAmount: 0,
+      totalAmount: 6525,
+      currency: 'USD',
+      status: 'pending',
+      createdAt: '2026-03-31T00:00:00.000Z',
+      dueDate: '2026-04-05'
+    }]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 1, tenantId: 7, unitId: 2 }
+    ]);
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([
+      {
+        id: 10,
+        leaseId: 1,
+        periodStart: '2026-03-01',
+        periodEnd: '2026-03-31'
+      }
+    ]);
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([
+      { id: 7, fullName: 'Vanntho' }
+    ]);
+    vi.spyOn(propertyApi, 'listProperties').mockResolvedValue([
+      { id: 4, name: 'Green Village', address: 'Phnom Penh' }
+    ]);
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
+      { id: 3, propertyId: 4 }
+    ]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 2, buildingId: 3, unitNumber: 'H1' }
+    ]);
+    vi.spyOn(meterReadingApi, 'listMeterReadings').mockResolvedValue([
+      {
+        unitId: 2,
+        utilityType: 'electricity',
+        periodStart: '2026-03-01',
+        periodEnd: '2026-03-31',
+        previousReading: 185,
+        currentReading: 200,
+        usage: 15,
+        amount: 450
+      },
+      {
+        unitId: 2,
+        utilityType: 'water',
+        periodStart: '2026-03-01',
+        periodEnd: '2026-03-31',
+        previousReading: 15,
+        currentReading: 16,
+        usage: 1,
+        amount: 75
+      }
+    ]);
+    vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
+      owner: { name: 'Landlord', phone: '012345678', email: 'owner@example.com' }
+    });
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createInvoicesApp();
+    app.mount(host);
+    await router.push('/invoices');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('INV-2026-001');
+    });
+    Array.from(host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('Print'))
+      .click();
+
+    await vi.waitFor(() => {
+      expect(printSpy).toHaveBeenCalledOnce();
+    });
+    expect(host.querySelector('.invoice-printout').textContent)
+      .toContain('Green Village');
+    expect(host.querySelector('.invoice-printout').textContent)
+      .toContain('Vanntho');
+    expect(host.querySelector('.invoice-printout').textContent)
+      .toContain('Electricity Fee (185 - 200)');
+    expect(host.querySelector('.invoice-printout').textContent)
+      .toContain('$65.25');
 
     app.unmount();
     host.remove();

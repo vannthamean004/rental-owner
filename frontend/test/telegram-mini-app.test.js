@@ -96,12 +96,57 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-08');
     });
-    host.querySelector('.tenant-button--small').click();
+    Array.from(host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('បង់ឥឡូវ'))
+      .click();
     await vi.waitFor(() => {
       expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     });
     expect(createQr).toHaveBeenCalledWith('signed-init-data', 8);
     expect(host.querySelector('img[alt="ABA payment QR code"]')).not.toBeNull();
+    unmount();
+  });
+
+  it('shows the owner-sent QR and amount on the invoice', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn(),
+        setHeaderColor: vi.fn(),
+        setBackgroundColor: vi.fn()
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue({
+        ...tenantData,
+        payments: [{
+          id: 17,
+          invoiceId: 8,
+          amount: 280000,
+          currency: 'USD',
+          status: 'pending',
+          qrImage: 'data:image/png;base64,cXItZGF0YQ==',
+          qrExpiresAt: new Date(Date.now() + 60_000),
+          deeplink: null
+        }]
+      });
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    host.querySelectorAll('.tenant-tabs button')[1].click();
+
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('img[alt="Payment QR sent by owner"]')
+      ).not.toBeNull();
+    });
+    expect(host.textContent).toContain('QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះបានផ្ញើ');
+    expect(host.textContent).toContain('$2,800.00');
     unmount();
   });
 

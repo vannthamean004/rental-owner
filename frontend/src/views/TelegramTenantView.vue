@@ -88,6 +88,16 @@ function formatDate(value) {
   return `${parts.day} ${months[Number(parts.month) - 1]} ${parts.year}`;
 }
 
+function activeQrForInvoice(invoiceId) {
+  return (tenantData.value?.payments || []).find((payment) =>
+    payment.invoiceId === invoiceId &&
+    payment.status === 'pending' &&
+    payment.qrImage &&
+    (!payment.qrExpiresAt ||
+      new Date(payment.qrExpiresAt).getTime() > Date.now())
+  ) || null;
+}
+
 function statusLabel(status) {
   const labels = {
     active: 'សកម្ម',
@@ -341,7 +351,17 @@ onMounted(() => {
               <p class="tenant-eyebrow">YOUR BILLING</p>
               <h2>វិក្កយបត្រ</h2>
             </div>
-            <span class="tenant-count">{{ tenantData?.invoices?.length || 0 }}</span>
+            <div class="tenant-section-heading__actions">
+              <button
+                type="button"
+                class="tenant-button tenant-button--small"
+                :disabled="isLoading"
+                @click="loadData"
+              >
+                ធ្វើបច្ចុប្បន្នភាព
+              </button>
+              <span class="tenant-count">{{ tenantData?.invoices?.length || 0 }}</span>
+            </div>
           </div>
           <div v-if="tenantData?.invoices?.length" class="tenant-list">
             <article
@@ -398,6 +418,37 @@ onMounted(() => {
               <p v-if="!invoice.currency" class="tenant-invoice__warning">
                 សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណជាមុនសិន។
               </p>
+              <aside
+                v-if="activeQrForInvoice(invoice.id)"
+                class="tenant-invoice__qr-card"
+              >
+                <strong>QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះបានផ្ញើ</strong>
+                <span>
+                  ចំនួនទឹកប្រាក់៖
+                  {{ formatAmount(
+                    activeQrForInvoice(invoice.id).amount,
+                    activeQrForInvoice(invoice.id).currency
+                  ) }}
+                </span>
+                <img
+                  class="tenant-invoice__qr"
+                  :src="activeQrForInvoice(invoice.id).qrImage"
+                  alt="Payment QR sent by owner"
+                >
+                <a
+                  v-if="activeQrForInvoice(invoice.id).deeplink"
+                  class="tenant-button tenant-button--small"
+                  :href="activeQrForInvoice(invoice.id).deeplink"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click="openPaymentLink(
+                    $event,
+                    activeQrForInvoice(invoice.id).deeplink
+                  )"
+                >
+                  បើក ABA បង់ប្រាក់
+                </a>
+              </aside>
             </article>
           </div>
           <div v-else class="tenant-card tenant-empty">
@@ -847,6 +898,12 @@ onMounted(() => {
   font-size: 0.68rem;
 }
 
+.tenant-section-heading__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .tenant-section-heading--compact {
   margin-top: 1.65rem;
 }
@@ -1082,6 +1139,35 @@ onMounted(() => {
   margin: 0.6rem 0 0;
   color: #aa7a22;
   font-size: 0.67rem;
+}
+
+.tenant-invoice__qr-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.8rem;
+  border: 1px solid #dfe8ff;
+  border-radius: 14px;
+  background: #f7f9ff;
+  color: #53617a;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.tenant-invoice__qr-card strong {
+  color: #263d75;
+}
+
+.tenant-invoice__qr {
+  display: block;
+  width: min(58vw, 220px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 0.4rem;
+  border: 1px solid #e8edf4;
+  border-radius: 12px;
+  background: white;
 }
 
 .tenant-button {

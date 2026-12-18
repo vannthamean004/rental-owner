@@ -39,9 +39,11 @@ function createInvoiceRepository() {
       if (Number(invoiceId) === 1) {
         return {
           id: 1,
+          invoiceNumber: 'INV-1',
           totalAmount: 300000,
           currency: 'USD',
-          status: 'pending'
+          status: 'pending',
+          dueDate: '2026-12-20'
         };
       }
       if (Number(invoiceId) === 2) {
@@ -99,6 +101,9 @@ function createPaymentRepository() {
         status: 'pending',
         provider: input.provider,
         providerReference: input.providerReference,
+        qrImage: null,
+        qrExpiresAt: null,
+        qrSentAt: null,
         confirmedBy: null,
         confirmedAt: null
       };
@@ -117,6 +122,16 @@ function createPaymentRepository() {
       });
       return payment;
     },
+    async markQrSent(paymentId) {
+      const payment = payments.find((item) =>
+        item.id === Number(paymentId)
+      );
+      if (!payment || payment.status !== 'pending' || !payment.qrImage) {
+        return null;
+      }
+      payment.qrSentAt = new Date();
+      return payment;
+    },
     async updateStatus(paymentId, status) {
       const payment = payments.find((item) =>
         item.id === Number(paymentId)
@@ -127,7 +142,10 @@ function createPaymentRepository() {
   };
 }
 
-function createAppForTest() {
+function createAppForTest({
+  telegramLinkRepository,
+  telegramPhotoSender
+} = {}) {
   process.env.ABA_PAYWAY_MERCHANT_ID = 'merchant-123';
   process.env.ABA_PAYWAY_API_KEY = 'test-api-key';
   process.env.ABA_PAYWAY_CALLBACK_URL =
@@ -136,6 +154,9 @@ function createAppForTest() {
     ownerRepository: createOwnerRepository(),
     invoiceRepository: createInvoiceRepository(),
     paymentRepository: createPaymentRepository(),
+    telegramLinkRepository,
+    telegramBotToken: telegramLinkRepository ? 'telegram-test-token' : undefined,
+    telegramPhotoSender,
     abaPayWayClient: {
       async createQr({ providerReference, amount, currency }) {
         return {
@@ -171,6 +192,68 @@ test('owner can create PayWay payment request', async () => {
     .send({
       invoiceId: 1,
       amount: 300000
+    });
+
+    test('owner can send an active payment QR to the linked tenant', async () => {
+      const photoRequests = [];
+      const app = createAppForTest({
+        telegramLinkRepository: {
+          async findLinkedByInvoice(ownerId, invoiceId) {
+            assert.equal(ownerId, 1);
+            assert.equal(invoiceId, 1);
+            return { tenantId: 7, telegramUserId: 123456 };
+          }
+        },
+        async telegramPhotoSender(input) {
+          photoRequests.push(input);
+        }
+      });
+      await request(app)
+        .post('/api/payments/create')
+        .set('Cookie', authCookie(1))
+        .send({ invoiceId: 1, amount: 300000 });
+
+      const response = await request(app)
+        .post('/api/payments/1/send-qr')
+        .set('Cookie', authCookie(1));
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.payment.id, 1);
+      assert.ok(response.body.data.payment.qrSentAt);
+      assert.equal(photoRequests.length, 1);
+      assert.equal(photoRequests[0].chatId, 123456);
+      assert.equal(
+        photoRequests[0].photoData,
+        'data:image/png;base64,aGVsbG8='
+      );
+      assert.match(photoRequests[0].caption, /INV-1/);
+      assert.match(photoRequests[0].caption, /USD/);
+    });
+
+    test('owner cannot send a payment QR if the tenant has not linked Telegram', async () => {
+      let photoSent = false;
+      const app = createAppForTest({
+        telegramLinkRepository: {
+          async findLinkedByInvoice() {
+            return null;
+          }
+        },
+        async telegramPhotoSender() {
+          photoSent = true;
+        }
+      });
+      await request(app)
+        .post('/api/payments/create')
+        .set('Cookie', authCookie(1))
+        .send({ invoiceId: 1, amount: 300000 });
+
+      const response = await request(app)
+        .post('/api/payments/1/send-qr')
+        .set('Cookie', authCookie(1));
+
+      assert.equal(response.status, 409);
+      assert.equal(response.body.error.code, 'TELEGRAM_ACCOUNT_NOT_LINKED');
+      assert.equal(photoSent, false);
     });
 
   assert.equal(response.status, 201);

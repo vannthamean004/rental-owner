@@ -29,6 +29,7 @@ export function createPaymentRepository(pool) {
       qrString: row.qr_string || null,
       deeplink: row.payment_deeplink || null,
       qrExpiresAt: row.qr_expires_at || null,
+      qrSentAt: row.qr_sent_at || null,
       confirmedBy: row.confirmed_by === null
         ? null
         : Number(row.confirmed_by),
@@ -154,7 +155,7 @@ export function createPaymentRepository(pool) {
       const [rows] = await pool.query(
         `SELECT p.id, p.invoice_id, p.amount, p.currency, p.method, p.status,
                 p.provider, p.provider_reference, p.qr_image, p.qr_string,
-                p.payment_deeplink, p.qr_expires_at, p.confirmed_by,
+                p.payment_deeplink, p.qr_expires_at, p.qr_sent_at, p.confirmed_by,
                 p.confirmed_at, p.created_at, p.updated_at
          FROM payments p
          WHERE p.provider = ? AND p.provider_reference = ?
@@ -205,7 +206,8 @@ export function createPaymentRepository(pool) {
       const [rows] = await pool.query(
         `SELECT id, invoice_id, amount, currency, method, status, provider,
                 provider_reference, qr_image, qr_string, payment_deeplink,
-                qr_expires_at, confirmed_by, confirmed_at, created_at, updated_at
+                qr_expires_at, qr_sent_at, confirmed_by, confirmed_at,
+                created_at, updated_at
          FROM payments
          WHERE id = ? AND deleted_at IS NULL
          LIMIT 1`,
@@ -231,9 +233,34 @@ export function createPaymentRepository(pool) {
       const [rows] = await pool.query(
         `SELECT id, invoice_id, amount, currency, method, status, provider,
                 provider_reference, qr_image, qr_string, payment_deeplink,
-                qr_expires_at, confirmed_by, confirmed_at, created_at, updated_at
+                qr_expires_at, qr_sent_at, confirmed_by, confirmed_at,
+                created_at, updated_at
          FROM payments
          WHERE id = ? AND deleted_at IS NULL
+         LIMIT 1`,
+        [Number(paymentId)]
+      );
+      return normalizePayment(rows[0]);
+    },
+
+    async markQrSent(paymentId) {
+      await pool.query(
+        `UPDATE payments
+         SET qr_sent_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND status = 'pending' AND qr_image IS NOT NULL
+           AND (qr_expires_at IS NULL OR qr_expires_at > CURRENT_TIMESTAMP)
+           AND deleted_at IS NULL`,
+        [Number(paymentId)]
+      );
+      const [rows] = await pool.query(
+        `SELECT id, invoice_id, amount, currency, method, status, provider,
+                provider_reference, qr_image, qr_string, payment_deeplink,
+                qr_expires_at, qr_sent_at, confirmed_by, confirmed_at,
+                created_at, updated_at
+         FROM payments
+         WHERE id = ? AND status = 'pending' AND qr_image IS NOT NULL
+           AND (qr_expires_at IS NULL OR qr_expires_at > CURRENT_TIMESTAMP)
+           AND deleted_at IS NULL
          LIMIT 1`,
         [Number(paymentId)]
       );
@@ -248,7 +275,7 @@ export function createPaymentRepository(pool) {
       const [rows] = await pool.query(
         `SELECT p.id, p.invoice_id, p.amount, p.currency, p.method, p.status,
                 p.provider, p.provider_reference, p.qr_image, p.qr_string,
-                p.payment_deeplink, p.qr_expires_at, p.confirmed_by,
+                p.payment_deeplink, p.qr_expires_at, p.qr_sent_at, p.confirmed_by,
                 p.confirmed_at, r.receipt_number,
                 r.telegram_delivered_at, p.created_at, p.updated_at
          FROM payments p
@@ -281,7 +308,7 @@ export function createPaymentRepository(pool) {
       const [rows] = await pool.query(
         `SELECT p.id, p.invoice_id, p.amount, p.currency, p.method, p.status,
                 p.provider, p.provider_reference, p.qr_image, p.qr_string,
-                p.payment_deeplink, p.qr_expires_at, p.confirmed_by,
+                p.payment_deeplink, p.qr_expires_at, p.qr_sent_at, p.confirmed_by,
                 p.confirmed_at, r.receipt_number,
                 r.telegram_delivered_at, p.created_at, p.updated_at
          FROM payments p
@@ -342,7 +369,7 @@ export function createPaymentRepository(pool) {
         const [rows] = await pool.query(
           `SELECT id, invoice_id, amount, currency, method, status, provider,
                   provider_reference, qr_image, qr_string, payment_deeplink,
-                  qr_expires_at, confirmed_by, confirmed_at,
+                  qr_expires_at, qr_sent_at, confirmed_by, confirmed_at,
                   created_at, updated_at
            FROM payments
            WHERE id = ?`,

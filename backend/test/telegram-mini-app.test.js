@@ -33,7 +33,7 @@ function createInitData({
   return new URLSearchParams({ ...fields, hash }).toString();
 }
 
-function miniAppPool({ linked = true } = {}) {
+function miniAppPool({ linked = true, payment = {} } = {}) {
   return {
     async query(sql) {
       if (sql.includes('FROM telegram_links')) {
@@ -79,9 +79,11 @@ function miniAppPool({ linked = true } = {}) {
           qr_image: 'private-qr-data',
           payment_deeplink: null,
           qr_expires_at: null,
+          qr_sent_at: null,
           confirmed_at: '2026-12-01',
           receipt_number: 'RCT-30',
-          receipt_total: 275000
+          receipt_total: 275000,
+          ...payment
         }]];
       }
       if (sql.includes('FROM maintenance_requests')) {
@@ -141,7 +143,13 @@ test('Telegram Mini App rejects tampered, duplicated, stale, and future initData
 });
 
 test('Mini App data is scoped to the signed Telegram user and omits payment secrets', async () => {
-  const pool = miniAppPool();
+  const pool = miniAppPool({
+    payment: {
+      status: 'pending',
+      qr_image: 'private-qr-data',
+      qr_sent_at: null
+    }
+  });
   const app = createApp({
     telegramLinkRepository: {},
     telegramBotToken: botToken,
@@ -167,6 +175,38 @@ test('Mini App data is scoped to the signed Telegram user and omits payment secr
   assert.equal(
     Object.hasOwn(response.body.data.payments[0], 'qrImage'),
     false
+  );
+});
+
+test('Mini App exposes the active QR and amount after the owner sends it', async () => {
+  const pool = miniAppPool({
+    payment: {
+      status: 'pending',
+      qr_image: 'data:image/png;base64,cXItZGF0YQ==',
+      payment_deeplink: 'https://pay.example/30',
+      qr_expires_at: new Date(Date.now() + 60_000),
+      qr_sent_at: new Date()
+    }
+  });
+  const app = createApp({
+    telegramLinkRepository: {},
+    telegramBotToken: botToken,
+    pool
+  });
+
+  const response = await request(app)
+    .post('/api/telegram/mini-app/session')
+    .send({ initData: createInitData() });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.payments[0].amount, 275000);
+  assert.equal(
+    response.body.data.payments[0].qrImage,
+    'data:image/png;base64,cXItZGF0YQ=='
+  );
+  assert.equal(
+    response.body.data.payments[0].deeplink,
+    'https://pay.example/30'
   );
 });
 

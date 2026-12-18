@@ -178,6 +178,46 @@ describe('payments view', () => {
     host.remove();
   });
 
+  it('sends an active payment QR to its tenant', async () => {
+    vi.spyOn(paymentApi, 'listPayments')
+      .mockResolvedValue([{
+        id: 1,
+        invoiceId: 1,
+        amount: 300000,
+        currency: 'USD',
+        provider: 'aba-payway',
+        providerReference: 'ABA-1-1',
+        status: 'pending',
+        qrImage: 'data:image/png;base64,aGVsbG8=',
+        qrExpiresAt: new Date(Date.now() + 60_000)
+      }]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+    const sendQr = vi.spyOn(paymentApi, 'sendPaymentQrToTenant')
+      .mockResolvedValue({ id: 1, qrSentAt: new Date() });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Send QR to tenant');
+    });
+    Array.from(host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('Send QR to tenant'))
+      .click();
+
+    await vi.waitFor(() => {
+      expect(sendQr).toHaveBeenCalledWith(1);
+      expect(host.textContent).toContain('Payment QR sent to the tenant');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('shows API errors', async () => {
     vi.spyOn(paymentApi, 'listPayments').mockRejectedValue(
       new Error('Unable to load payments')

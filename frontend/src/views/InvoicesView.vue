@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import InvoicePrintout from '../components/InvoicePrintout.vue';
 import {
   createInvoice,
   listInvoices
@@ -10,13 +11,21 @@ import { listLeases } from '../services/lease-api.js';
 import {
   listBillingPeriods
 } from '../services/billing-period-api.js';
+import { listTenants } from '../services/tenant-api.js';
+import { listProperties } from '../services/property-api.js';
+import { listBuildings } from '../services/building-api.js';
+import { listUnits } from '../services/unit-api.js';
+import { listMeterReadings } from '../services/meter-reading-api.js';
+import { getCurrentOwner } from '../services/auth-api.js';
 
 const invoices = ref([]);
 const leases = ref([]);
 const billingPeriods = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
+const printingInvoiceId = ref(null);
 const errorMessage = ref('');
+const printout = ref(null);
 const form = ref({
   leaseId: '',
   billingPeriodId: '',
@@ -123,6 +132,63 @@ function formatAmount(amount, currency) {
     return `KHR ${Number(amount).toLocaleString()}៛`;
   }
   return `${Number(amount).toLocaleString()} (currency required)`;
+}
+
+async function printInvoice(invoice) {
+  printingInvoiceId.value = invoice.id;
+  errorMessage.value = '';
+  try {
+    const lease = leases.value.find((item) => item.id === invoice.leaseId);
+    const billingPeriod = billingPeriods.value.find(
+      (item) => item.id === invoice.billingPeriodId
+    );
+    if (!lease || !billingPeriod) {
+      throw new Error(
+        'The lease or billing period for this invoice could not be found'
+      );
+    }
+
+    const [
+      tenantList,
+      propertyList,
+      buildingList,
+      unitList,
+      meterReadings,
+      ownerResponse
+    ] = await Promise.all([
+      listTenants(),
+      listProperties(),
+      listBuildings(),
+      listUnits(),
+      listMeterReadings(),
+      getCurrentOwner()
+    ]);
+    const unit = unitList.find((item) => item.id === lease.unitId);
+    const building = unit
+      ? buildingList.find((item) => item.id === unit.buildingId)
+      : null;
+    const property = building
+      ? propertyList.find((item) => item.id === building.propertyId)
+      : null;
+
+    printout.value = {
+      invoice,
+      tenant: tenantList.find((item) => item.id === lease.tenantId) || null,
+      property: property || null,
+      unitNumber: unit?.unitNumber || '',
+      unitId: lease.unitId,
+      billingPeriod,
+      owner: ownerResponse?.owner || null,
+      meterReadings
+    };
+    await nextTick();
+    window.print();
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to prepare invoice for printing';
+  } finally {
+    printingInvoiceId.value = null;
+  }
 }
 </script>
 
@@ -304,6 +370,7 @@ function formatAmount(amount, currency) {
             <th>Total</th>
             <th>Status</th>
             <th>Due date</th>
+            <th>Print</th>
           </tr>
         </thead>
         <tbody>
@@ -318,10 +385,31 @@ function formatAmount(amount, currency) {
             <td>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</td>
             <td><StatusBadge :status="invoice.status" /></td>
             <td>{{ invoice.dueDate }}</td>
+            <td>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                :disabled="printingInvoiceId === invoice.id"
+                @click="printInvoice(invoice)"
+              >
+                {{ printingInvoiceId === invoice.id ? 'Preparing...' : 'Print' }}
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
     <p v-else class="text-muted">No invoices found.</p>
+    <InvoicePrintout
+      v-if="printout"
+      :invoice="printout.invoice"
+      :tenant="printout.tenant"
+      :property="printout.property"
+      :unit-number="printout.unitNumber"
+      :unit-id="printout.unitId"
+      :billing-period="printout.billingPeriod"
+      :owner="printout.owner"
+      :meter-readings="printout.meterReadings"
+    />
   </main>
 </template>

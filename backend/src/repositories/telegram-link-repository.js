@@ -52,6 +52,44 @@ export function createTelegramLinkRepository(pool) {
   }
 
   return {
+    async findLinkedByInvoice(ownerId, invoiceId) {
+      if (
+        !Number.isInteger(Number(ownerId)) ||
+        Number(ownerId) <= 0 ||
+        !Number.isInteger(Number(invoiceId)) ||
+        Number(invoiceId) <= 0
+      ) {
+        return null;
+      }
+
+      const [rows] = await pool.query(
+        `SELECT t.id AS tenant_id, tl.telegram_user_id
+         FROM invoices i
+         INNER JOIN leases l ON l.id = i.lease_id
+         INNER JOIN tenants t ON t.id = l.tenant_id
+         INNER JOIN units u ON u.id = l.unit_id
+         INNER JOIN buildings b ON b.id = u.building_id
+         INNER JOIN properties p ON p.id = b.property_id
+         INNER JOIN telegram_links tl
+           ON tl.tenant_id = t.id AND tl.status = 'used'
+         WHERE i.id = ? AND t.owner_id = ? AND p.owner_id = ?
+           AND tl.telegram_user_id IS NOT NULL
+           AND i.deleted_at IS NULL AND l.deleted_at IS NULL
+           AND t.deleted_at IS NULL AND u.deleted_at IS NULL
+           AND b.deleted_at IS NULL AND p.deleted_at IS NULL
+         ORDER BY tl.id DESC
+         LIMIT 1`,
+        [Number(invoiceId), Number(ownerId), Number(ownerId)]
+      );
+
+      return rows[0]
+        ? {
+            tenantId: Number(rows[0].tenant_id),
+            telegramUserId: Number(rows[0].telegram_user_id)
+          }
+        : null;
+    },
+
     async create(ownerId, tenantId, nowMs = Date.now()) {
       if (!Number.isInteger(Number(ownerId)) || Number(ownerId) <= 0) {
         throw new TelegramLinkRepositoryError(

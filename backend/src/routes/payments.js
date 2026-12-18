@@ -7,6 +7,10 @@ import {
   createAbaPayWayRequest
 } from '../services/aba-payway.js';
 import { PaymentTransitionError } from '../services/payment-transition.js';
+import {
+  formatTelegramPayQrCaption
+} from '../services/telegram-payments.js';
+import { sendTelegramPhoto } from '../services/telegram-bot.js';
 
 function paymentErrorResponse(res, error) {
   if (
@@ -101,13 +105,169 @@ export function createPaymentRouter({
   paymentRepository,
   invoiceRepository,
   paymentTransitionService,
-  abaPayWayClient = createAbaPayWayClient()
+  abaPayWayClient = createAbaPayWayClient(),
+  telegramLinkRepository,
+  telegramBotToken,
+  telegramPhotoSender = sendTelegramPhoto
 }) {
   if (!paymentRepository) {
     throw new Error('Payment repository is required');
   }
 
   const router = Router();
+
+  router.post('/:id/send-qr', async (req, res, next) => {
+    if (
+      !invoiceRepository ||
+      !telegramLinkRepository ||
+      typeof telegramLinkRepository.findLinkedByInvoice !== 'function' ||
+      typeof telegramBotToken !== 'string' ||
+      !telegramBotToken.trim() ||
+      typeof telegramPhotoSender !== 'function' ||
+      typeof paymentRepository.markQrSent !== 'function'
+    ) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_PAYMENT_UNAVAILABLE',
+          message: 'Telegram QR delivery is not configured'
+        }
+      });
+    }
+
+    try {
+      const payment = await paymentRepository.findByOwner(
+        req.ownerId,
+        req.params.id
+      );
+      if (!payment) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Payment not found'
+          }
+        });
+      }
+
+      const qrExpiresAt = payment.qrExpiresAt
+        ? new Date(payment.qrExpiresAt).getTime()
+        : null;
+      if (
+        payment.status !== 'pending' ||
+        !payment.qrImage ||
+        !['USD', 'KHR'].includes(payment.currency) ||
+        (qrExpiresAt !== null &&
+          (!Number.isFinite(qrExpiresAt) || qrExpiresAt <= Date.now()))
+      ) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_QR_UNAVAILABLE',
+            message: 'This payment does not have an active QR code'
+          }
+        });
+      }
+
+      const invoice = await invoiceRepository.findByOwner(
+        req.ownerId,
+        payment.invoiceId
+      );
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Invoice not found'
+          }
+        });
+      }
+      if (invoice.status === 'paid') {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_ALREADY_PAID',
+            message: 'A payment QR cannot be sent for a paid invoice'
+          }
+        });
+      }
+
+      const linkedTenant =
+        await telegramLinkRepository.findLinkedByInvoice(
+          req.ownerId,
+          payment.invoiceId
+        );
+      if (!linkedTenant) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'TELEGRAM_ACCOUNT_NOT_LINKED',
+            message: 'The tenant must link their Telegram account first'
+          }
+        });
+      }
+
+      await telegramPhotoSender({
+        token: telegramBotToken,
+        chatId: linkedTenant.telegramUserId,
+        photoData: payment.qrImage,
+        caption: formatTelegramPayQrCaption({
+          invoice: {
+            ...invoice,
+            amount: payment.amount,
+            currency: payment.currency
+          },
+          payment
+        }),
+        parseMode: 'HTML'
+      });
+
+      const updatedPayment =
+        await paymentRepository.markQrSent(payment.id);
+      if (!updatedPayment) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_QR_UNAVAILABLE',
+            message: 'The payment is no longer active'
+          }
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          payment: {
+            id: updatedPayment.id,
+            qrSentAt: updatedPayment.qrSentAt
+          }
+        },
+        error: null
+      });
+    } catch (error) {
+      if (
+        error.code === 'TELEGRAM_API_NETWORK_ERROR' ||
+        error.code === 'TELEGRAM_BOT_API_ERROR'
+      ) {
+        return res.status(502).json({
+          success: false,
+          data: null,
+          error: {
+            code: error.code,
+            message: 'Unable to send the payment QR through Telegram'
+          }
+        });
+      }
+      next(error);
+    }
+  });
 
   router.get('/', async (req, res, next) => {
     try {

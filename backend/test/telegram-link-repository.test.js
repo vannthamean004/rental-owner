@@ -158,6 +158,30 @@ test('repository creates pending 15-minute link for owned tenant', async () => {
   assert.equal(pool.links[0].telegram_user_id, null);
 });
 
+test('repository finds only an owned tenant invoice Telegram link', async () => {
+  let queryValues;
+  const pool = {
+    async getConnection() {
+      return createFakePool().getConnection();
+    },
+    async query(sql, values) {
+      assert.match(sql, /i\.id = \? AND t\.owner_id = \? AND p\.owner_id = \?/);
+      assert.match(sql, /tl\.status = 'used'/);
+      queryValues = values;
+      return [[{ tenant_id: 7, telegram_user_id: 123456 }]];
+    }
+  };
+  const repository = createTelegramLinkRepository(pool);
+
+  const linkedTenant = await repository.findLinkedByInvoice(1, 23);
+
+  assert.deepEqual(linkedTenant, {
+    tenantId: 7,
+    telegramUserId: 123456
+  });
+  assert.deepEqual(queryValues, [23, 1, 1]);
+});
+
 test('repository revokes prior pending code when creating a new code', async () => {
   const pool = createFakePool();
   const repository = createTelegramLinkRepository(pool);

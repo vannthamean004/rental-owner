@@ -64,3 +64,13 @@ export async function confirmPayment(paymentId, evidence) {
   );
   return data.payment;
 }
+
+export async function sendPaymentQrToTenant(paymentId) {
+  const data = await paymentRequest(
+    `/api/payments/${paymentId}/send-qr`,
+    {
+      method: 'POST'
+    }
+  );
+  return data.payment;
+}

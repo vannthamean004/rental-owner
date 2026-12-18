@@ -133,15 +133,30 @@ export function createTelegramMiniAppRouter({
             status: invoice.status,
             dueDate: invoice.dueDate
           })),
-          payments: payments.payments.map((payment) => ({
-            id: payment.id,
-            invoiceId: payment.invoiceId,
-            amount: payment.amount,
-            currency: payment.currency,
-            status: payment.status,
-            receiptNumber: payment.receiptNumber,
-            confirmedAt: payment.confirmedAt
-          })),
+          payments: payments.payments.map((payment) => {
+            const qrIsAvailable =
+              payment.status === 'pending' &&
+              payment.qrSentAt &&
+              payment.qrImage &&
+              (!payment.qrExpiresAt ||
+                new Date(payment.qrExpiresAt).getTime() > Date.now());
+            return {
+              id: payment.id,
+              invoiceId: payment.invoiceId,
+              amount: payment.amount,
+              currency: payment.currency,
+              status: payment.status,
+              receiptNumber: payment.receiptNumber,
+              confirmedAt: payment.confirmedAt,
+              ...(qrIsAvailable
+                ? {
+                    qrImage: payment.qrImage,
+                    deeplink: payment.deeplink,
+                    qrExpiresAt: payment.qrExpiresAt
+                  }
+                : {})
+            };
+          }),
           maintenanceRequests: maintenance.requests.map((request) => ({
             id: request.id,
             unitId: request.unitId,

@@ -314,7 +314,10 @@ export function createApp({
           paymentRepository,
           invoiceRepository,
           paymentTransitionService,
-          abaPayWayClient: resolvedAbaPayWayClient
+          abaPayWayClient: resolvedAbaPayWayClient,
+          telegramLinkRepository,
+          telegramBotToken,
+          telegramPhotoSender
         })
       );
     }
