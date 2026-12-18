@@ -33,6 +33,10 @@ const props = defineProps({
   meterReadings: {
     type: Array,
     default: () => []
+  },
+  payment: {
+    type: Object,
+    default: null
   }
 });
 
@@ -152,11 +156,11 @@ const invoiceDate = computed(() =>
     </header>
 
     <section class="invoice-printout__summary">
-      <div>
+      <div class="invoice-printout__summary-row">
         <span>Invoice Date / កាលបរិច្ឆេទ</span>
         <strong>{{ invoiceDate }}</strong>
       </div>
-      <div>
+      <div class="invoice-printout__summary-row">
         <span>Billing Period / រយៈពេល</span>
         <strong>
           {{ billingPeriod
@@ -164,7 +168,7 @@ const invoiceDate = computed(() =>
             : '—' }}
         </strong>
       </div>
-      <div>
+      <div class="invoice-printout__summary-row invoice-printout__summary-total">
         <span>Total Due / សរុបត្រូវបង់</span>
         <strong>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</strong>
       </div>
@@ -205,16 +209,28 @@ const invoiceDate = computed(() =>
       </tbody>
     </table>
 
-    <div class="invoice-printout__notes">
-      <strong>Note / កំណត់សម្គាល់៖</strong>
-      <span></span>
-    </div>
+    <section class="invoice-printout__post-table">
+      <div class="invoice-printout__post-table-left">
+        <div class="invoice-printout__notes">
+          <strong>Note / កំណត់សម្គាល់៖</strong>
+          <span></span>
+        </div>
+        <div class="invoice-printout__signature">
+          <span>Landlord / ម្ចាស់ផ្ទះ៖</span>
+          <i></i>
+        </div>
+      </div>
+      <aside v-if="payment?.qrImage" class="invoice-printout__qr">
+        <strong>សូមស្កេន QR ដើម្បីបង់ប្រាក់</strong>
+        <span>Scan to pay</span>
+        <img :src="payment.qrImage" alt="Payment QR code">
+        <small>
+          {{ formatAmount(payment.amount, payment.currency) }}
+        </small>
+      </aside>
+    </section>
 
     <footer class="invoice-printout__footer">
-      <div class="invoice-printout__signature">
-        <span>Landlord / ម្ចាស់ផ្ទះ៖</span>
-        <i></i>
-      </div>
       <div class="invoice-printout__contact">
         <strong>{{ property?.name || 'Rental Owner' }}</strong>
         <span>{{ property?.address || '' }}</span>
@@ -261,46 +277,49 @@ const invoiceDate = computed(() =>
     display: block;
     width: 100%;
     color: #161616;
-    font-family: Arial, sans-serif;
-    font-size: 11pt;
+    font-family: Arial, "Noto Sans Khmer", sans-serif;
+    font-size: 10pt;
   }
 
   .invoice-printout__header {
     display: flex;
+    min-height: 112px;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 18px;
+    gap: 28px;
+    margin-bottom: 12px;
   }
 
   .invoice-printout__header h1 {
-    margin: 15px 0 2px;
+    margin: 20px 0 4px;
     color: #278457;
-    font-size: 20pt;
+    font-size: 19pt;
     font-weight: 700;
     text-transform: uppercase;
   }
 
   .invoice-printout__header p {
-    margin: 2px 0;
+    margin: 3px 0;
     font-size: 9pt;
   }
 
   .invoice-printout__identity {
-    width: 45%;
+    width: 47%;
     margin: 0;
   }
 
   .invoice-printout__identity div {
     display: grid;
-    grid-template-columns: 90px 1fr;
+    grid-template-columns: 28% 1fr;
+    min-height: 52px;
     margin-bottom: 8px;
   }
 
   .invoice-printout__identity dt,
   .invoice-printout__identity dd {
     margin: 0;
-    padding: 8px;
+    padding: 10px;
+    font-size: 9pt;
   }
 
   .invoice-printout__identity dd {
@@ -313,28 +332,37 @@ const invoiceDate = computed(() =>
   }
 
   .invoice-printout__summary {
-    display: grid;
-    grid-template-columns: 1fr 1.2fr 0.8fr;
-    width: 48%;
-    margin-bottom: 20px;
-    border: 1px solid #222;
+    display: flex;
+    width: 51%;
+    flex-direction: column;
+    margin-bottom: 22px;
   }
 
-  .invoice-printout__summary div {
+  .invoice-printout__summary-row {
     display: flex;
+    min-height: 35px;
     justify-content: space-between;
+    align-items: center;
     gap: 8px;
-    padding: 7px;
-    border-right: 1px solid #222;
+    padding: 6px 9px;
+    border: 1px solid #222;
+    border-bottom: 0;
     font-size: 9pt;
   }
 
-  .invoice-printout__summary div:last-child {
-    border-right: 0;
+  .invoice-printout__summary-row:last-child {
+    border-bottom: 1px solid #222;
   }
 
-  .invoice-printout__summary strong {
+  .invoice-printout__summary-row strong {
     white-space: nowrap;
+  }
+
+  .invoice-printout__summary-total strong {
+    min-width: 90px;
+    padding: 4px 8px;
+    background: #e5e5e5;
+    text-align: right;
   }
 
   .invoice-printout__table {
@@ -345,14 +373,14 @@ const invoiceDate = computed(() =>
 
   .invoice-printout__table th,
   .invoice-printout__table td {
-    height: 36px;
-    padding: 6px;
+    height: 42px;
+    padding: 7px;
     border: 1px solid #222;
     vertical-align: middle;
   }
 
   .invoice-printout__table th {
-    height: 44px;
+    height: 50px;
     text-align: center;
   }
 
@@ -361,8 +389,12 @@ const invoiceDate = computed(() =>
     text-align: center;
   }
 
+  .invoice-printout__table th:nth-child(2) {
+    width: 40%;
+  }
+
   .invoice-printout__quantity {
-    width: 11%;
+    width: 10%;
     text-align: center;
   }
 
@@ -372,7 +404,7 @@ const invoiceDate = computed(() =>
   }
 
   .invoice-printout__price {
-    width: 15%;
+    width: 16%;
     text-align: center;
   }
 
@@ -382,18 +414,33 @@ const invoiceDate = computed(() =>
   }
 
   .invoice-printout__total td {
-    height: 38px;
+    height: 42px;
     background: #e5e5e5;
-    font-size: 12pt;
+    font-size: 11pt;
     font-weight: 700;
     text-align: right;
   }
 
+  .invoice-printout__post-table {
+    display: grid;
+    min-height: 180px;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    gap: 12px;
+    padding-top: 10px;
+  }
+
+  .invoice-printout__post-table-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
   .invoice-printout__notes {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 8px;
-    min-height: 55px;
+    min-height: 30px;
+    padding-top: 4px;
     font-size: 9pt;
   }
 
@@ -406,13 +453,36 @@ const invoiceDate = computed(() =>
     border-bottom: 1px dotted #555;
   }
 
+  .invoice-printout__qr {
+    display: flex;
+    width: 145px;
+    align-items: center;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 8pt;
+    text-align: center;
+  }
+
+  .invoice-printout__qr img {
+    display: block;
+    width: 132px;
+    height: 132px;
+    object-fit: contain;
+  }
+
+  .invoice-printout__qr small {
+    font-size: 9pt;
+    font-weight: 700;
+  }
+
   .invoice-printout__footer {
     position: relative;
-    display: grid;
-    grid-template-columns: 1fr 1.2fr;
+    display: flex;
+    min-height: 70px;
+    align-items: flex-start;
+    justify-content: flex-start;
     gap: 18px;
-    min-height: 105px;
-    padding-top: 15px;
+    padding-top: 8px;
     border-top: 1px solid #777;
     font-size: 8pt;
   }
@@ -421,11 +491,11 @@ const invoiceDate = computed(() =>
     display: flex;
     align-items: flex-end;
     gap: 8px;
-    padding-bottom: 30px;
+    padding-bottom: 5px;
   }
 
   .invoice-printout__signature i {
-    width: 130px;
+    width: 95px;
     border-bottom: 1px solid #222;
   }
 
@@ -433,6 +503,7 @@ const invoiceDate = computed(() =>
     display: flex;
     flex-direction: column;
     gap: 3px;
+    padding: 4px 0;
   }
 
   .invoice-printout__contact strong {

@@ -12,6 +12,7 @@ import * as buildingApi from '../src/services/building-api.js';
 import * as unitApi from '../src/services/unit-api.js';
 import * as meterReadingApi from '../src/services/meter-reading-api.js';
 import * as authApi from '../src/services/auth-api.js';
+import * as paymentApi from '../src/services/payment-api.js';
 
 function createInvoicesApp() {
   const router = createRouter({
@@ -262,6 +263,17 @@ describe('invoices view', () => {
     vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
       owner: { name: 'Landlord', phone: '012345678', email: 'owner@example.com' }
     });
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
+    const createPaymentSpy = vi.spyOn(paymentApi, 'createPayment')
+      .mockResolvedValue({
+        payment: {
+          id: 12,
+          amount: 6525,
+          currency: 'USD',
+          qrImage: 'data:image/png;base64,cXItZGF0YQ==',
+          qrExpiresAt: new Date(Date.now() + 60_000)
+        }
+      });
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
     const host = document.createElement('div');
@@ -281,6 +293,10 @@ describe('invoices view', () => {
     await vi.waitFor(() => {
       expect(printSpy).toHaveBeenCalledOnce();
     });
+    expect(createPaymentSpy).toHaveBeenCalledWith({
+      invoiceId: 1,
+      amount: 6525
+    });
     expect(host.querySelector('.invoice-printout').textContent)
       .toContain('Green Village');
     expect(host.querySelector('.invoice-printout').textContent)
@@ -289,6 +305,9 @@ describe('invoices view', () => {
       .toContain('Electricity Fee (185 - 200)');
     expect(host.querySelector('.invoice-printout').textContent)
       .toContain('$65.25');
+    expect(
+      host.querySelector('.invoice-printout__qr img').getAttribute('src')
+    ).toBe('data:image/png;base64,cXItZGF0YQ==');
 
     app.unmount();
     host.remove();

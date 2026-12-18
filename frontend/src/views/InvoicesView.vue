@@ -17,6 +17,7 @@ import { listBuildings } from '../services/building-api.js';
 import { listUnits } from '../services/unit-api.js';
 import { listMeterReadings } from '../services/meter-reading-api.js';
 import { getCurrentOwner } from '../services/auth-api.js';
+import { createPayment, listPayments } from '../services/payment-api.js';
 
 const invoices = ref([]);
 const leases = ref([]);
@@ -154,14 +155,16 @@ async function printInvoice(invoice) {
       buildingList,
       unitList,
       meterReadings,
-      ownerResponse
+      ownerResponse,
+      payments
     ] = await Promise.all([
       listTenants(),
       listProperties(),
       listBuildings(),
       listUnits(),
       listMeterReadings(),
-      getCurrentOwner()
+      getCurrentOwner(),
+      listPayments()
     ]);
     const unit = unitList.find((item) => item.id === lease.unitId);
     const building = unit
@@ -171,6 +174,30 @@ async function printInvoice(invoice) {
       ? propertyList.find((item) => item.id === building.propertyId)
       : null;
 
+    const activePayment = payments.find((payment) =>
+      payment.invoiceId === invoice.id &&
+      payment.status === 'pending' &&
+      payment.qrImage &&
+      (!payment.qrExpiresAt ||
+        new Date(payment.qrExpiresAt).getTime() > Date.now())
+    );
+    let payment = activePayment || null;
+    if (
+      !payment &&
+      ['pending', 'overdue'].includes(invoice.status)
+    ) {
+      const created = await createPayment({
+        invoiceId: invoice.id,
+        amount: invoice.totalAmount
+      });
+      payment = created.payment;
+      if (!payment?.qrImage) {
+        throw new Error(
+          'Payment QR was not returned. Check ABA PayWay settings and try again.'
+        );
+      }
+    }
+
     printout.value = {
       invoice,
       tenant: tenantList.find((item) => item.id === lease.tenantId) || null,
@@ -179,7 +206,8 @@ async function printInvoice(invoice) {
       unitId: lease.unitId,
       billingPeriod,
       owner: ownerResponse?.owner || null,
-      meterReadings
+      meterReadings,
+      payment
     };
     await nextTick();
     window.print();
@@ -410,6 +438,7 @@ async function printInvoice(invoice) {
       :billing-period="printout.billingPeriod"
       :owner="printout.owner"
       :meter-readings="printout.meterReadings"
+      :payment="printout.payment"
     />
   </main>
 </template>
