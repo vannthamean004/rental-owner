@@ -9,7 +9,6 @@ import {
   verifyTelegramWebhookSecret
 } from '../services/telegram-api.js';
 import {
-  TelegramLinkError,
   validateTelegramLinkCodeFormat
 } from '../services/telegram-link.js';
 import {
@@ -224,11 +223,19 @@ export function createTelegramWebhookRouter({
             error: null
           });
         } catch (error) {
-          const code =
-            error instanceof TelegramLinkError ||
-            error.code
-              ? error.code
-              : 'INVALID_LINK_CODE';
+          const code = error.code;
+          if (
+            ![
+              'INVALID_LINK_CODE',
+              'LINK_CODE_EXPIRED',
+              'LINK_CODE_REUSED',
+              'LINK_CODE_REVOKED',
+              'TELEGRAM_ACCOUNT_LINKED'
+            ].includes(code)
+          ) {
+            return next(error);
+          }
+
           const message =
             code === 'LINK_CODE_EXPIRED'
               ? 'Link code has expired.'

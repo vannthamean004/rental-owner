@@ -336,6 +336,29 @@ test('/link with valid code consumes link', async () => {
   assert.match(response.body.data.replyText, /linked successfully/i);
 });
 
+test('/link database errors are not reported as invalid codes', async () => {
+  const repositoryError = new Error('Database connection lost');
+  repositoryError.code = 'ECONNRESET';
+  const response = await request(createAppForTest({
+    telegramLinkRepository: {
+      async consume() {
+        throw repositoryError;
+      }
+    }
+  }))
+    .post('/api/telegram/webhook')
+    .set('X-Telegram-Bot-Api-Secret-Token', webhookSecret)
+    .send({
+      message: {
+        text: '/link ABC123DEF456',
+        from: { id: 123456 }
+      }
+    });
+
+  assert.equal(response.status, 500);
+  assert.equal(response.body.error.code, 'INTERNAL_ERROR');
+});
+
 test('/link with expired code returns LINK_CODE_EXPIRED', async () => {
   const response = await request(createAppForTest())
     .post('/api/telegram/webhook')
