@@ -17,6 +17,31 @@ export class AbaPayWayError extends Error {
   }
 }
 
+export function resolveAbaPayWayCallbackUrl({
+  callbackUrl = process.env.ABA_PAYWAY_CALLBACK_URL,
+  renderExternalUrl = process.env.RENDER_EXTERNAL_URL
+} = {}) {
+  if (typeof callbackUrl === 'string' && callbackUrl.trim()) {
+    return callbackUrl.trim();
+  }
+  if (typeof renderExternalUrl !== 'string' || !renderExternalUrl.trim()) {
+    return undefined;
+  }
+
+  try {
+    const externalUrl = new URL(renderExternalUrl);
+    if (externalUrl.protocol !== 'https:') {
+      return undefined;
+    }
+    return new URL(
+      '/api/payments/aba-payway/webhook',
+      externalUrl
+    ).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function validateAbaPayWayAmount(amount) {
   const value = Number(amount);
   if (!Number.isInteger(value) || value <= 0) {
@@ -294,7 +319,7 @@ export function createAbaPayWayClient({
   merchantId = process.env.ABA_PAYWAY_MERCHANT_ID,
   apiKey = process.env.ABA_PAYWAY_API_KEY,
   apiUrl = process.env.ABA_PAYWAY_API_URL || SANDBOX_API_URL,
-  callbackUrl = process.env.ABA_PAYWAY_CALLBACK_URL,
+  callbackUrl = resolveAbaPayWayCallbackUrl(),
   fetchImplementation = fetch
 } = {}) {
   let parsedApiUrl;

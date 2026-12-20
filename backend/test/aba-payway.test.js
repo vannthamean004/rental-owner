@@ -7,8 +7,36 @@ import {
   createAbaPayWayClient,
   createAbaPayWayRequest,
   formatAbaPayWayAmount,
-  getVerifiedAbaPaymentStatus
+  getVerifiedAbaPaymentStatus,
+  resolveAbaPayWayCallbackUrl
 } from '../src/services/aba-payway.js';
+
+test('ABA callback URL uses Render external URL when explicit URL is unset', () => {
+  assert.equal(
+    resolveAbaPayWayCallbackUrl({
+      callbackUrl: '',
+      renderExternalUrl: 'https://rental-owner.onrender.com/'
+    }),
+    'https://rental-owner.onrender.com/api/payments/aba-payway/webhook'
+  );
+});
+
+test('ABA callback URL prefers configured URL and rejects non-HTTPS Render URLs', () => {
+  assert.equal(
+    resolveAbaPayWayCallbackUrl({
+      callbackUrl: 'https://payments.example.com/callback',
+      renderExternalUrl: 'https://rental-owner.onrender.com'
+    }),
+    'https://payments.example.com/callback'
+  );
+  assert.equal(
+    resolveAbaPayWayCallbackUrl({
+      callbackUrl: '',
+      renderExternalUrl: 'http://localhost:3000'
+    }),
+    undefined
+  );
+});
 
 test('ABA amounts convert USD cents and preserve KHR riel', () => {
   assert.equal(formatAbaPayWayAmount(1250, 'USD'), '12.50');

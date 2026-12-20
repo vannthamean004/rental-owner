@@ -21,10 +21,12 @@ HMAC-SHA512 signing key; configure it as `ABA_PAYWAY_API_KEY` on the backend
 only. Never put it in a frontend environment variable.
 
 Set `ABA_PAYWAY_CALLBACK_URL` to
-`https://<backend-host>/api/payments/aba-payway/webhook`. The callback is only
-a notification: the backend validates PayWay's `X-PayWay-Hmac-Sha512` callback
-signature and checks the transaction with PayWay before changing payment or
-invoice status. Confirm the callback domain is whitelisted with ABA PayWay.
+`https://<backend-host>/api/payments/aba-payway/webhook`. If it is unset on
+Render, the backend derives this URL from Render's `RENDER_EXTERNAL_URL`.
+The callback is only a notification: the backend validates PayWay's
+`X-PayWay-Hmac-Sha512` callback signature and checks the transaction with
+PayWay before changing payment or invoice status. Confirm the callback domain
+is whitelisted with ABA PayWay.
 
 Invoices created before currency support are intentionally left without a
 currency. Assign USD or KHR from Payments before creating a QR; USD invoice

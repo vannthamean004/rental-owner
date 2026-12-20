@@ -1,6 +1,7 @@
 import {
   createAbaPayWayProviderReference,
-  createAbaPayWayRequest
+  createAbaPayWayRequest,
+  resolveAbaPayWayCallbackUrl
 } from './aba-payway.js';
 import {
   escapeTelegramHtml,
@@ -90,7 +91,7 @@ export async function createTelegramPaymentQr({
     currency: invoice.currency,
     merchantId: process.env.ABA_PAYWAY_MERCHANT_ID,
     apiKey: process.env.ABA_PAYWAY_API_KEY,
-    callbackUrl: process.env.ABA_PAYWAY_CALLBACK_URL,
+    callbackUrl: resolveAbaPayWayCallbackUrl(),
     providerReference
   });
 

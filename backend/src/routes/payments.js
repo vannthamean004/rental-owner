@@ -4,7 +4,8 @@ import {
   AbaPayWayError,
   createAbaPayWayClient,
   createAbaPayWayProviderReference,
-  createAbaPayWayRequest
+  createAbaPayWayRequest,
+  resolveAbaPayWayCallbackUrl
 } from '../services/aba-payway.js';
 import { PaymentTransitionError } from '../services/payment-transition.js';
 import {
@@ -416,7 +417,7 @@ export function createPaymentRouter({
         currency: invoice.currency,
         merchantId: process.env.ABA_PAYWAY_MERCHANT_ID,
         apiKey: process.env.ABA_PAYWAY_API_KEY,
-        callbackUrl: process.env.ABA_PAYWAY_CALLBACK_URL,
+        callbackUrl: resolveAbaPayWayCallbackUrl(),
         providerReference
       });
 
