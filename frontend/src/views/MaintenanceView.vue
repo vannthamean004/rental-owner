@@ -1,128 +1,1396 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
-import StatusBadge from '../components/StatusBadge.vue';
 import {
+  createMaintenanceRequest,
   listMaintenanceRequests,
   updateMaintenanceRequest
 } from '../services/maintenance-api.js';
+import { listLeases } from '../services/lease-api.js';
+import { listTenants } from '../services/tenant-api.js';
+import { listUnits } from '../services/unit-api.js';
 
 const requests = ref([]);
 const isLoading = ref(true);
-const isSaving = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
+const searchQuery = ref('');
+const statusFilter = ref('all');
+const dateFilter = ref('all');
+const currentPage = ref(1);
+const pageSize = 10;
+const drafts = ref({});
+const savingRequestId = ref(null);
+const selectedRequest = ref(null);
+const showCreateModal = ref(false);
+const isLoadingFormOptions = ref(false);
+const isSubmitting = ref(false);
+const tenants = ref([]);
+const units = ref([]);
+const activeLeases = ref([]);
+const createForm = ref({ tenantId: '', description: '' });
 
-async function loadData() {
-  isLoading.value = true;
+const transitions = {
+  open: ['assigned', 'in_progress', 'cancelled'],
+  assigned: ['in_progress', 'cancelled'],
+  in_progress: ['resolved', 'cancelled'],
+  resolved: [],
+  cancelled: []
+};
+
+const summary = computed(() => ({
+  open: requests.value.filter((request) => request.status === 'open').length,
+  inProgress: requests.value.filter(
+    (request) => request.status === 'in_progress'
+  ).length,
+  resolved: requests.value.filter(
+    (request) => request.status === 'resolved'
+  ).length,
+  totalCost: requests.value.reduce(
+    (total, request) => total + Number(request.expense || 0),
+    0
+  )
+}));
+
+const activeLeaseOptions = computed(() =>
+  activeLeases.value
+    .map((lease) => {
+      const tenant = tenants.value.find(
+        (item) => item.id === lease.tenantId
+      );
+      const unit = units.value.find((item) => item.id === lease.unitId);
+      if (!tenant) return null;
+      return {
+        tenantId: tenant.id,
+        tenantName: tenant.fullName,
+        unitNumber: unit?.unitNumber || lease.unitId
+      };
+    })
+    .filter(Boolean)
+);
+
+const filteredRequests = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  const now = new Date();
+  const days = dateFilter.value === '30-days'
+    ? 30
+    : dateFilter.value === '90-days'
+      ? 90
+      : null;
+  const cutoff = days
+    ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)
+    : null;
+
+  return requests.value.filter((request) => {
+    if (
+      statusFilter.value !== 'all' &&
+      request.status !== statusFilter.value
+    ) {
+      return false;
+    }
+
+    if (cutoff) {
+      const createdAt = new Date(request.createdAt);
+      if (Number.isNaN(createdAt.getTime()) || createdAt < cutoff) {
+        return false;
+      }
+    }
+
+    if (!query) return true;
+    return [
+      request.id,
+      request.tenantName,
+      request.tenantId,
+      request.unitNumber,
+      request.unitId,
+      request.description,
+      request.resolution
+    ].some((value) => String(value || '').toLowerCase().includes(query));
+  });
+});
+
+const pageCount = computed(() =>
+  Math.max(1, Math.ceil(filteredRequests.value.length / pageSize))
+);
+
+const paginatedRequests = computed(() => {
+  const start = (currentPage.value - 1) * pageSize;
+  return filteredRequests.value.slice(start, start + pageSize);
+});
+
+const pageStart = computed(() =>
+  filteredRequests.value.length
+    ? (currentPage.value - 1) * pageSize + 1
+    : 0
+);
+
+const pageEnd = computed(() =>
+  Math.min(currentPage.value * pageSize, filteredRequests.value.length)
+);
+
+watch([searchQuery, statusFilter, dateFilter], () => {
+  currentPage.value = 1;
+});
+
+watch(pageCount, (count) => {
+  if (currentPage.value > count) currentPage.value = count;
+});
+
+function makeDraft(request) {
+  return {
+    status: request.status,
+    expense: (Number(request.expense || 0) / 100).toFixed(2),
+    resolution: request.resolution || ''
+  };
+}
+
+function resetDrafts() {
+  drafts.value = Object.fromEntries(
+    requests.value.map((request) => [request.id, makeDraft(request)])
+  );
+}
+
+async function loadData({ quiet = false } = {}) {
+  if (!quiet) isLoading.value = true;
   errorMessage.value = '';
   try {
     requests.value = await listMaintenanceRequests();
+    resetDrafts();
   } catch (error) {
     errorMessage.value =
       error.message || 'Unable to load maintenance requests';
   } finally {
-    isLoading.value = false;
+    if (!quiet) isLoading.value = false;
   }
 }
 
-async function save(request, status) {
-  isSaving.value = true;
+function formatCurrency(cents) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD'
+  }).format(Number(cents || 0) / 100);
+}
+
+function formatDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }).format(date);
+}
+
+function statusLabel(status) {
+  const labels = {
+    open: 'Open',
+    assigned: 'Assigned',
+    in_progress: 'In Progress',
+    resolved: 'Resolved',
+    cancelled: 'Cancelled'
+  };
+  return labels[status] || status;
+}
+
+function statusClass(status) {
+  return `is-${status.replace('_', '-')}`;
+}
+
+function isDraftChanged(request) {
+  const draft = drafts.value[request.id];
+  if (!draft) return false;
+  return draft.status !== request.status ||
+    Math.round(Number(draft.expense || 0) * 100) !== Number(request.expense || 0) ||
+    draft.resolution !== (request.resolution || '');
+}
+
+async function save(request) {
+  const draft = drafts.value[request.id];
+  if (!draft || !isDraftChanged(request)) return;
+
+  savingRequestId.value = request.id;
   errorMessage.value = '';
   successMessage.value = '';
   try {
-    await updateMaintenanceRequest(request.id, {
-      status,
-      assignedTo:
-        status === 'open' ? null : request.assignedTo,
-      resolution: request.resolution,
-      expense: Number(request.expense || 0)
+    const updated = await updateMaintenanceRequest(request.id, {
+      status: draft.status,
+      assignedTo: draft.status === 'open' ? null : request.assignedTo,
+      resolution: draft.resolution.trim() || null,
+      expense: Math.round(Number(draft.expense || 0) * 100)
     });
-    successMessage.value =
-      `Maintenance request ${request.id} updated`;
-    await loadData();
+    requests.value = requests.value.map((item) =>
+      item.id === updated.id ? updated : item
+    );
+    drafts.value[updated.id] = makeDraft(updated);
+    successMessage.value = `Maintenance request #${request.id} saved`;
   } catch (error) {
     errorMessage.value =
       error.message || 'Unable to update maintenance request';
   } finally {
-    isSaving.value = false;
+    savingRequestId.value = null;
   }
 }
 
-onMounted(loadData);
+async function openCreateModal() {
+  errorMessage.value = '';
+  successMessage.value = '';
+  showCreateModal.value = true;
+  isLoadingFormOptions.value = true;
+  try {
+    const [leaseList, tenantList, unitList] = await Promise.all([
+      listLeases(),
+      listTenants(),
+      listUnits()
+    ]);
+    activeLeases.value = leaseList.filter(
+      (lease) => lease.status === 'active'
+    );
+    tenants.value = tenantList;
+    units.value = unitList;
+    if (!activeLeaseOptions.value.some(
+      (option) => option.tenantId === Number(createForm.value.tenantId)
+    )) {
+      createForm.value.tenantId =
+        activeLeaseOptions.value[0]?.tenantId ?? '';
+    }
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to load active tenants and units';
+  } finally {
+    isLoadingFormOptions.value = false;
+  }
+}
+
+async function submitCreateRequest() {
+  isSubmitting.value = true;
+  errorMessage.value = '';
+  successMessage.value = '';
+  try {
+    await createMaintenanceRequest({
+      tenantId: Number(createForm.value.tenantId),
+      description: createForm.value.description
+    });
+    showCreateModal.value = false;
+    createForm.value = { tenantId: '', description: '' };
+    successMessage.value = 'Maintenance request created';
+    await loadData({ quiet: true });
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to create maintenance request';
+  } finally {
+    isSubmitting.value = false;
+  }
+}
+
+function closeCreateModal() {
+  if (!isSubmitting.value) showCreateModal.value = false;
+}
+
+onMounted(() => loadData());
 </script>
 
 <template>
-  <main class="container py-5">
+  <main class="container py-5 maintenance-page">
     <PageHeading
       eyebrow="OPERATIONS"
       title="Maintenance"
       description="Review tenant requests and track repair progress."
     />
+
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
     </p>
     <p v-if="successMessage" class="alert alert-success" role="status">
       {{ successMessage }}
     </p>
+
     <p v-if="isLoading" class="text-secondary">
       Loading maintenance requests...
     </p>
-    <div v-else-if="requests.length" class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Tenant</th>
-            <th>Unit</th>
-            <th>Description</th>
-            <th>Status</th>
-            <th>Expense (cents)</th>
-            <th>Resolution</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="request in requests" :key="request.id">
-            <td>{{ request.id }}</td>
-            <td>{{ request.tenantId }}</td>
-            <td>{{ request.unitId }}</td>
-            <td>{{ request.description }}</td>
-            <td><StatusBadge :status="request.status" /></td>
-            <td>
-              <input
-                v-model.number="request.expense"
-                class="form-control form-control-sm"
-                type="number"
-                min="0"
-                step="1"
-              >
-            </td>
-            <td>
-              <input
-                v-model="request.resolution"
-                class="form-control form-control-sm"
-                type="text"
-                placeholder="Resolution"
-              >
-            </td>
-            <td>
-              <select
-                class="form-select form-select-sm"
-                :disabled="isSaving"
-                @change="save(request, $event.target.value)"
-              >
-                <option value="" disabled selected>Update status</option>
-                <option value="assigned">Assigned</option>
-                <option value="in_progress">In progress</option>
-                <option value="resolved">Resolved</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+
+    <template v-else>
+      <section class="maintenance-summary" aria-label="Maintenance summary">
+        <article class="maintenance-summary__card is-open">
+          <div class="maintenance-summary__copy">
+            <span>Open Requests</span>
+            <strong>{{ summary.open }}</strong>
+            <small>{{ summary.open }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M14.7 6.3a5 5 0 0 0-6.5 6.5L3.5 17.5a2.1 2.1 0 1 0 3 3l4.7-4.7a5 5 0 0 0 6.5-6.5l-3.5 3.5-3-3 3.5-3.5Z" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-progress">
+          <div class="maintenance-summary__copy">
+            <span>In Progress</span>
+            <strong>{{ summary.inProgress }}</strong>
+            <small>{{ summary.inProgress }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7" />
+              <path d="M10.5 6.5v4l2.7 1.8M16 16l2 2 3.5-4" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-resolved">
+          <div class="maintenance-summary__copy">
+            <span>Resolved</span>
+            <strong>{{ summary.resolved }}</strong>
+            <small>{{ summary.resolved }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m8 12 2.5 2.5L16.5 8" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-cost">
+          <div class="maintenance-summary__copy">
+            <span>Total Cost</span>
+            <strong>{{ formatCurrency(summary.totalCost) }}</strong>
+            <small>Total maintenance expenses</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="6" width="18" height="14" rx="2" />
+              <path d="M3 9h18M16 14h2M7 6V4h12v2" />
+            </svg>
+          </span>
+        </article>
+      </section>
+
+      <section class="maintenance-table-card">
+        <div class="maintenance-toolbar">
+          <label class="maintenance-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <span class="visually-hidden">Search maintenance requests</span>
+            <input
+              v-model="searchQuery"
+              aria-label="Search maintenance requests"
+              type="search"
+              placeholder="Search requests..."
+            >
+          </label>
+
+          <label class="maintenance-filter">
+            <span>Status:</span>
+            <select v-model="statusFilter" aria-label="Filter by status">
+              <option value="all">All</option>
+              <option value="open">Open</option>
+              <option value="assigned">Assigned</option>
+              <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 10 5 5 5-5" />
+            </svg>
+          </label>
+
+          <label class="maintenance-date-filter">
+            <span class="visually-hidden">Filter by date</span>
+            <select v-model="dateFilter">
+              <option value="all">Date: All time</option>
+              <option value="30-days">Last 30 days</option>
+              <option value="90-days">Last 90 days</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m7 10 5 5 5-5" />
+            </svg>
+          </label>
+
+          <button
+            class="maintenance-create-button"
+            type="button"
+            @click="openCreateModal"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New Maintenance Request
+          </button>
+        </div>
+
+        <div v-if="filteredRequests.length" class="maintenance-table-wrap">
+          <table class="maintenance-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Tenant</th>
+                <th scope="col">Unit</th>
+                <th scope="col">Description</th>
+                <th scope="col">Date</th>
+                <th scope="col">Status</th>
+                <th scope="col">Expense (USD)</th>
+                <th scope="col">Resolution</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="request in paginatedRequests" :key="request.id">
+                <td class="maintenance-id">#{{ request.id }}</td>
+                <td>
+                  <span class="maintenance-tenant">
+                    <span class="maintenance-tenant__avatar" aria-hidden="true">
+                      {{ (request.tenantName || 'T').slice(0, 1).toUpperCase() }}
+                    </span>
+                    <span>{{ request.tenantName || `Tenant ${request.tenantId}` }}</span>
+                  </span>
+                </td>
+                <td>{{ request.unitNumber || `Unit ${request.unitId}` }}</td>
+                <td class="maintenance-description" :title="request.description">
+                  {{ request.description }}
+                </td>
+                <td>{{ formatDate(request.createdAt) }}</td>
+                <td>
+                  <span
+                    class="maintenance-status"
+                    :class="statusClass(request.status)"
+                  >
+                    <i aria-hidden="true"></i>
+                    {{ statusLabel(request.status) }}
+                  </span>
+                </td>
+                <td>
+                  <label class="maintenance-expense-input">
+                    <span>$</span>
+                    <input
+                      v-model="drafts[request.id].expense"
+                      :aria-label="`Expense for request ${request.id} in USD`"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                    >
+                  </label>
+                </td>
+                <td>
+                  <input
+                    v-model="drafts[request.id].resolution"
+                    class="maintenance-resolution-input"
+                    :aria-label="`Resolution for request ${request.id}`"
+                    type="text"
+                    placeholder="Add resolution"
+                  >
+                </td>
+                <td>
+                  <div class="maintenance-row-actions">
+                    <select
+                      v-model="drafts[request.id].status"
+                      :aria-label="`Update status for request ${request.id}`"
+                      :disabled="savingRequestId === request.id"
+                      class="maintenance-status-select"
+                    >
+                      <option :value="request.status" disabled>
+                        {{ statusLabel(request.status) }}
+                      </option>
+                      <option
+                        v-for="status in transitions[request.status]"
+                        :key="status"
+                        :value="status"
+                      >
+                        {{ statusLabel(status) }}
+                      </option>
+                    </select>
+                    <button
+                      class="maintenance-save-button"
+                      type="button"
+                      :disabled="savingRequestId === request.id || !isDraftChanged(request)"
+                      @click="save(request)"
+                    >
+                      {{ savingRequestId === request.id ? '...' : 'Save' }}
+                    </button>
+                    <button
+                      class="maintenance-view-button"
+                      type="button"
+                      :aria-label="`View request ${request.id}`"
+                      @click="selectedRequest = request"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z" />
+                        <circle cx="12" cy="12" r="2.5" />
+                      </svg>
+                      View
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-else class="maintenance-empty">
+          <strong>{{ requests.length ? 'No matching requests' : 'No maintenance requests yet' }}</strong>
+          <span>
+            {{ requests.length ? 'Try another search or filter.' : 'New tenant maintenance requests will appear here.' }}
+          </span>
+        </div>
+
+        <footer class="maintenance-table-footer">
+          <span>
+            Showing {{ pageStart }}–{{ pageEnd }} of
+            {{ filteredRequests.length }} maintenance requests
+          </span>
+          <nav class="maintenance-pagination" aria-label="Maintenance pages">
+            <button
+              type="button"
+              aria-label="Previous page"
+              :disabled="currentPage <= 1"
+              @click="currentPage -= 1"
+            >
+              ‹
+            </button>
+            <span>{{ currentPage }} of {{ pageCount }}</span>
+            <button
+              type="button"
+              aria-label="Next page"
+              :disabled="currentPage >= pageCount"
+              @click="currentPage += 1"
+            >
+              ›
+            </button>
+          </nav>
+        </footer>
+      </section>
+    </template>
+
+    <div
+      v-if="showCreateModal"
+      class="maintenance-modal-backdrop"
+      @click.self="closeCreateModal"
+    >
+      <section
+        class="maintenance-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="maintenance-create-title"
+      >
+        <header class="maintenance-modal__header">
+          <div>
+            <p class="page-heading__eyebrow">OPERATIONS</p>
+            <h2 id="maintenance-create-title">New maintenance request</h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            :disabled="isSubmitting"
+            @click="closeCreateModal"
+          >
+            ×
+          </button>
+        </header>
+        <p v-if="isLoadingFormOptions" class="text-secondary">
+          Loading active tenants...
+        </p>
+        <form v-else @submit.prevent="submitCreateRequest">
+          <label for="maintenance-tenant">Tenant and unit</label>
+          <select
+            id="maintenance-tenant"
+            v-model="createForm.tenantId"
+            class="form-select"
+            required
+            :disabled="!activeLeaseOptions.length"
+          >
+            <option value="" disabled>Select an active tenant</option>
+            <option
+              v-for="option in activeLeaseOptions"
+              :key="option.tenantId"
+              :value="option.tenantId"
+            >
+              {{ option.tenantName }} · Unit {{ option.unitNumber }}
+            </option>
+          </select>
+          <label for="maintenance-description">Description</label>
+          <textarea
+            id="maintenance-description"
+            v-model="createForm.description"
+            class="form-control"
+            rows="4"
+            minlength="3"
+            maxlength="4000"
+            placeholder="Describe the issue..."
+            required
+          />
+          <p v-if="!isLoadingFormOptions && !activeLeaseOptions.length" class="maintenance-modal__note">
+            An active lease is required to create a maintenance request.
+          </p>
+          <footer>
+            <button
+              class="maintenance-cancel-button"
+              type="button"
+              :disabled="isSubmitting"
+              @click="closeCreateModal"
+            >
+              Cancel
+            </button>
+            <button
+              class="maintenance-create-button"
+              type="submit"
+              :disabled="isSubmitting || !activeLeaseOptions.length"
+            >
+              {{ isSubmitting ? 'Creating...' : 'Create request' }}
+            </button>
+          </footer>
+        </form>
+      </section>
     </div>
-    <p v-else class="text-muted">No maintenance requests found.</p>
+
+    <div
+      v-if="selectedRequest"
+      class="maintenance-modal-backdrop"
+      @click.self="selectedRequest = null"
+    >
+      <section
+        class="maintenance-modal maintenance-detail-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="maintenance-view-title"
+      >
+        <header class="maintenance-modal__header">
+          <div>
+            <p class="page-heading__eyebrow">REQUEST #{{ selectedRequest.id }}</p>
+            <h2 id="maintenance-view-title">Maintenance details</h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            @click="selectedRequest = null"
+          >
+            ×
+          </button>
+        </header>
+        <dl>
+          <div><dt>Tenant</dt><dd>{{ selectedRequest.tenantName || `Tenant ${selectedRequest.tenantId}` }}</dd></div>
+          <div><dt>Unit</dt><dd>{{ selectedRequest.unitNumber || `Unit ${selectedRequest.unitId}` }}</dd></div>
+          <div><dt>Date</dt><dd>{{ formatDate(selectedRequest.createdAt) }}</dd></div>
+          <div>
+            <dt>Status</dt>
+            <dd><span class="maintenance-status" :class="statusClass(selectedRequest.status)">{{ statusLabel(selectedRequest.status) }}</span></dd>
+          </div>
+          <div class="maintenance-detail-modal__full"><dt>Description</dt><dd>{{ selectedRequest.description }}</dd></div>
+          <div class="maintenance-detail-modal__full"><dt>Resolution</dt><dd>{{ selectedRequest.resolution || 'No resolution recorded' }}</dd></div>
+          <div><dt>Expense</dt><dd>{{ formatCurrency(selectedRequest.expense) }}</dd></div>
+        </dl>
+        <div class="maintenance-modal__footer">
+          <button
+            class="maintenance-create-button"
+            type="button"
+            @click="selectedRequest = null"
+          >
+            Close
+          </button>
+        </div>
+      </section>
+    </div>
   </main>
 </template>
+
+<style scoped>
+.maintenance-page {
+  color: #20283a;
+}
+
+.maintenance-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.2rem;
+}
+
+.maintenance-summary__card {
+  display: flex;
+  min-height: 116px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 1.05rem 1.2rem;
+  border: 1px solid #e6e9f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgb(34 43 74 / 4%);
+}
+
+.maintenance-summary__card.is-open {
+  border-color: #efdfbb;
+  background: #fffcf4;
+}
+
+.maintenance-summary__card.is-progress {
+  border-color: #d3e0ee;
+  background: #f5faff;
+}
+
+.maintenance-summary__card.is-resolved {
+  border-color: #cde8d9;
+  background: #f5fcf7;
+}
+
+.maintenance-summary__card.is-cost {
+  border-color: #e4d6eb;
+  background: #fcf8ff;
+}
+
+.maintenance-summary__copy {
+  display: grid;
+  gap: 0.28rem;
+}
+
+.maintenance-summary__copy > span {
+  color: #263248;
+  font-size: 0.76rem;
+  font-weight: 550;
+}
+
+.maintenance-summary__copy > strong {
+  color: #171d2a;
+  font-size: 1.35rem;
+  font-weight: 730;
+  line-height: 1.2;
+}
+
+.maintenance-summary__copy > small {
+  color: #727b8a;
+  font-size: 0.68rem;
+}
+
+.maintenance-summary__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.maintenance-summary__icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.is-open .maintenance-summary__icon {
+  color: #a87520;
+  background: #fff0cf;
+}
+
+.is-progress .maintenance-summary__icon {
+  color: #416ca7;
+  background: #e0edff;
+}
+
+.is-resolved .maintenance-summary__icon {
+  color: #27835c;
+  background: #d9f5e6;
+}
+
+.is-cost .maintenance-summary__icon {
+  color: #8d47a8;
+  background: #f1def8;
+}
+
+.maintenance-table-card {
+  overflow: hidden;
+  border: 1px solid #e0e5ed;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(34 43 74 / 4%);
+}
+
+.maintenance-toolbar {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.maintenance-search,
+.maintenance-filter,
+.maintenance-date-filter {
+  display: flex;
+  height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.65rem;
+  border: 1px solid #d9dee7;
+  border-radius: 7px;
+  color: #394253;
+  background: #fff;
+  font-size: 0.7rem;
+}
+
+.maintenance-search {
+  width: min(230px, 24%);
+  color: #7d8798;
+}
+
+.maintenance-search svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.maintenance-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #30394c;
+  font-size: 0.7rem;
+}
+
+.maintenance-search input::placeholder {
+  color: #8b93a1;
+}
+
+.maintenance-filter select,
+.maintenance-date-filter select {
+  min-width: 0;
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #30394c;
+  font-size: 0.69rem;
+}
+
+.maintenance-filter > span {
+  white-space: nowrap;
+}
+
+.maintenance-filter > svg,
+.maintenance-date-filter > svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: #667185;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.maintenance-date-filter {
+  position: relative;
+}
+
+.maintenance-date-filter select {
+  padding-right: 1rem;
+}
+
+.maintenance-date-filter > svg {
+  position: absolute;
+  right: 0.55rem;
+}
+
+.maintenance-create-button,
+.maintenance-cancel-button {
+  display: inline-flex;
+  min-height: 35px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #d9dee7;
+  border-radius: 7px;
+  background: #fff;
+  color: #293346;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.maintenance-create-button {
+  margin-left: auto;
+}
+
+.maintenance-create-button:hover:not(:disabled),
+.maintenance-cancel-button:hover:not(:disabled) {
+  border-color: #b8b8ec;
+  background: #fafaff;
+}
+
+.maintenance-create-button:disabled,
+.maintenance-cancel-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.maintenance-create-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.maintenance-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.maintenance-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #30394a;
+  font-size: 0.7rem;
+}
+
+.maintenance-table th {
+  height: 36px;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid #e6e9ef;
+  background: #fafbfc;
+  color: #596273;
+  font-size: 0.63rem;
+  font-weight: 650;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.maintenance-table td {
+  height: 67px;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid #e9ecf1;
+  vertical-align: middle;
+}
+
+.maintenance-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.maintenance-id {
+  color: #262f40;
+  font-weight: 650;
+}
+
+.maintenance-tenant {
+  display: flex;
+  min-width: 125px;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.maintenance-tenant__avatar {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef0f4;
+  color: #586273;
+  font-size: 0.62rem;
+  font-weight: 650;
+}
+
+.maintenance-description {
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maintenance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.48rem;
+  border-radius: 999px;
+  background: #f0f2f5;
+  color: #566174;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+
+.maintenance-status i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.maintenance-status.is-open {
+  background: #fff2d6;
+  color: #a76d11;
+}
+
+.maintenance-status.is-assigned,
+.maintenance-status.is-in-progress {
+  background: #e7f0ff;
+  color: #416ca7;
+}
+
+.maintenance-status.is-resolved {
+  background: #ddf6e8;
+  color: #267c52;
+}
+
+.maintenance-status.is-cancelled {
+  background: #fce8e7;
+  color: #ac4c46;
+}
+
+.maintenance-expense-input {
+  display: inline-flex;
+  width: 82px;
+  height: 29px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #d9dee7;
+  border-radius: 6px;
+  background: #fff;
+  color: #3c4657;
+}
+
+.maintenance-expense-input > span {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 0 0.42rem;
+  border-right: 1px solid #d9dee7;
+  background: #f9fafb;
+}
+
+.maintenance-expense-input input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 0.35rem;
+  border: 0;
+  outline: 0;
+  color: #283244;
+  font-size: 0.68rem;
+}
+
+.maintenance-resolution-input {
+  width: 135px;
+  height: 30px;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  outline: 0;
+  background: transparent;
+  color: #4b5565;
+  font-size: 0.68rem;
+}
+
+.maintenance-resolution-input:hover,
+.maintenance-resolution-input:focus {
+  border-color: #d9dee7;
+  background: #fff;
+}
+
+.maintenance-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.maintenance-status-select {
+  width: 94px;
+  height: 30px;
+  padding: 0 0.3rem;
+  border: 1px solid #d9dee7;
+  border-radius: 6px;
+  background: #fff;
+  color: #465164;
+  font-size: 0.63rem;
+}
+
+.maintenance-save-button,
+.maintenance-view-button {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #d9dee7;
+  border-radius: 6px;
+  background: #fff;
+  color: #354052;
+  font-size: 0.64rem;
+}
+
+.maintenance-save-button {
+  border-color: #5b5fe8;
+  background: #5b5fe8;
+  color: #fff;
+  font-weight: 650;
+}
+
+.maintenance-save-button:hover:not(:disabled) {
+  background: #484cd0;
+}
+
+.maintenance-save-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.maintenance-view-button:hover {
+  background: #f7f8fb;
+}
+
+.maintenance-view-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.maintenance-empty {
+  display: grid;
+  min-height: 150px;
+  align-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  color: #778198;
+  font-size: 0.78rem;
+}
+
+.maintenance-empty strong {
+  color: #30394a;
+  font-size: 0.86rem;
+}
+
+.maintenance-table-footer {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  border-top: 1px solid #e9ecf1;
+  color: #707a8a;
+  font-size: 0.68rem;
+}
+
+.maintenance-pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #30394a;
+}
+
+.maintenance-pagination button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #616d7e;
+  font-size: 1.2rem;
+}
+
+.maintenance-pagination button:disabled {
+  color: #c0c5ce;
+  cursor: not-allowed;
+}
+
+.maintenance-modal-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  padding: 1rem;
+  place-items: center;
+  background: rgb(17 24 39 / 46%);
+}
+
+.maintenance-modal {
+  width: min(100%, 520px);
+  padding: 1.35rem;
+  border: 1px solid #e7eaf0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgb(17 24 39 / 24%);
+}
+
+.maintenance-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.maintenance-modal__header .page-heading__eyebrow {
+  margin: 0 0 0.3rem;
+  color: #5b5fe8;
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.maintenance-modal__header h2 {
+  margin: 0;
+  color: #20283a;
+  font-size: 1.05rem;
+}
+
+.maintenance-modal__header > button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: #f1f3f7;
+  color: #556174;
+  font-size: 1.2rem;
+}
+
+.maintenance-modal form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.maintenance-modal form > label {
+  margin-top: 0.25rem;
+  color: #475266;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.maintenance-modal textarea {
+  resize: vertical;
+}
+
+.maintenance-modal form > footer,
+.maintenance-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+}
+
+.maintenance-modal__note {
+  margin: 0.25rem 0 0;
+  color: #a76d11;
+  font-size: 0.72rem;
+}
+
+.maintenance-detail-modal {
+  width: min(100%, 600px);
+}
+
+.maintenance-detail-modal dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.maintenance-detail-modal dl > div {
+  display: grid;
+  gap: 0.28rem;
+  padding: 0.7rem;
+  border-radius: 8px;
+  background: #f7f8fa;
+}
+
+.maintenance-detail-modal dt {
+  color: #798397;
+  font-size: 0.66rem;
+}
+
+.maintenance-detail-modal dd {
+  margin: 0;
+  color: #30394a;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-detail-modal__full {
+  grid-column: 1 / -1;
+}
+
+.maintenance-modal__footer {
+  margin-top: 1rem;
+}
+
+@media (max-width: 1050px) {
+  .maintenance-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .maintenance-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .maintenance-search {
+    width: min(260px, 100%);
+  }
+}
+
+@media (max-width: 600px) {
+  .maintenance-summary {
+    gap: 0.6rem;
+  }
+
+  .maintenance-summary__card {
+    min-height: 102px;
+    padding: 0.8rem;
+  }
+
+  .maintenance-summary__copy > span {
+    font-size: 0.68rem;
+  }
+
+  .maintenance-summary__copy > strong {
+    font-size: 1.15rem;
+  }
+
+  .maintenance-toolbar {
+    align-items: stretch;
+  }
+
+  .maintenance-search {
+    width: 100%;
+  }
+
+  .maintenance-filter,
+  .maintenance-date-filter {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .maintenance-create-button {
+    margin-left: 0;
+  }
+
+  .maintenance-table-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

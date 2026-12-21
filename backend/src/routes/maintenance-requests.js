@@ -54,6 +54,32 @@ export function createMaintenanceRequestRouter({
     }
   });
 
+  router.post('/', async (req, res, next) => {
+    try {
+      const request = await maintenanceRequestRepository.createByOwner(
+        req.ownerId,
+        req.body?.tenantId,
+        req.body || {}
+      );
+      if (maintenanceNotificationRepository) {
+        await maintenanceNotificationRepository.queue({
+          maintenanceRequestId: request.id,
+          tenantId: request.tenantId,
+          payload: `Maintenance request ${request.id} status: ${request.status}`
+        });
+      }
+      res.status(201).json({
+        success: true,
+        data: { request },
+        error: null
+      });
+    } catch (error) {
+      const response = maintenanceErrorResponse(res, error);
+      if (response) return response;
+      next(error);
+    }
+  });
+
   router.get('/:id', async (req, res, next) => {
     try {
       const request =

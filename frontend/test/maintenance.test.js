@@ -4,6 +4,36 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import MaintenanceView from '../src/views/MaintenanceView.vue';
 import * as maintenanceApi
   from '../src/services/maintenance-api.js';
+import * as leaseApi from '../src/services/lease-api.js';
+import * as tenantApi from '../src/services/tenant-api.js';
+import * as unitApi from '../src/services/unit-api.js';
+
+const requestFixtures = [
+  {
+    id: 1,
+    tenantId: 7,
+    tenantName: 'Thida Mean',
+    unitId: 5,
+    unitNumber: '101',
+    description: 'Kitchen tap leaking',
+    status: 'open',
+    expense: 0,
+    resolution: null,
+    createdAt: '2026-12-18T00:00:00.000Z'
+  },
+  {
+    id: 2,
+    tenantId: 8,
+    tenantName: 'Sokha Vann',
+    unitId: 9,
+    unitNumber: '202',
+    description: 'Replace bedroom light',
+    status: 'resolved',
+    expense: 2200,
+    resolution: 'Replaced bulb',
+    createdAt: '2026-12-15T00:00:00.000Z'
+  }
+];
 
 function createMaintenanceApp() {
   const router = createRouter({
@@ -33,15 +63,7 @@ describe('maintenance view', () => {
     vi.spyOn(
       maintenanceApi,
       'listMaintenanceRequests'
-    ).mockResolvedValue([{
-      id: 1,
-      tenantId: 7,
-      unitId: 5,
-      description: 'Kitchen tap leaking',
-      status: 'open',
-      expense: 0,
-      resolution: null
-    }]);
+    ).mockResolvedValue(requestFixtures);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -53,6 +75,121 @@ describe('maintenance view', () => {
       expect(host.textContent).toContain(
         'Kitchen tap leaking'
       );
+      expect(host.textContent).toContain('Thida Mean');
+      expect(host.textContent).toContain('$22.00');
+      expect(host.textContent).toContain('Total Cost');
+    });
+    expect(host.querySelectorAll('.maintenance-summary__card'))
+      .toHaveLength(4);
+    expect(host.querySelector('.maintenance-table')).not.toBeNull();
+    app.unmount();
+    host.remove();
+  });
+
+  it('filters requests and saves expense and resolution without changing status', async () => {
+    vi.spyOn(maintenanceApi, 'listMaintenanceRequests')
+      .mockResolvedValue(requestFixtures);
+    const update = vi.spyOn(maintenanceApi, 'updateMaintenanceRequest')
+      .mockImplementation(async (id, input) => ({
+        ...requestFixtures.find((request) => request.id === id),
+        ...input
+      }));
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMaintenanceApp();
+    app.mount(host);
+    await router.push('/maintenance');
+    await router.isReady();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.maintenance-table tbody tr'))
+        .toHaveLength(2);
+    });
+
+    const search = host.querySelector(
+      'input[aria-label="Search maintenance requests"]'
+    );
+    search.value = 'Thida';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.maintenance-table tbody tr'))
+        .toHaveLength(1);
+    });
+
+    const expense = host.querySelector(
+      'input[aria-label="Expense for request 1 in USD"]'
+    );
+    expense.value = '12.50';
+    expense.dispatchEvent(new Event('input', { bubbles: true }));
+    const resolution = host.querySelector(
+      'input[aria-label="Resolution for request 1"]'
+    );
+    resolution.value = 'Fixed the faucet';
+    resolution.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.querySelector('.maintenance-save-button').disabled)
+        .toBe(false);
+    });
+    host.querySelector('.maintenance-save-button').click();
+
+    await vi.waitFor(() => {
+      expect(update).toHaveBeenCalledWith(1, {
+        status: 'open',
+        assignedTo: null,
+        resolution: 'Fixed the faucet',
+        expense: 1250
+      });
+    });
+    app.unmount();
+    host.remove();
+  });
+
+  it('creates a request for a tenant with an active lease', async () => {
+    vi.spyOn(maintenanceApi, 'listMaintenanceRequests')
+      .mockResolvedValue([]);
+    const create = vi.spyOn(maintenanceApi, 'createMaintenanceRequest')
+      .mockResolvedValue({ id: 3 });
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([{
+      id: 20,
+      tenantId: 7,
+      unitId: 5,
+      status: 'active'
+    }]);
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([{
+      id: 7,
+      fullName: 'Thida Mean'
+    }]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([{
+      id: 5,
+      unitNumber: '101'
+    }]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMaintenanceApp();
+    app.mount(host);
+    await router.push('/maintenance');
+    await router.isReady();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.maintenance-create-button'))
+        .not.toBeNull();
+    });
+    host.querySelector('.maintenance-create-button').click();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Thida Mean · Unit 101');
+    });
+
+    const description = host.querySelector('#maintenance-description');
+    description.value = 'Repair the bathroom tap';
+    description.dispatchEvent(new Event('input', { bubbles: true }));
+    host.querySelector(
+      '.maintenance-modal form .maintenance-create-button'
+    ).click();
+    await vi.waitFor(() => {
+      expect(create).toHaveBeenCalledWith({
+        tenantId: 7,
+        description: 'Repair the bathroom tap'
+      });
     });
     app.unmount();
     host.remove();

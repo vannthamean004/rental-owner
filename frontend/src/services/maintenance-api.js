@@ -34,6 +34,14 @@ export async function listMaintenanceRequests() {
   return data.requests;
 }
 
+export async function createMaintenanceRequest(input) {
+  const data = await maintenanceRequest('/api/maintenance-requests', {
+    method: 'POST',
+    body: JSON.stringify(input)
+  });
+  return data.request;
+}
+
 export async function updateMaintenanceRequest(requestId, input) {
   const data =
     await maintenanceRequest(

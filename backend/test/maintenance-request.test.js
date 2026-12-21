@@ -106,6 +106,21 @@ test('tenant maintenance repository creates active-lease request', async () => {
   assert.equal(request.description, 'Kitchen tap is leaking');
 });
 
+test('owner can create a request only for a tenant with an active lease', async () => {
+  const pool = createFakePool();
+  const repository = createMaintenanceRequestRepository(pool);
+  const request = await repository.createByOwner(12, 7, {
+    description: 'Repair the bathroom tap'
+  });
+
+  assert.equal(request.tenantId, 7);
+  assert.equal(request.unitId, 5);
+  assert.match(
+    pool.requests[0].description,
+    /bathroom tap/
+  );
+});
+
 test('maintenance update preserves an unassigned owner as null', async () => {
   const repository =
     createMaintenanceRequestRepository(createFakePool());
@@ -124,6 +139,24 @@ test('maintenance update preserves an unassigned owner as null', async () => {
   assert.equal(updated.assignedTo, null);
   assert.equal(updated.resolution, 'Technician notified');
   assert.equal(updated.expense, 100);
+});
+
+test('maintenance update can save expense and resolution without changing status', async () => {
+  const repository =
+    createMaintenanceRequestRepository(createFakePool());
+  const request = await repository.createForTenant(7, {
+    description: 'Kitchen tap is leaking'
+  });
+
+  const updated = await repository.update(1, request.id, {
+    status: 'open',
+    expense: 250,
+    resolution: 'Replaced the washer'
+  });
+
+  assert.equal(updated.status, 'open');
+  assert.equal(updated.expense, 250);
+  assert.equal(updated.resolution, 'Replaced the washer');
 });
 
 test('maintenance repository rejects short description', async () => {

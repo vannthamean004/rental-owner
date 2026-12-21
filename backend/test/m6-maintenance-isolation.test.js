@@ -6,6 +6,9 @@ import {
   SESSION_COOKIE_NAME,
   createSessionToken
 } from '../src/services/session.js';
+import {
+  MaintenanceRequestRepositoryError
+} from '../src/repositories/maintenance-request-repository.js';
 
 const secret = 'm6-maintenance-isolation-secret';
 
@@ -79,6 +82,24 @@ function createMaintenanceRepository() {
         expense: 0
       };
     },
+    async createByOwner(ownerId, tenantId, input) {
+      if (Number(ownerId) !== 1 || Number(tenantId) !== 10) {
+        throw new MaintenanceRequestRepositoryError(
+          'LEASE_NOT_FOUND',
+          'Active tenant lease not found'
+        );
+      }
+      return {
+        id: 3,
+        tenantId: 10,
+        unitId: 5,
+        description: input.description,
+        status: 'open',
+        assignedTo: null,
+        resolution: null,
+        expense: 0
+      };
+    },
     async update(ownerId, requestId, input) {
       const request =
         await this.findByOwner(ownerId, requestId);
@@ -131,4 +152,31 @@ test('owner cannot update another owner maintenance request', async () => {
       expense: 5000
     });
   assert.equal(response.status, 404);
+});
+
+test('owner can create maintenance requests only for a leased tenant they own', async () => {
+  const app = createApp({
+    ownerRepository: createOwnerRepository(),
+    maintenanceRequestRepository:
+      createMaintenanceRepository(),
+    sessionSecret: secret
+  });
+  const created = await request(app)
+    .post('/api/maintenance-requests')
+    .set('Cookie', authCookie(1))
+    .send({
+      tenantId: 10,
+      description: 'Repair the kitchen tap'
+    });
+  const rejected = await request(app)
+    .post('/api/maintenance-requests')
+    .set('Cookie', authCookie(1))
+    .send({
+      tenantId: 20,
+      description: 'Attempt to access another owner tenant'
+    });
+
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.request.tenantId, 10);
+  assert.equal(rejected.status, 400);
 });

@@ -22,6 +22,8 @@ export function createMaintenanceRequestRepository(pool) {
       id: Number(row.id),
       tenantId: Number(row.tenant_id),
       unitId: Number(row.unit_id),
+      tenantName: row.tenant_name || null,
+      unitNumber: row.unit_number || null,
       description: row.description,
       imageUrl: row.image_url,
       status: row.status,
@@ -82,19 +84,46 @@ export function createMaintenanceRequestRepository(pool) {
     return rows[0] ? Number(rows[0].unit_id) : null;
   }
 
+  async function insertRequest(tenantId, unitId, input) {
+    const [result] = await pool.query(
+      `INSERT INTO maintenance_requests
+       (tenant_id, unit_id, description, image_url, status,
+        assigned_to, resolution, expense)
+       VALUES (?, ?, ?, ?, 'open', NULL, NULL, 0)`,
+      [
+        Number(tenantId),
+        Number(unitId),
+        input.description.trim(),
+        input.imageUrl || null
+      ]
+    );
+    const [rows] = await pool.query(
+      `SELECT id, tenant_id, unit_id, description, image_url,
+              status, assigned_to, resolution, expense,
+              created_at, updated_at
+       FROM maintenance_requests
+       WHERE id = ?`,
+      [Number(result.insertId)]
+    );
+    return normalize(rows[0]);
+  }
+
   return {
     async listByOwner(ownerId) {
       const [rows] = await pool.query(
         `SELECT mr.id, mr.tenant_id, mr.unit_id, mr.description,
                 mr.image_url, mr.status, mr.assigned_to,
-                mr.resolution, mr.expense, mr.created_at, mr.updated_at
+                mr.resolution, mr.expense, mr.created_at, mr.updated_at,
+                t.full_name AS tenant_name, u.unit_number
          FROM maintenance_requests mr
          INNER JOIN tenants t ON t.id = mr.tenant_id
          INNER JOIN units u ON u.id = mr.unit_id
          INNER JOIN buildings b ON b.id = u.building_id
          INNER JOIN properties p ON p.id = b.property_id
          WHERE t.owner_id = ? AND p.owner_id = ?
-           AND mr.deleted_at IS NULL
+           AND mr.deleted_at IS NULL AND t.deleted_at IS NULL
+           AND u.deleted_at IS NULL AND b.deleted_at IS NULL
+           AND p.deleted_at IS NULL
          ORDER BY mr.id DESC`,
         [Number(ownerId), Number(ownerId)]
       );
@@ -105,14 +134,17 @@ export function createMaintenanceRequestRepository(pool) {
       const [rows] = await pool.query(
         `SELECT mr.id, mr.tenant_id, mr.unit_id, mr.description,
                 mr.image_url, mr.status, mr.assigned_to,
-                mr.resolution, mr.expense, mr.created_at, mr.updated_at
+                mr.resolution, mr.expense, mr.created_at, mr.updated_at,
+                t.full_name AS tenant_name, u.unit_number
          FROM maintenance_requests mr
          INNER JOIN tenants t ON t.id = mr.tenant_id
          INNER JOIN units u ON u.id = mr.unit_id
          INNER JOIN buildings b ON b.id = u.building_id
          INNER JOIN properties p ON p.id = b.property_id
          WHERE mr.id = ? AND t.owner_id = ? AND p.owner_id = ?
-           AND mr.deleted_at IS NULL
+           AND mr.deleted_at IS NULL AND t.deleted_at IS NULL
+           AND u.deleted_at IS NULL AND b.deleted_at IS NULL
+           AND p.deleted_at IS NULL
          LIMIT 1`,
         [Number(requestId), Number(ownerId), Number(ownerId)]
       );
@@ -128,34 +160,50 @@ export function createMaintenanceRequestRepository(pool) {
           'No active lease was found for this tenant'
         );
       }
-      const [result] = await pool.query(
-        `INSERT INTO maintenance_requests
-         (tenant_id, unit_id, description, image_url, status,
-          assigned_to, resolution, expense)
-         VALUES (?, ?, ?, ?, 'open', NULL, NULL, 0)`,
-        [
-          Number(tenantId),
-          unitId,
-          input.description.trim(),
-          input.imageUrl || null
-        ]
-      );
+      return insertRequest(tenantId, unitId, input);
+    },
+
+    async createByOwner(ownerId, tenantId, input) {
+      if (!Number.isInteger(Number(tenantId)) || Number(tenantId) <= 0) {
+        throw new MaintenanceRequestRepositoryError(
+          'VALIDATION_ERROR',
+          'A valid tenant is required'
+        );
+      }
+      validateInput(input);
+
       const [rows] = await pool.query(
-        `SELECT id, tenant_id, unit_id, description, image_url,
-                status, assigned_to, resolution, expense,
-                created_at, updated_at
-         FROM maintenance_requests
-         WHERE id = ?`,
-        [Number(result.insertId)]
+        `SELECT l.unit_id
+         FROM leases l
+         INNER JOIN tenants t ON t.id = l.tenant_id
+         INNER JOIN units u ON u.id = l.unit_id
+         INNER JOIN buildings b ON b.id = u.building_id
+         INNER JOIN properties p ON p.id = b.property_id
+         WHERE l.tenant_id = ? AND t.owner_id = ? AND p.owner_id = ?
+           AND l.status = 'active' AND l.deleted_at IS NULL
+           AND t.deleted_at IS NULL AND u.deleted_at IS NULL
+           AND b.deleted_at IS NULL AND p.deleted_at IS NULL
+         ORDER BY l.id DESC
+         LIMIT 1`,
+        [Number(tenantId), Number(ownerId), Number(ownerId)]
       );
-      return normalize(rows[0]);
+      if (!rows[0]) {
+        throw new MaintenanceRequestRepositoryError(
+          'LEASE_NOT_FOUND',
+          'An active lease for this tenant could not be found'
+        );
+      }
+      return insertRequest(tenantId, rows[0].unit_id, input);
     },
 
     async update(ownerId, requestId, input) {
       const existing = await this.findByOwner(ownerId, requestId);
       if (!existing) return null;
 
-      if (input.status !== undefined) {
+      if (
+        input.status !== undefined &&
+        input.status !== existing.status
+      ) {
         validateMaintenanceStatus(input.status);
         validateMaintenanceTransition(existing.status, input.status);
       }
