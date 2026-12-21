@@ -61,8 +61,11 @@ describe('payments view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('ABA-1-1');
     });
-    expect(host.textContent).toContain('USD $3000.00');
-    expect(host.textContent).toContain('pending');
+    expect(host.textContent).toContain('USD $3,000.00');
+    expect(host.textContent).toContain('Pending');
+    expect(host.querySelectorAll('.payments-summary__card'))
+      .toHaveLength(3);
+    expect(host.querySelector('.payments-table')).not.toBeNull();
 
     app.unmount();
     host.remove();
@@ -122,6 +125,48 @@ describe('payments view', () => {
     host.remove();
   });
 
+  it('keeps KHR invoice amounts as whole riel when creating payment', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([{
+      id: 2,
+      invoiceNumber: 'INV-2026-002',
+      totalAmount: 258000,
+      currency: 'KHR',
+      status: 'pending'
+    }]);
+    const createSpy = vi.spyOn(paymentApi, 'createPayment')
+      .mockResolvedValue({
+        payment: { id: 2, amount: 258000, currency: 'KHR' },
+        providerReference: 'ABA-KHR-2',
+        qrImage: 'data:image/png;base64,aGVsbG8='
+      });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#payment-amount')?.value)
+        .toBe('258000');
+      expect(host.textContent).toContain('KHR 258,000៛');
+    });
+    host.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+    await vi.waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith({
+        invoiceId: 2,
+        amount: 258000
+      });
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('shows receipt status and manually confirms a payment', async () => {
     vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([
       {
@@ -159,7 +204,7 @@ describe('payments view', () => {
     await router.isReady();
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('processing');
+      expect(host.textContent).toContain('Processing');
     });
     const confirmButton = Array.from(host.querySelectorAll('button'))
       .find((button) =>
@@ -203,7 +248,11 @@ describe('payments view', () => {
     await router.isReady();
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('Send QR to tenant');
+      expect(host.textContent).toContain('View QR');
+    });
+    host.querySelector('.payments-qr-button').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.payments-qr-modal')).not.toBeNull();
     });
     Array.from(host.querySelectorAll('button'))
       .find((button) => button.textContent.includes('Send QR to tenant'))
