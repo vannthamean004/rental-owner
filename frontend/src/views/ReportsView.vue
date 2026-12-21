@@ -569,6 +569,7 @@ onMounted(loadOverview);
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
   gap: 1.15rem;
+  margin-top: 1.25rem;
   margin-bottom: 1.4rem;
 }
 
