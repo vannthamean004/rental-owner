@@ -399,8 +399,16 @@ onMounted(() => loadData());
       @submit.prevent="submit"
     >
       <h2>Create ABA PayWay payment</h2>
-      <div class="payments-create-fields">
-        <label class="payments-field" for="payment-invoice">
+      <div
+        class="payments-create-fields"
+        :class="{
+          'has-currency': selectedInvoice && !selectedInvoice.currency
+        }"
+      >
+        <label
+          class="payments-field payments-field--invoice"
+          for="payment-invoice"
+        >
           <span>Invoice</span>
           <select
             id="payment-invoice"
@@ -455,7 +463,7 @@ onMounted(() => loadData());
         </label>
 
         <button
-          class="payments-primary-button"
+          class="payments-primary-button payments-create-fields__submit"
           type="submit"
           :disabled="isSubmitting || !invoices.some((invoice) => invoice.status !== 'paid')"
         >
@@ -859,16 +867,42 @@ onMounted(() => loadData());
 
 .payments-create-fields {
   display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(140px, 0.9fr) auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) auto;
+  grid-template-areas: "invoice amount submit";
   align-items: end;
   gap: 0.7rem;
   margin-top: 0.8rem;
+}
+
+.payments-create-fields.has-currency {
+  grid-template-columns:
+    minmax(0, 1.2fr)
+    minmax(105px, 0.55fr)
+    minmax(0, 0.9fr)
+    auto;
+  grid-template-areas: "invoice currency amount submit";
 }
 
 .payments-field {
   display: grid;
   min-width: 0;
   gap: 0.35rem;
+}
+
+.payments-field--invoice {
+  grid-area: invoice;
+}
+
+.payments-field--currency {
+  grid-area: currency;
+}
+
+.payments-field--amount {
+  grid-area: amount;
+}
+
+.payments-create-fields__submit {
+  grid-area: submit;
 }
 
 .payments-field > span:first-child {
@@ -891,10 +925,6 @@ onMounted(() => loadData());
 .payments-field select {
   min-width: 0;
   padding: 0 0.65rem;
-}
-
-.payments-field--currency {
-  max-width: 115px;
 }
 
 .payments-amount-input {
@@ -1387,10 +1417,16 @@ onMounted(() => loadData());
 
   .payments-create-fields {
     grid-template-columns: minmax(0, 1fr) minmax(120px, 0.7fr);
+    grid-template-areas:
+      "invoice amount"
+      "submit submit";
   }
 
-  .payments-primary-button {
-    grid-column: 1 / -1;
+  .payments-create-fields.has-currency {
+    grid-template-areas:
+      "invoice invoice"
+      "currency amount"
+      "submit submit";
   }
 }
 
@@ -1401,14 +1437,11 @@ onMounted(() => loadData());
 
   .payments-create-fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .payments-field--currency {
-    max-width: none;
-  }
-
-  .payments-primary-button {
-    grid-column: auto;
+    grid-template-areas:
+      "invoice"
+      "currency"
+      "amount"
+      "submit";
   }
 
   .payments-table-heading {

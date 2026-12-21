@@ -167,6 +167,45 @@ describe('payments view', () => {
     host.remove();
   });
 
+  it('keeps the payment form grid stable when an invoice currency is unset', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([{
+      id: 3,
+      invoiceNumber: 'INV-2026-003',
+      totalAmount: 258000,
+      currency: null,
+      status: 'pending'
+    }]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('.payments-create-fields')?.classList
+          .contains('has-currency')
+      ).toBe(true);
+    });
+    const currency = host.querySelector('#payment-currency');
+    currency.value = 'USD';
+    currency.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('.payments-create-fields')?.classList
+          .contains('has-currency')
+      ).toBe(true);
+      expect(host.querySelector('#payment-amount').value)
+        .toBe('2580.00');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('shows receipt status and manually confirms a payment', async () => {
     vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([
       {
