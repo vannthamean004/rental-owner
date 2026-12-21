@@ -768,6 +768,7 @@ onUnmounted(() => {
   overflow-y: auto;
   padding: 1rem;
   background: #f8f9fc;
+  max-height: 420px;
 }
 
 .chat-inbox__empty {
@@ -884,7 +885,7 @@ onUnmounted(() => {
 }
 
 .chat-inbox {
-  height: min(68vh, 680px);
+  height: auto;
   min-height: 570px;
   grid-template-columns:
     minmax(225px, 0.9fr)
@@ -1480,12 +1481,12 @@ onUnmounted(() => {
 
 @media (min-width: 1101px) {
   .chat-inbox {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
   .chat-inbox__details {
     min-height: 0;
-    overflow-y: auto;
+    overflow: visible;
   }
 }
 </style>
