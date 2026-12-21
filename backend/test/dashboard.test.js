@@ -51,6 +51,12 @@ function createFakePool() {
           { status: 'overdue', invoice_count: 1 }
         ]];
       }
+      if (sql.includes('GROUP BY i.currency')) {
+        return [[
+          { currency: 'USD', total_amount: 25000, payment_count: 2 },
+          { currency: 'KHR', total_amount: 12000, payment_count: 1 }
+        ]];
+      }
       if (sql.includes('FROM maintenance_requests mr')) {
         return [[
           { status: 'open', request_count: 2 },
@@ -77,6 +83,18 @@ test('dashboard repository aggregates owner data', async () => {
   assert.equal(dashboard.units.occupied, 3);
   assert.equal(dashboard.invoices.overdue, 1);
   assert.equal(dashboard.maintenance.open, 2);
+});
+
+test('dashboard repository returns current-month income by currency', async () => {
+  const repository =
+    createDashboardRepository(createFakePool());
+  const dashboard =
+    await repository.getOwnerDashboard(1);
+
+  assert.deepEqual(dashboard.monthlyIncome, [
+    { currency: 'USD', totalAmount: 25000, paymentCount: 2 },
+    { currency: 'KHR', totalAmount: 12000, paymentCount: 1 }
+  ]);
 });
 
 test('income report returns integer cents and count', async () => {

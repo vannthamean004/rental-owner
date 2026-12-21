@@ -71,6 +71,27 @@ export function createDashboardRepository(pool) {
         if (row.status === 'overdue') invoices.overdue = Number(row.invoice_count);
       }
 
+      const [incomeRows] = await pool.query(
+        `SELECT i.currency, SUM(p.amount) AS total_amount,
+                COUNT(*) AS payment_count
+         FROM payments p
+         INNER JOIN invoices i ON i.id = p.invoice_id
+         INNER JOIN leases l ON l.id = i.lease_id
+         INNER JOIN tenants t ON t.id = l.tenant_id
+         WHERE t.owner_id = ? AND p.status = 'paid'
+           AND p.confirmed_at >= DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')
+           AND p.confirmed_at < DATE_ADD(LAST_DAY(CURRENT_DATE()), INTERVAL 1 DAY)
+           AND p.deleted_at IS NULL AND i.deleted_at IS NULL
+           AND l.deleted_at IS NULL AND t.deleted_at IS NULL
+         GROUP BY i.currency`,
+        [Number(ownerId)]
+      );
+      const monthlyIncome = incomeRows.map((row) => ({
+        currency: row.currency || null,
+        totalAmount: Number(row.total_amount || 0),
+        paymentCount: Number(row.payment_count || 0)
+      }));
+
       const [maintenanceRows] = await pool.query(
         `SELECT mr.status, COUNT(*) AS request_count
          FROM maintenance_requests mr
@@ -94,7 +115,7 @@ export function createDashboardRepository(pool) {
         if (row.status === 'resolved') maintenance.resolved = Number(row.request_count);
         if (row.status === 'cancelled') maintenance.cancelled = Number(row.request_count);
       }
-      return { units: counts, invoices, maintenance };
+      return { units: counts, invoices, monthlyIncome, maintenance };
     },
 
     async getIncome(ownerId, startDate, endDate) {

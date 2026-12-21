@@ -1,9 +1,15 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getCurrentOwner } from '../services/auth-api.js';
+import { getDashboard } from '../services/report-api.js';
+import { listChatConversations } from '../services/chat-api.js';
 
 const owner = ref(null);
 const errorMessage = ref('');
+const dashboard = ref(null);
+const unreadMessageCount = ref(null);
+const isLoadingSummary = ref(true);
+const summaryError = ref('');
 
 const dashboardLinks = [
   {
@@ -82,8 +88,137 @@ const dashboardLinks = [
     to: '/reports',
     color: 'rose',
     icon: 'M4 19V5m0 14h17M8 16v-4m5 4V8m5 8v-7'
+  },
+  {
+    title: 'Messages',
+    description: 'View tenant messages, alerts, and communications.',
+    to: '/messages',
+    color: 'violet',
+    icon: 'M4 5h16v11H8l-4 4V5Zm4 4h8m-8 4h5'
   }
 ];
+
+function formatCurrencyAmount(amount, currency) {
+  const value = Number(amount) || 0;
+  if (currency === 'USD') {
+    return `$${(value / 100).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+  }
+  if (currency === 'KHR') {
+    return `KHR ${value.toLocaleString('en-US')}៛`;
+  }
+  return `${currency} ${value.toLocaleString('en-US')}`;
+}
+
+function monthlyIncomeValue() {
+  if (!dashboard.value) return isLoadingSummary.value ? 'Loading...' : '—';
+  if (!Array.isArray(dashboard.value.monthlyIncome)) return 'Unavailable';
+
+  const income = dashboard.value.monthlyIncome;
+  if (!income.length) return 'No payments';
+  if (income.some((item) => !item.currency)) return 'Currency needed';
+  if (income.length > 1) return 'Multiple currencies';
+  return formatCurrencyAmount(income[0].totalAmount, income[0].currency);
+}
+
+function monthlyIncomeDetail() {
+  if (!dashboard.value) {
+    return isLoadingSummary.value
+      ? 'Loading this month...'
+      : 'Income data unavailable';
+  }
+  if (!Array.isArray(dashboard.value.monthlyIncome)) {
+    return 'Income data unavailable';
+  }
+  if (!dashboard.value.monthlyIncome.length) {
+    return 'No confirmed payments this month';
+  }
+  return dashboard.value.monthlyIncome.map((item) => (
+    item.currency
+      ? `${formatCurrencyAmount(item.totalAmount, item.currency)} · ${item.paymentCount} payments`
+      : `${item.paymentCount} payments need a currency`
+  )).join(' · ');
+}
+
+const summaryCards = computed(() => {
+  const units = dashboard.value?.units;
+  const invoices = dashboard.value?.invoices;
+  const totalUnits = units
+    ? units.occupied + units.vacant + units.inactive
+    : null;
+  const pendingInvoices = invoices?.pending ?? null;
+  const overdueInvoices = invoices?.overdue ?? null;
+  const unpaidInvoices =
+    pendingInvoices === null || overdueInvoices === null
+      ? null
+      : pendingInvoices + overdueInvoices;
+  const unavailable = isLoadingSummary.value ? 'Loading...' : '—';
+
+  return [
+    {
+      title: 'Total Units',
+      value: totalUnits === null ? unavailable : `${totalUnits} Units`,
+      detail: units
+        ? `${units.vacant} vacant units`
+        : 'Unit data unavailable',
+      color: 'blue',
+      icon: 'M4 20V4h16v16M4 9h16M9 4v5m6-5v5M9 13h.01M15 13h.01M9 17h.01M15 17h.01'
+    },
+    {
+      title: 'Monthly Income',
+      value: monthlyIncomeValue(),
+      detail: monthlyIncomeDetail(),
+      color: 'green',
+      icon: 'M12 3v18m5-14.5c0-1.4-1.4-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 3.5 5 2 5 3.5-1.4 2.5-5 2.5-5-1.1-5-2.5'
+    },
+    {
+      title: 'Unpaid Invoices',
+      value: unpaidInvoices === null ? unavailable : `${unpaidInvoices} Total`,
+      detail: invoices
+        ? `${pendingInvoices} pending · ${overdueInvoices} overdue`
+        : 'Invoice data unavailable',
+      color: 'rose',
+      icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6m-6 4h3'
+    },
+    {
+      title: 'Unread Messages',
+      value: unreadMessageCount.value === null
+        ? unavailable
+        : `${unreadMessageCount.value} New`,
+      detail: 'Unread tenant messages',
+      color: 'violet',
+      icon: 'M4 5h16v11H8l-4 4V5Zm4 4h8m-8 4h5'
+    }
+  ];
+});
+
+async function loadSummary() {
+  const errors = [];
+  const [dashboardResult, conversationsResult] = await Promise.allSettled([
+    getDashboard(),
+    listChatConversations()
+  ]);
+
+  if (dashboardResult.status === 'fulfilled') {
+    dashboard.value = dashboardResult.value;
+  } else {
+    errors.push(dashboardResult.reason.message || 'Unable to load dashboard metrics');
+  }
+
+  if (conversationsResult.status === 'fulfilled') {
+    unreadMessageCount.value = conversationsResult.value.reduce(
+      (total, conversation) => total + Number(conversation.unreadCount || 0),
+      0
+    );
+  } else {
+    errors.push(conversationsResult.reason.message || 'Unable to load unread messages');
+  }
+
+  summaryError.value = errors.join(' ');
+  isLoadingSummary.value = false;
+}
 
 getCurrentOwner()
   .then((data) => {
@@ -92,6 +227,8 @@ getCurrentOwner()
   .catch((error) => {
     errorMessage.value = error.message || 'Unable to load dashboard';
   });
+
+onMounted(loadSummary);
 </script>
 
 <template>
@@ -120,6 +257,33 @@ getCurrentOwner()
       <p v-if="errorMessage" class="alert alert-danger owner-error" role="alert">
         {{ errorMessage }}
       </p>
+
+      <p v-if="summaryError" class="alert alert-warning owner-error" role="alert">
+        {{ summaryError }}
+      </p>
+
+      <section class="dashboard-summary" aria-label="Portfolio summary">
+        <article
+          v-for="item in summaryCards"
+          :key="item.title"
+          class="dashboard-summary__card"
+        >
+          <span
+            class="dashboard-summary__icon"
+            :class="`is-${item.color}`"
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 24 24" fill="none">
+              <path :d="item.icon" />
+            </svg>
+          </span>
+          <span class="dashboard-summary__content">
+            <span class="dashboard-summary__title">{{ item.title }}</span>
+            <strong class="dashboard-summary__value">{{ item.value }}</strong>
+            <small class="dashboard-summary__detail">{{ item.detail }}</small>
+          </span>
+        </article>
+      </section>
 
       <div class="section-heading">
         <div>
@@ -379,6 +543,71 @@ getCurrentOwner()
   stroke-width: 2;
 }
 
+.dashboard-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-top: 1.1rem;
+}
+
+.dashboard-summary__card {
+  display: flex;
+  min-width: 0;
+  min-height: 100px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  border: 1px solid #e8ebf2;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 12px rgba(31, 41, 65, 0.025);
+}
+
+.dashboard-summary__icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.dashboard-summary__icon svg {
+  width: 19px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.dashboard-summary__content {
+  display: grid;
+  min-width: 0;
+  gap: 0.12rem;
+}
+
+.dashboard-summary__title,
+.dashboard-summary__detail {
+  overflow: hidden;
+  color: #788294;
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-summary__value {
+  overflow: hidden;
+  color: #202a3b;
+  font-size: clamp(0.82rem, 1vw, 1rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-summary__detail {
+  color: #7f8999;
+  font-size: 0.63rem;
+}
+
 .section-heading {
   display: flex;
   align-items: end;
@@ -520,6 +749,10 @@ getCurrentOwner()
   .dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .dashboard-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 600px) {
@@ -566,6 +799,15 @@ getCurrentOwner()
   .dashboard-grid {
     grid-template-columns: 1fr;
     gap: 0.7rem;
+  }
+
+  .dashboard-summary {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .dashboard-summary__card {
+    min-height: 85px;
   }
 
   .dashboard-card {
