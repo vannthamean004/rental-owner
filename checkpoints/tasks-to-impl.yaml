@@ -51,7 +51,7 @@ tasks:
         failed: 0
         skipped: 0
         failures: []
-      notes: "npm run build and npm run lint passed. Migration 021 was not applied remotely and deployment was not performed."
+      notes: "npm run build and npm run lint passed. Migration 021 was applied and verified on production; Render health and database health returned 200; the protected chat route returned expected 401; the Vercel chat bundle was verified."
     upstream_trace:
       plan_item: "Direct user request; no separate plan was supplied"
       requirements: ["Shared text conversation across Mini App, Telegram, and owner dashboard"]
@@ -658,6 +658,6 @@ validation:
   passed: true
   errors: []
   warnings:
-    - "No live Sandbox payment or remote database migration was performed."
+    - "Previous M9 validation did not run a live Sandbox payment or remote database migration."
     - "No upstream plan, feature specification, or task breakdown was supplied for the direct chat request."
   blocking_issues: []

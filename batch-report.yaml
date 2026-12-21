@@ -87,8 +87,6 @@ errors: []
 warnings:
   - severity: MEDIUM
     message: "No upstream plan, feature specification, or task breakdown was supplied; traceability uses the direct user request."
-  - severity: MEDIUM
-    message: "Migration 021 has not been applied to a remote database and the feature has not been deployed."
 test_results:
   DIRECT-CHAT:
     command: "npm test"
@@ -101,6 +99,22 @@ validation:
   build_passed: true
   lint_command: "npm run lint"
   lint_passed: true
+deployment:
+  commit: "076987d"
+  branch: "master"
+  migration:
+    version: "021_chat_messages"
+    applied: true
+    verified: true
+  render:
+    health_status: 200
+    database_health_status: 200
+    chat_route_status: 401
+    chat_route_note: "Expected AUTH_REQUIRED response verifies the route is live and protected."
+  vercel:
+    url: "https://frontend-seven-wine-qatfsti70q.vercel.app"
+    status: 200
+    chat_bundle_verified: true
 previous_batch:
   batch_id: "M9"
   completed_tasks: ["T088", "T089", "T090", "T091"]
