@@ -772,6 +772,41 @@ a {
   overflow: hidden;
 }
 
+.report-stat-card__icon {
+  position: absolute;
+  top: 1.15rem;
+  right: 1.15rem;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.report-stat-card__icon svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.report-stat-card--units .report-stat-card__icon {
+  background: #eaf2ff;
+  color: #4783dc;
+}
+
+.report-stat-card--invoices .report-stat-card__icon {
+  background: #e6f6ef;
+  color: #36a17b;
+}
+
+.report-stat-card--maintenance .report-stat-card__icon {
+  background: #fff4dc;
+  color: #c48825;
+}
+
 .report-stat-card::before {
   position: absolute;
   inset: 0 0 auto;

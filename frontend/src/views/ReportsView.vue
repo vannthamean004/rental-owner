@@ -271,6 +271,11 @@ onMounted(loadOverview);
     <div v-else-if="dashboard" class="row g-3 mb-4 report-stat-grid">
       <div class="col-md-4">
         <div class="card card-body report-stat-card report-stat-card--units">
+          <span class="report-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 20h16M6 20V5h8v15m0-9h4v9M9 8h2m-2 3h2m-2 3h2m6 0h1" />
+            </svg>
+          </span>
           <h2 class="h6">Units</h2>
           <strong>{{ dashboard.units.occupied }}</strong>
           <p class="mb-0">Occupied</p>
@@ -283,6 +288,12 @@ onMounted(loadOverview);
       </div>
       <div class="col-md-4">
         <div class="card card-body report-stat-card report-stat-card--invoices">
+          <span class="report-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 3.5h12v17l-3-1.5-3 1.5-3-1.5-3 1.5v-17Z" />
+              <path d="M9 8h6m-6 4h6m-6 4h3" />
+            </svg>
+          </span>
           <h2 class="h6">Invoices</h2>
           <strong>{{ dashboard.invoices.paid }}</strong>
           <p class="mb-0">Paid</p>
@@ -295,6 +306,11 @@ onMounted(loadOverview);
       </div>
       <div class="col-md-4">
         <div class="card card-body report-stat-card report-stat-card--maintenance">
+          <span class="report-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M14.7 6.3a5 5 0 0 0-6.5 6.5L3.5 17.5a2.1 2.1 0 1 0 3 3l4.7-4.7a5 5 0 0 0 6.5-6.5l-3.5 3.5-3-3 3.5-3.5Z" />
+            </svg>
+          </span>
           <h2 class="h6">Maintenance</h2>
           <strong>{{ dashboard.maintenance.open }}</strong>
           <p class="mb-0">Open requests</p>
@@ -319,6 +335,10 @@ onMounted(loadOverview);
           :disabled="!report || isGenerating"
           @click="exportCsv"
         >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="4" width="17" height="16" rx="2" />
+            <path d="M3.5 9h17M3.5 14h17M9 4v16m6-16v16" />
+          </svg>
           Export CSV
         </button>
       </div>
@@ -416,6 +436,10 @@ onMounted(loadOverview);
           </label>
           <span v-else-if="selectedCurrency" class="report-currency-badge">
             {{ selectedCurrency }}
+          </span>
+          <span class="report-income-legend">
+            <i aria-hidden="true"></i>
+            Total
           </span>
         </div>
 
@@ -723,7 +747,35 @@ onMounted(loadOverview);
 }
 
 .report-export-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   white-space: nowrap;
+}
+
+.report-export-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.report-income-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #647087;
+  font-size: 0.76rem;
+}
+
+.report-income-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #626de3;
 }
 
 .income-report-result > span {

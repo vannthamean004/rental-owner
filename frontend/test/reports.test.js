@@ -88,6 +88,10 @@ describe('reports view', () => {
     });
     expect(host.querySelector('.report-income-svg')).not.toBeNull();
     expect(host.querySelector('.report-occupancy-svg')).not.toBeNull();
+    expect(host.querySelectorAll('.report-stat-card__icon')).toHaveLength(3);
+    expect(host.querySelector('.report-export-button svg')).not.toBeNull();
+    expect(host.querySelector('.report-income-legend')?.textContent)
+      .toContain('Total');
 
     host.querySelector('#income-start').value =
       '2026-01-01';
