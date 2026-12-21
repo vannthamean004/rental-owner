@@ -283,7 +283,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="container py-4">
+  <main class="container py-5">
     <PageHeading
       eyebrow="COMMUNICATION"
       title="Messages"
