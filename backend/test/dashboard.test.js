@@ -37,6 +37,28 @@ test('income date range rejects invalid or reversed dates', () => {
 function createFakePool() {
   return {
     async query(sql) {
+      if (sql.includes('DATE(p.confirmed_at) BETWEEN ? AND ?')) {
+        return [[
+          { currency: 'USD', income_amount: 900000, payment_count: 3 },
+          { currency: 'KHR', income_amount: 12000, payment_count: 1 }
+        ]];
+      }
+      if (sql.includes('GROUP BY DATE_FORMAT(p.confirmed_at')) {
+        return [[
+          {
+            month: '2026-01',
+            currency: 'USD',
+            total_amount: 25000,
+            payment_count: 2
+          },
+          {
+            month: '2026-01',
+            currency: 'KHR',
+            total_amount: 12000,
+            payment_count: 1
+          }
+        ]];
+      }
       if (sql.includes('FROM units u')) {
         return [[
           { status: 'occupied', unit_count: 3 },
@@ -63,12 +85,6 @@ function createFakePool() {
           { status: 'assigned', request_count: 1 },
           { status: 'in_progress', request_count: 1 }
         ]];
-      }
-      if (sql.includes('SUM(p.amount)')) {
-        return [[{
-          income_cents: 900000,
-          payment_count: 3
-        }]];
       }
       return [[]];
     }
@@ -97,7 +113,7 @@ test('dashboard repository returns current-month income by currency', async () =
   ]);
 });
 
-test('income report returns integer cents and count', async () => {
+test('income report groups totals by currency and preserves total count', async () => {
   const repository =
     createDashboardRepository(createFakePool());
   const report = await repository.getIncome(
@@ -105,8 +121,42 @@ test('income report returns integer cents and count', async () => {
     '2026-01-01',
     '2026-01-31'
   );
-  assert.equal(report.incomeCents, 900000);
-  assert.equal(report.paymentCount, 3);
+  assert.equal(report.incomeCents, 912000);
+  assert.equal(report.paymentCount, 4);
+  assert.deepEqual(report.incomeByCurrency, [
+    { currency: 'USD', totalAmount: 900000, paymentCount: 3 },
+    { currency: 'KHR', totalAmount: 12000, paymentCount: 1 }
+  ]);
+});
+
+test('monthly income is grouped by month and currency', async () => {
+  const repository =
+    createDashboardRepository(createFakePool());
+  const months = await repository.getMonthlyIncome(1, 6);
+
+  assert.deepEqual(months, [
+    {
+      month: '2026-01',
+      currency: 'USD',
+      totalAmount: 25000,
+      paymentCount: 2
+    },
+    {
+      month: '2026-01',
+      currency: 'KHR',
+      totalAmount: 12000,
+      paymentCount: 1
+    }
+  ]);
+});
+
+test('monthly income rejects invalid month counts', async () => {
+  const repository =
+    createDashboardRepository(createFakePool());
+  await assert.rejects(
+    repository.getMonthlyIncome(1, 25),
+    { code: 'VALIDATION_ERROR' }
+  );
 });
 
 test('protected dashboard routes require session', async () => {
@@ -127,4 +177,10 @@ test('protected dashboard routes require session', async () => {
     .set('Cookie', authCookie(1));
   assert.equal(owner.status, 200);
   assert.equal(owner.body.data.units.occupied, 3);
+
+  const monthlyIncome = await request(app)
+    .get('/api/reports/income/monthly?months=6')
+    .set('Cookie', authCookie(1));
+  assert.equal(monthlyIncome.status, 200);
+  assert.equal(monthlyIncome.body.data.months.length, 2);
 });

@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../config.js';
-import { getCsrfToken, AuthApiError } from './auth-api.js';
+import { AuthApiError } from './auth-api.js';
 
 async function reportRequest(path) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -31,6 +31,14 @@ export async function getIncomeReport(startDate, endDate) {
   const data =
     await reportRequest(`/api/reports/income?${params}`);
   return data.report;
+}
+
+export async function getMonthlyIncome(months = 6) {
+  const params = new URLSearchParams({ months: String(months) });
+  const data = await reportRequest(
+    `/api/reports/income/monthly?${params}`
+  );
+  return data.months;
 }
 
 export async function listNotifications() {

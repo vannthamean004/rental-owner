@@ -47,10 +47,32 @@ describe('reports view', () => {
           cancelled: 0
         }
       });
+    const now = new Date();
+    const currentMonth =
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    vi.spyOn(reportApi, 'getMonthlyIncome')
+      .mockResolvedValue([
+        {
+          month: currentMonth,
+          currency: 'USD',
+          totalAmount: 250000,
+          paymentCount: 2
+        }
+      ]);
     vi.spyOn(reportApi, 'getIncomeReport')
       .mockResolvedValue({
-        incomeCents: 900000,
-        paymentCount: 3
+        incomeByCurrency: [
+          {
+            currency: 'USD',
+            totalAmount: 900000,
+            paymentCount: 3
+          },
+          {
+            currency: 'KHR',
+            totalAmount: 12000,
+            paymentCount: 1
+          }
+        ]
       });
 
     const host = document.createElement('div');
@@ -64,6 +86,8 @@ describe('reports view', () => {
         host.querySelector('.report-stat-card--units > strong')?.textContent
       ).toBe('3');
     });
+    expect(host.querySelector('.report-income-svg')).not.toBeNull();
+    expect(host.querySelector('.report-occupancy-svg')).not.toBeNull();
 
     host.querySelector('#income-start').value =
       '2026-01-01';
@@ -82,9 +106,8 @@ describe('reports view', () => {
       })
     );
     await vi.waitFor(() => {
-      expect(host.textContent).toContain(
-        '900000 cents'
-      );
+      expect(host.textContent).toContain('$9,000.00');
+      expect(host.textContent).toContain('12,000 ៛');
     });
     app.unmount();
     host.remove();
