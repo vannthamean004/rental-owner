@@ -13,6 +13,27 @@ function createPool({ ownerId = 2, telegramUserId = 55 } = {}) {
     calls,
     async query(sql, values = []) {
       calls.push({ sql, values });
+      if (sql.includes('SELECT DISTINCT t.id AS tenant_id')) {
+        return [[{
+          tenant_id: 7,
+          full_name: 'Thida',
+          phone: '0887919333',
+          property_name: 'Rental Home',
+          building_name: 'Building B',
+          unit_number: '302',
+          lease_status: 'active',
+          lease_start_date: '2026-01-01',
+          lease_end_date: '2027-12-31',
+          monthly_rent: 45000,
+          deposit_amount: 90000,
+          pending_invoice_count: 0,
+          overdue_invoice_count: 0,
+          last_message: 'Hello',
+          last_sender_role: 'tenant',
+          last_message_at: new Date('2026-12-21T06:00:00Z'),
+          unread_count: 2
+        }]];
+      }
       if (sql.includes('SELECT t.id AS tenant_id, tl.telegram_user_id')) {
         return ownerId === Number(values[1]) ? [[{
           tenant_id: 7,
@@ -60,6 +81,25 @@ function createPool({ ownerId = 2, telegramUserId = 55 } = {}) {
     }
   };
 }
+
+test('lists tenant conversation details with current lease and payment status', async () => {
+  const pool = createPool();
+  const repository = createChatMessageRepository(pool);
+
+  const [conversation] = await repository.listConversationsByOwner(2);
+
+  assert.equal(conversation.tenantId, 7);
+  assert.equal(conversation.propertyName, 'Rental Home');
+  assert.equal(conversation.buildingName, 'Building B');
+  assert.equal(conversation.unitNumber, '302');
+  assert.equal(conversation.leaseStatus, 'active');
+  assert.equal(conversation.monthlyRent, 45000);
+  assert.equal(conversation.depositAmount, 90000);
+  assert.equal(conversation.pendingInvoiceCount, 0);
+  assert.equal(conversation.overdueInvoiceCount, 0);
+  assert.equal(conversation.unreadCount, 2);
+  assert.deepEqual(pool.calls[0].values, [2]);
+});
 
 test('stores linked tenant messages and marks owner replies as read by tenant', async () => {
   const pool = createPool();

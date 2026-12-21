@@ -7,6 +7,16 @@ const conversations = [{
   tenantId: 7,
   tenantName: 'Thida',
   phone: '0887919333',
+  propertyName: 'Rental Home',
+  buildingName: 'Building B',
+  unitNumber: '302',
+  leaseStatus: 'active',
+  leaseStartDate: '2026-01-01',
+  leaseEndDate: '2027-12-31',
+  monthlyRent: 45000,
+  depositAmount: 90000,
+  pendingInvoiceCount: 0,
+  overdueInvoiceCount: 0,
   lastMessage: 'Hello',
   lastSenderRole: 'tenant',
   lastMessageAt: '2026-12-20T10:00:00Z',
@@ -30,6 +40,39 @@ function mountView() {
 describe('Owner chat inbox', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('shows searchable conversations and tenant lease details', async () => {
+    vi.spyOn(chatApi, 'listChatConversations')
+      .mockResolvedValue([
+        conversations[0],
+        {
+          ...conversations[0],
+          tenantId: 8,
+          tenantName: 'Sokha',
+          phone: '012345678'
+        }
+      ]);
+    vi.spyOn(chatApi, 'listChatMessages').mockResolvedValue([]);
+
+    const { host, unmount } = mountView();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.chat-inbox__conversation'))
+        .toHaveLength(2);
+      expect(host.textContent).toContain('Building B, Unit 302');
+      expect(host.textContent).toContain('$450.00 / month');
+      expect(host.textContent).toContain('Up to date');
+    });
+
+    const search = host.querySelector('[aria-label="Search conversations"]');
+    search.value = '012345678';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.chat-inbox__conversation'))
+        .toHaveLength(1);
+      expect(host.textContent).toContain('Sokha');
+    });
+    unmount();
   });
 
   it('loads a tenant thread and sends the owner reply', async () => {

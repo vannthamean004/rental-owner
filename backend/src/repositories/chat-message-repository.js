@@ -23,6 +23,10 @@ function normalizeMessage(row) {
   };
 }
 
+function nullableNumber(value) {
+  return value === null || value === undefined ? null : Number(value);
+}
+
 function validateMessage(body) {
   if (
     typeof body !== 'string' ||
@@ -129,7 +133,20 @@ export function createChatMessageRepository(pool) {
   return {
     async listConversationsByOwner(ownerId) {
       const [rows] = await pool.query(
-        `SELECT t.id AS tenant_id, t.full_name, t.phone,
+        `SELECT DISTINCT t.id AS tenant_id, t.full_name, t.phone,
+                p.name AS property_name, b.name AS building_name,
+                u.unit_number, l.status AS lease_status,
+                l.start_date AS lease_start_date,
+                l.end_date AS lease_end_date,
+                l.monthly_rent, l.deposit_amount,
+                (SELECT COUNT(*)
+                 FROM invoices i
+                 WHERE i.lease_id = l.id AND i.status = 'pending'
+                   AND i.deleted_at IS NULL) AS pending_invoice_count,
+                (SELECT COUNT(*)
+                 FROM invoices i
+                 WHERE i.lease_id = l.id AND i.status = 'overdue'
+                   AND i.deleted_at IS NULL) AS overdue_invoice_count,
                 (SELECT cm.body
                  FROM chat_messages cm
                  WHERE cm.tenant_id = t.id
@@ -153,8 +170,24 @@ export function createChatMessageRepository(pool) {
          FROM tenants t
          INNER JOIN telegram_links tl
            ON tl.tenant_id = t.id AND tl.status = 'used'
+         LEFT JOIN leases l
+           ON l.id = (
+             SELECT candidate.id
+             FROM leases candidate
+             WHERE candidate.tenant_id = t.id
+               AND candidate.deleted_at IS NULL
+               AND candidate.status IN ('draft', 'active')
+             ORDER BY (candidate.status = 'active') DESC,
+                      candidate.start_date DESC, candidate.id DESC
+             LIMIT 1
+           )
+         LEFT JOIN units u
+           ON u.id = l.unit_id AND u.deleted_at IS NULL
+         LEFT JOIN buildings b
+           ON b.id = u.building_id AND b.deleted_at IS NULL
+         LEFT JOIN properties p
+           ON p.id = b.property_id AND p.deleted_at IS NULL
          WHERE t.owner_id = ? AND t.deleted_at IS NULL
-         GROUP BY t.id, t.full_name, t.phone
          ORDER BY last_message_at DESC, t.id DESC`,
         [Number(ownerId)]
       );
@@ -162,6 +195,16 @@ export function createChatMessageRepository(pool) {
         tenantId: Number(row.tenant_id),
         tenantName: row.full_name,
         phone: row.phone,
+        propertyName: row.property_name,
+        buildingName: row.building_name,
+        unitNumber: row.unit_number,
+        leaseStatus: row.lease_status,
+        leaseStartDate: row.lease_start_date,
+        leaseEndDate: row.lease_end_date,
+        monthlyRent: nullableNumber(row.monthly_rent),
+        depositAmount: nullableNumber(row.deposit_amount),
+        pendingInvoiceCount: Number(row.pending_invoice_count || 0),
+        overdueInvoiceCount: Number(row.overdue_invoice_count || 0),
         lastMessage: row.last_message,
         lastSenderRole: row.last_sender_role,
         lastMessageAt: row.last_message_at,
