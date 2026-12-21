@@ -1477,4 +1477,15 @@ onUnmounted(() => {
     border-bottom: 1px solid #edf0f4;
   }
 }
+
+@media (min-width: 1101px) {
+  .chat-inbox {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .chat-inbox__details {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
 </style>
