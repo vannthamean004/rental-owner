@@ -1,8 +1,16 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch
+} from 'vue';
 import {
   createTelegramInvoiceQr,
+  loadTelegramChatMessages,
   loadTelegramTenantData,
+  sendTelegramChatMessage,
   submitTelegramMaintenanceRequest
 } from '../services/telegram-mini-app-api.js';
 
@@ -10,6 +18,7 @@ const tabs = [
   { id: 'home', label: 'ទំព័រដើម', icon: '⌂' },
   { id: 'invoices', label: 'វិក្កយបត្រ', icon: '▤' },
   { id: 'payments', label: 'បង់ប្រាក់', icon: '◉' },
+  { id: 'chat', label: 'សារ', icon: '✉' },
   { id: 'repairs', label: 'ជួសជុល', icon: '⚒' }
 ];
 const activeTab = ref('home');
@@ -19,10 +28,18 @@ const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
 const requestDescription = ref('');
 const qrPayment = ref(null);
+const chatMessages = ref([]);
+const chatBody = ref('');
+const isLoadingChat = ref(false);
+const isSendingChat = ref(false);
+const chatError = ref('');
+const chatSuccess = ref('');
 const errorMessage = ref('');
 const successMessage = ref('');
 const webApp = window.Telegram?.WebApp || null;
 const initData = webApp?.initData || '';
+let chatRefreshTimer = null;
+let chatRequestPending = false;
 
 const displayName = computed(() =>
   tenantData.value?.user?.displayName || 'អ្នកជួល'
@@ -134,6 +151,60 @@ async function loadData() {
   }
 }
 
+function formatChatTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('km-KH', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Phnom_Penh'
+  }).format(date);
+}
+
+async function loadChat({ quiet = false } = {}) {
+  if (!initData || chatRequestPending) return;
+  chatRequestPending = true;
+  if (!quiet) {
+    isLoadingChat.value = true;
+    chatError.value = '';
+  }
+  try {
+    const result = await loadTelegramChatMessages(initData);
+    chatMessages.value = result.messages;
+  } catch (error) {
+    if (!quiet) {
+      chatError.value =
+        error.message || 'មិនអាចផ្ទុកសារបានទេ។';
+    }
+  } finally {
+    chatRequestPending = false;
+    isLoadingChat.value = false;
+  }
+}
+
+async function sendChat() {
+  const body = chatBody.value.trim();
+  if (!body || body.length > 4000 || isSendingChat.value) return;
+  isSendingChat.value = true;
+  chatError.value = '';
+  chatSuccess.value = '';
+  try {
+    const result = await sendTelegramChatMessage(initData, body);
+    chatMessages.value = [
+      ...chatMessages.value,
+      result.message
+    ];
+    chatBody.value = '';
+    chatSuccess.value = 'បានផ្ញើសារទៅម្ចាស់ផ្ទះរួចរាល់។';
+    webApp?.HapticFeedback?.notificationOccurred?.('success');
+  } catch (error) {
+    chatError.value = error.message || 'មិនអាចផ្ញើសារបានទេ។';
+    webApp?.HapticFeedback?.notificationOccurred?.('error');
+  } finally {
+    isSendingChat.value = false;
+  }
+}
+
 async function payInvoice(invoice) {
   payingInvoiceId.value = invoice.id;
   errorMessage.value = '';
@@ -196,6 +267,26 @@ onMounted(() => {
   webApp?.setHeaderColor?.('#f4f6fb');
   webApp?.setBackgroundColor?.('#f4f6fb');
   void loadData();
+});
+
+watch(activeTab, (tab) => {
+  if (chatRefreshTimer) {
+    window.clearInterval(chatRefreshTimer);
+    chatRefreshTimer = null;
+  }
+  if (tab === 'chat') {
+    void loadChat();
+    chatRefreshTimer = window.setInterval(
+      () => void loadChat({ quiet: true }),
+      5000
+    );
+  }
+});
+
+onUnmounted(() => {
+  if (chatRefreshTimer) {
+    window.clearInterval(chatRefreshTimer);
+  }
 });
 </script>
 
@@ -494,6 +585,83 @@ onMounted(() => {
               <h3>មិនទាន់មានប្រវត្តិបង់ប្រាក់</h3>
               <p>ការបង់ប្រាក់របស់អ្នកនឹងបង្ហាញនៅទីនេះ។</p>
             </div>
+          </div>
+        </section>
+
+        <section v-else-if="activeTab === 'chat'" class="tenant-section">
+          <div class="tenant-section-heading">
+            <div>
+              <p class="tenant-eyebrow">MESSAGE YOUR LANDLORD</p>
+              <h2>ជជែកជាមួយម្ចាស់ផ្ទះ</h2>
+            </div>
+            <button
+              type="button"
+              class="tenant-button tenant-button--small"
+              :disabled="isLoadingChat"
+              @click="loadChat()"
+            >
+              ធ្វើបច្ចុប្បន្នភាព
+            </button>
+          </div>
+          <p v-if="chatError" class="tenant-alert tenant-alert--error" role="alert">
+            {{ chatError }}
+          </p>
+          <p v-if="chatSuccess" class="tenant-alert tenant-alert--success" role="status">
+            {{ chatSuccess }}
+          </p>
+          <div class="tenant-card tenant-chat">
+            <div
+              class="tenant-chat__messages"
+              aria-live="polite"
+              aria-label="ប្រវត្តិសារ"
+            >
+              <p v-if="isLoadingChat" class="tenant-chat__empty">
+                កំពុងផ្ទុកសារ...
+              </p>
+              <p v-else-if="!chatMessages.length" class="tenant-chat__empty">
+                មិនទាន់មានសារ។ អ្នកអាចផ្ញើសារទៅម្ចាស់ផ្ទះនៅទីនេះ។
+              </p>
+              <article
+                v-for="message in chatMessages"
+                :key="message.id"
+                class="tenant-chat__message"
+                :class="{
+                  'tenant-chat__message--mine':
+                    message.senderRole === 'tenant'
+                }"
+              >
+                <p>{{ message.body }}</p>
+                <time :datetime="message.createdAt">
+                  {{ formatChatTime(message.createdAt) }}
+                </time>
+              </article>
+            </div>
+            <form class="tenant-chat__composer" @submit.prevent="sendChat">
+              <label class="visually-hidden" for="tenant-chat-body">
+                សារទៅម្ចាស់ផ្ទះ
+              </label>
+              <textarea
+                id="tenant-chat-body"
+                v-model="chatBody"
+                rows="2"
+                maxlength="4000"
+                placeholder="សរសេរសាររបស់អ្នក..."
+              ></textarea>
+              <div class="tenant-chat__composer-footer">
+                <small>{{ chatBody.length }}/4000</small>
+                <button
+                  type="submit"
+                  class="tenant-button"
+                  :disabled="
+                    isSendingChat ||
+                    !chatBody.trim() ||
+                    chatBody.trim().length > 4000
+                  "
+                >
+                  {{ isSendingChat ? 'កំពុងផ្ញើ...' : 'ផ្ញើសារ' }}
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -837,7 +1005,7 @@ onMounted(() => {
 
 .tenant-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.25rem;
   margin: 1rem 0 1.65rem;
   padding: 0.35rem;
@@ -1414,6 +1582,99 @@ onMounted(() => {
 
 .tenant-alert--success > span {
   background: #d9f4e9;
+}
+
+.tenant-chat {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.8rem;
+}
+
+.tenant-chat__messages {
+  display: flex;
+  min-height: 280px;
+  max-height: 52vh;
+  flex-direction: column;
+  gap: 0.6rem;
+  overflow-y: auto;
+  padding: 0.4rem;
+}
+
+.tenant-chat__empty {
+  margin: auto;
+  color: #8995a8;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.tenant-chat__message {
+  width: fit-content;
+  max-width: 86%;
+  align-self: flex-start;
+  padding: 0.65rem 0.75rem 0.45rem;
+  border: 1px solid #e8ecf3;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.tenant-chat__message--mine {
+  align-self: flex-end;
+  border-color: #d9e5ff;
+  border-radius: 14px 14px 4px 14px;
+  background: #edf3ff;
+}
+
+.tenant-chat__message p {
+  margin: 0;
+  color: #34425d;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.tenant-chat__message time {
+  display: block;
+  margin-top: 0.3rem;
+  color: #929daf;
+  font-size: 0.58rem;
+  text-align: right;
+}
+
+.tenant-chat__composer {
+  padding-top: 0.75rem;
+  border-top: 1px solid #edf0f5;
+}
+
+.tenant-chat__composer textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 0.7rem;
+  border: 1px solid #e1e7f0;
+  border-radius: 12px;
+  outline: 0;
+  background: #fafbfd;
+  color: #263650;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.tenant-chat__composer textarea:focus {
+  border-color: #7897e7;
+  box-shadow: 0 0 0 3px rgba(68, 109, 216, 0.1);
+}
+
+.tenant-chat__composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+
+.tenant-chat__composer-footer small {
+  color: #97a2b3;
+  font-size: 0.64rem;
 }
 
 .tenant-loading,

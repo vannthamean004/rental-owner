@@ -13,6 +13,7 @@ import InvoicesView from './views/InvoicesView.vue';
 import PaymentsView from './views/PaymentsView.vue';
 import MaintenanceView from './views/MaintenanceView.vue';
 import ReportsView from './views/ReportsView.vue';
+import ChatInboxView from './views/ChatInboxView.vue';
 import TelegramTenantView from './views/TelegramTenantView.vue';
 import { getCurrentOwner } from './services/auth-api.js';
 
@@ -100,6 +101,12 @@ export function createAppRouter() {
         path: '/maintenance',
         name: 'maintenance',
         component: MaintenanceView,
+        meta: { requiresAuth: true }
+      },
+      {
+        path: '/messages',
+        name: 'messages',
+        component: ChatInboxView,
         meta: { requiresAuth: true }
       },
       {

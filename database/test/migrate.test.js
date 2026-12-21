@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 20);
+  assert.equal(connection.migrationQueries.length, 21);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -62,7 +62,8 @@ test('applies each migration once across repeated runs', async () => {
     '017_notifications',
     '018_aba_payway_qr',
     '019_open_ended_leases',
-    '020_payment_qr_delivery'
+    '020_payment_qr_delivery',
+    '021_chat_messages'
   ]);
 });
 
@@ -82,10 +83,27 @@ test('payment QR delivery migration tracks when a QR was sent', async () => {
   const connection = createFakeConnection();
   await runMigrations(connection, migrationsDirectory);
 
-  assert.match(
-    connection.migrationQueries.at(-1),
-    /ALTER TABLE payments\s+ADD COLUMN qr_sent_at TIMESTAMP NULL/
+  const migration = connection.migrationQueries.find((sql) =>
+    sql.includes('ADD COLUMN qr_sent_at')
   );
+  assert.match(migration, /ALTER TABLE payments\s+ADD COLUMN qr_sent_at TIMESTAMP NULL/);
+});
+
+test('chat migration creates tenant-scoped messages with delivery and read state', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  const migration = connection.migrationQueries.at(-1);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS chat_messages/);
+  assert.match(migration, /FOREIGN KEY \(tenant_id\) REFERENCES tenants\(id\)/);
+  assert.match(migration, /ENUM\('owner', 'tenant'\)/);
+  assert.match(migration, /ENUM\('dashboard', 'mini_app', 'telegram'\)/);
+  assert.match(
+    migration,
+    /ENUM\('not_applicable', 'queued', 'sent', 'failed'\)/
+  );
+  assert.match(migration, /owner_read_at TIMESTAMP NULL/);
+  assert.match(migration, /tenant_read_at TIMESTAMP NULL/);
 });
 
 test('ABA QR migration adds invoice currency and payment QR metadata', async () => {

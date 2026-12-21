@@ -178,6 +178,75 @@ test('Mini App data is scoped to the signed Telegram user and omits payment secr
   );
 });
 
+test('Mini App chat reads and sends messages for the signed Telegram user', async () => {
+  const calls = [];
+  const chatMessageRepository = {
+    async listMessagesForTelegramUser(telegramUserId) {
+      calls.push({ operation: 'list', telegramUserId });
+      return {
+        tenantId: 7,
+        messages: [{
+          id: 1,
+          tenantId: 7,
+          senderRole: 'owner',
+          body: 'Welcome',
+          createdAt: '2026-12-20T10:00:00Z'
+        }]
+      };
+    },
+    async createTenantMessage(telegramUserId, body, channel) {
+      calls.push({ operation: 'send', telegramUserId, body, channel });
+      return {
+        tenantId: 7,
+        message: {
+          id: 2,
+          tenantId: 7,
+          senderRole: 'tenant',
+          channel,
+          body,
+          createdAt: '2026-12-20T10:01:00Z'
+        }
+      };
+    }
+  };
+  const app = createApp({
+    telegramLinkRepository: {},
+    telegramBotToken: botToken,
+    pool: miniAppPool(),
+    chatMessageRepository
+  });
+  const initData = createInitData({
+    user: { id: 123456, first_name: 'Tenant' }
+  });
+
+  const historyResponse = await request(app)
+    .post('/api/telegram/mini-app/chat/messages')
+    .send({ initData, telegramUserId: 999999 });
+  const sendResponse = await request(app)
+    .post('/api/telegram/mini-app/chat/messages/send')
+    .send({
+      initData,
+      telegramUserId: 999999,
+      tenantId: 99,
+      body: 'Please call me'
+    });
+
+  assert.equal(historyResponse.status, 200);
+  assert.equal(historyResponse.body.data.messages[0].body, 'Welcome');
+  assert.equal(sendResponse.status, 201);
+  assert.equal(sendResponse.body.data.message.body, 'Please call me');
+  assert.equal(sendResponse.body.data.tenantId, 7);
+  assert.deepEqual(calls, [
+    { operation: 'list', telegramUserId: 123456 },
+    {
+      operation: 'send',
+      telegramUserId: 123456,
+      body: 'Please call me',
+      channel: 'mini_app'
+    }
+  ]);
+});
+
 test('Mini App exposes the active QR and amount after the owner sends it', async () => {
   const pool = miniAppPool({
     payment: {

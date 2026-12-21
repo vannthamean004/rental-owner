@@ -43,3 +43,11 @@ export function submitTelegramMaintenanceRequest(initData, description) {
     description
   });
 }
+
+export async function loadTelegramChatMessages(initData) {
+  return miniAppRequest('/chat/messages', { initData });
+}
+
+export async function sendTelegramChatMessage(initData, body) {
+  return miniAppRequest('/chat/messages/send', { initData, body });
+}

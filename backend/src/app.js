@@ -27,6 +27,7 @@ import { createDashboardRouter } from './routes/dashboard.js';
 import { createReportsRouter } from './routes/reports.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
+import { createChatRouter } from './routes/chat.js';
 import { createReminderService } from './services/reminder-service.js';
 import { createAbaPayWayClient } from './services/aba-payway.js';
 import { randomUUID } from 'node:crypto';
@@ -63,6 +64,7 @@ export function createApp({
   telegramBotToken = process.env.TELEGRAM_BOT_TOKEN,
   telegramMessageSender,
   telegramPhotoSender,
+  chatMessageRepository,
   billingPeriodRepository,
   meterReadingRepository,
   invoiceRepository,
@@ -195,6 +197,7 @@ export function createApp({
       createTelegramMiniAppRouter({
         botToken: telegramBotToken,
         pool,
+        chatMessageRepository,
         maintenanceRequestRepository,
         paymentRepository,
         abaPayWayClient: resolvedAbaPayWayClient
@@ -227,6 +230,7 @@ export function createApp({
         webAppUrl: telegramWebAppUrl,
         messageSender: telegramMessageSender,
         photoSender: telegramPhotoSender,
+        chatMessageRepository,
         logger
       })
     );
@@ -283,6 +287,18 @@ export function createApp({
         '/api/telegram',
         app.requireOwner,
         createTelegramLinksRouter({ telegramLinkRepository })
+      );
+    }
+    if (chatMessageRepository) {
+      app.use(
+        '/api/chat',
+        app.requireOwner,
+        createChatRouter({
+          chatMessageRepository,
+          telegramBotToken,
+          telegramMessageSender,
+          logger
+        })
       );
     }
     if (billingPeriodRepository) {

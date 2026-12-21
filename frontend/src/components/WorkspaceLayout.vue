@@ -88,6 +88,11 @@ const navigationSections = [
         icon: 'm14.7 6.3 3-3a5 5 0 0 0-6.7 6.7l-7.5 7.5a2.1 2.1 0 0 0 3 3l7.5-7.5a5 5 0 0 0 6.7-6.7l-3 3z'
       },
       {
+        label: 'Messages',
+        to: '/messages',
+        icon: 'M4 5h16v11H8l-4 4V5Zm4 4h8m-8 4h5'
+      },
+      {
         label: 'Reports',
         to: '/reports',
         icon: 'M4 19V5m0 14h17M8 16v-4m5 4V8m5 8v-7'

@@ -35,7 +35,7 @@ amounts are stored in cents, while KHR amounts are whole riel.
 ## Database migrations
 
 1. Take a database backup.
-2. Run migrations before deploying code that reads the new columns or allows open-ended leases:
+2. Run migrations before deploying code that reads new schema:
 
 ```text
 npm run migrate --workspace database
@@ -49,6 +49,7 @@ npm run migrate:check --workspace database
 
 4. Use the migration runner repeatedly safely; it skips applied versions.
 5. Migration `019_open_ended_leases` allows `leases.end_date` to be empty. An empty end date means the tenancy continues until the owner terminates it.
+6. Migration `021_chat_messages` creates the shared tenant/owner chat history. Apply it before deploying the chat-enabled backend; it is additive and does not change existing tenant or Telegram data.
 
 ## Render backend
 
@@ -73,6 +74,7 @@ npm run migrate:check --workspace database
 2. Send `/start` to the bot and open the Mini App from the inline `web_app` button under the bot's message; Telegram supplies the signed launch data used for tenant authentication.
 3. `/setdomain` configures the Telegram Login Widget; it is not required for this Mini App.
 4. Link the Telegram account to the tenant before loading lease, invoice, payment, or maintenance data.
+5. Tenants can message the owner from the Mini App's Messages tab or directly in the bot chat. The owner replies from Messages in the web dashboard; replies are also delivered through Telegram.
 
 ## Rollback
 

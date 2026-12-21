@@ -51,6 +51,7 @@ function sendAuthError(res) {
 export function createTelegramMiniAppRouter({
   botToken,
   pool,
+  chatMessageRepository,
   maintenanceRequestRepository,
   paymentRepository,
   abaPayWayClient
@@ -179,6 +180,81 @@ export function createTelegramMiniAppRouter({
           return sendUnlinkedError(res);
         }
       }
+      return next(error);
+    }
+  });
+
+  router.post('/chat/messages', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!chatMessageRepository) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_CHAT_UNAVAILABLE',
+          message: 'ការជជែកមិនទាន់ដំណើរការទេ។ សូមព្យាយាមម្ដងទៀត។'
+        }
+      });
+    }
+
+    try {
+      const conversation =
+        await chatMessageRepository.listMessagesForTelegramUser(
+          identity.userId
+        );
+      if (!conversation) return sendUnlinkedError(res);
+      return res.status(200).json({
+        success: true,
+        data: conversation,
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post('/chat/messages/send', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!chatMessageRepository) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'TELEGRAM_CHAT_UNAVAILABLE',
+          message: 'ការជជែកមិនទាន់ដំណើរការទេ។ សូមព្យាយាមម្ដងទៀត។'
+        }
+      });
+    }
+    if (
+      typeof req.body?.body !== 'string' ||
+      req.body.body.trim().length === 0 ||
+      req.body.body.trim().length > 4000
+    ) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_CHAT_MESSAGE',
+          message: 'សារត្រូវមានចន្លោះពី 1 ដល់ 4000 តួអក្សរ។'
+        }
+      });
+    }
+
+    try {
+      const created = await chatMessageRepository.createTenantMessage(
+        identity.userId,
+        req.body.body,
+        'mini_app'
+      );
+      if (!created) return sendUnlinkedError(res);
+      return res.status(201).json({
+        success: true,
+        data: created,
+        error: null
+      });
+    } catch (error) {
       return next(error);
     }
   });

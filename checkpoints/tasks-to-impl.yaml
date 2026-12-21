@@ -1,16 +1,62 @@
 metadata:
-  generated: "2026-12-16"
-  source_tasks: "docs/TASKS.md"
-  last_updated: "2026-12-16"
+  generated: "2026-12-21"
+  source_tasks: "docs/TASKS.md + direct user request"
+  last_updated: "2026-12-21"
 
 summary:
-  total_tasks: 91
-  completed_tasks: 91
+  total_tasks: 92
+  completed_tasks: 92
   in_progress_tasks: 0
   pending_tasks: 0
   completion_percentage: 100.0
 
 tasks:
+  - task_id: "DIRECT-CHAT"
+    description: "Implement the unified tenant Mini App, Telegram bot, and owner dashboard text chat"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "backend/src/repositories/chat-message-repository.js"
+          change_type: "created"
+          description: "Persist shared chat messages and enforce tenant/owner association"
+        - file: "backend/src/routes/chat.js"
+          change_type: "created"
+          description: "Add owner inbox, history, and Telegram reply delivery"
+        - file: "backend/src/routes/telegram-mini-app.js"
+          change_type: "modified"
+          description: "Add chat endpoints authenticated by signed Telegram identity"
+        - file: "backend/src/routes/telegram-webhook.js"
+          change_type: "modified"
+          description: "Save linked tenant private text messages to the shared history"
+        - file: "database/migrations/021_chat_messages.sql"
+          change_type: "created"
+          description: "Create shared chat message storage with read and delivery state"
+        - file: "frontend/src/views/ChatInboxView.vue"
+          change_type: "created"
+          description: "Add owner dashboard inbox and reply composer"
+        - file: "frontend/src/views/TelegramTenantView.vue"
+          change_type: "modified"
+          description: "Add tenant Mini App chat tab and composer"
+        - file: "frontend/src/router.js"
+          change_type: "modified"
+          description: "Register authenticated owner Messages route"
+        - file: "frontend/src/components/WorkspaceLayout.vue"
+          change_type: "modified"
+          description: "Add Messages to dashboard navigation"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 386
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "npm run build and npm run lint passed. Migration 021 was not applied remotely and deployment was not performed."
+    upstream_trace:
+      plan_item: "Direct user request; no separate plan was supplied"
+      requirements: ["Shared text conversation across Mini App, Telegram, and owner dashboard"]
+      full_trace: "Direct user request -> DIRECT-CHAT -> shared chat API, persistence, and UI"
+
   - task_id: "T083-T087"
     description: "Complete M8 production readiness configuration and runbook"
     status: "completed"
@@ -593,9 +639,25 @@ traceability_chain:
       - "frontend/test/payments.test.js"
     status: "complete"
 
+  - chain_id: "TRACE-DIRECT-CHAT"
+    requirement: "Shared text conversation across the tenant Mini App, Telegram bot, and owner dashboard"
+    plan_phase: "Direct user request"
+    plan_item: "Unified chat feature"
+    tasks: ["DIRECT-CHAT"]
+    files:
+      - "backend/src/repositories/chat-message-repository.js"
+      - "backend/src/routes/chat.js"
+      - "backend/src/routes/telegram-mini-app.js"
+      - "backend/src/routes/telegram-webhook.js"
+      - "database/migrations/021_chat_messages.sql"
+      - "frontend/src/views/ChatInboxView.vue"
+      - "frontend/src/views/TelegramTenantView.vue"
+    status: "complete"
+
 validation:
   passed: true
   errors: []
   warnings:
     - "No live Sandbox payment or remote database migration was performed."
+    - "No upstream plan, feature specification, or task breakdown was supplied for the direct chat request."
   blocking_issues: []

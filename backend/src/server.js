@@ -17,6 +17,7 @@ import { createReceiptRepository } from './repositories/receipt-repository.js';
 import { createMaintenanceRequestRepository } from './repositories/maintenance-request-repository.js';
 import { createMaintenanceNotificationRepository } from './repositories/maintenance-notification-repository.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
+import { createChatMessageRepository } from './repositories/chat-message-repository.js';
 import { createDashboardRepository } from './services/dashboard.js';
 import {
   configureTelegramWebhook,
@@ -53,6 +54,8 @@ const maintenanceNotificationRepository =
   createMaintenanceNotificationRepository(databasePool);
 const notificationRepository =
   createNotificationRepository(databasePool);
+const chatMessageRepository =
+  createChatMessageRepository(databasePool);
 const dashboardRepository =
   createDashboardRepository(databasePool);
 const sessionSecret =
@@ -83,6 +86,7 @@ const app = createApp({
   maintenanceNotificationRepository,
   dashboardRepository,
   notificationRepository,
+  chatMessageRepository,
   sessionSecret
 });
 

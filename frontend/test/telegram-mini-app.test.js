@@ -179,7 +179,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[3].click();
+    host.querySelectorAll('.tenant-tabs button')[4].click();
     await vi.waitFor(() => {
       expect(host.querySelector('#maintenance-description')).not.toBeNull();
     });
@@ -201,6 +201,69 @@ describe('Telegram tenant Mini App', () => {
       'ម៉ាស៊ីនត្រជាក់មិនដំណើរការ'
     );
     expect(host.textContent).toContain('ម៉ាស៊ីនត្រជាក់មិនដំណើរការ');
+    unmount();
+  });
+
+  it('lets tenants exchange text messages with the owner', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn()
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue(tenantData);
+    const loadMessages = vi.spyOn(
+      telegramMiniAppApi,
+      'loadTelegramChatMessages'
+    ).mockResolvedValue({
+      tenantId: 8,
+      messages: []
+    });
+    const sendMessage = vi.spyOn(
+      telegramMiniAppApi,
+      'sendTelegramChatMessage'
+    ).mockResolvedValue({
+      tenantId: 8,
+      message: {
+        id: 21,
+        tenantId: 8,
+        senderRole: 'tenant',
+        channel: 'mini_app',
+        body: 'Please call me',
+        createdAt: '2026-12-20T10:00:00Z'
+      }
+    });
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    host.querySelectorAll('.tenant-tabs button')[3].click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#tenant-chat-body')).not.toBeNull();
+    });
+    const input = host.querySelector('#tenant-chat-body');
+    input.value = 'Please call me';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-chat__composer button').disabled)
+        .toBe(false);
+    });
+    host.querySelector('.tenant-chat__composer button').click();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Please call me');
+      expect(host.textContent).toContain('បានផ្ញើសារទៅម្ចាស់ផ្ទះរួចរាល់។');
+    });
+    expect(loadMessages).toHaveBeenCalledWith('signed-init-data');
+    expect(sendMessage).toHaveBeenCalledWith(
+      'signed-init-data',
+      'Please call me'
+    );
     unmount();
   });
 });

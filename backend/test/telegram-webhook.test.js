@@ -336,6 +336,48 @@ test('/link with valid code consumes link', async () => {
   assert.match(response.body.data.replyText, /linked successfully/i);
 });
 
+test('plain text from a linked tenant is saved to shared chat', async () => {
+  const saved = [];
+  const sentMessages = [];
+  const response = await request(createAppForTest({
+    telegramBotToken: '123456:test-token',
+    telegramLinkRepository: createTelegramLinkRepository(),
+    chatMessageRepository: {
+      async createTenantMessage(telegramUserId, body, channel) {
+        saved.push({ telegramUserId, body, channel });
+        return {
+          tenantId: 7,
+          message: { id: 3, body }
+        };
+      }
+    },
+    telegramMessageSender: async (message) => {
+      sentMessages.push(message);
+    }
+  }))
+    .post('/api/telegram/webhook')
+    .set(
+      'X-Telegram-Bot-Api-Secret-Token',
+      createTelegramWebhookSecretToken(webhookSecret)
+    )
+    .send({
+      message: {
+        text: 'The kitchen tap is leaking',
+        from: { id: 123456 },
+        chat: { id: 123456, type: 'private' }
+      }
+    });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(saved, [{
+    telegramUserId: 123456,
+    body: 'The kitchen tap is leaking',
+    channel: 'telegram'
+  }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(sentMessages[0].text, /ផ្ញើសារទៅម្ចាស់ផ្ទះ/);
+});
+
 test('/link database errors are not reported as invalid codes', async () => {
   const repositoryError = new Error('Database connection lost');
   repositoryError.code = 'ECONNRESET';
