@@ -107,6 +107,62 @@ describe('Telegram tenant Mini App', () => {
     unmount();
   });
 
+  it('lets Telegram handle ABA app deep links directly', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    const openLink = vi.fn();
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn(),
+        setHeaderColor: vi.fn(),
+        setBackgroundColor: vi.fn(),
+        openLink
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue(tenantData);
+    vi.spyOn(telegramMiniAppApi, 'createTelegramInvoiceQr')
+      .mockResolvedValue({
+        invoice: tenantData.invoices[0],
+        payment: {
+          id: 12,
+          status: 'pending',
+          qrImage: 'data:image/png;base64,cXItZGF0YQ==',
+          deeplink: 'abamobilebank://payment'
+        }
+      });
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    host.querySelectorAll('.tenant-tabs button')[1].click();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('INV-2026-08');
+    });
+    Array.from(host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('បង់ឥឡូវ'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    });
+
+    const paymentLink = host.querySelector(
+      '[role="dialog"] a.tenant-button'
+    );
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true
+    });
+    paymentLink.dispatchEvent(click);
+
+    expect(openLink).not.toHaveBeenCalled();
+    expect(click.defaultPrevented).toBe(false);
+    unmount();
+  });
+
   it('shows the owner-sent QR and amount on the invoice', async () => {
     originalTelegram = window.Telegram;
     originalTitle = document.title;

@@ -254,7 +254,10 @@ async function submitMaintenanceRequest() {
 }
 
 function openPaymentLink(event, url) {
-  if (typeof webApp?.openLink === 'function') {
+  if (
+    /^https?:\/\//i.test(url) &&
+    typeof webApp?.openLink === 'function'
+  ) {
     event.preventDefault();
     webApp.openLink(url);
   }
