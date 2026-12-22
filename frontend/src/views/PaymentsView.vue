@@ -854,7 +854,7 @@ onMounted(() => loadData());
 
 .payments-create-card {
   margin-bottom: 1.15rem;
-  padding: 1rem 1.15rem 1.1rem;
+  padding: 1rem var(--workspace-card-inset) 1.1rem;
 }
 
 .payments-create-card h2,
@@ -985,7 +985,7 @@ onMounted(() => loadData());
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.15rem;
-  padding: 1rem 1.15rem;
+  padding: 1rem var(--workspace-card-inset);
 }
 
 .payments-created-qr h2 {
@@ -1034,7 +1034,7 @@ onMounted(() => loadData());
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.8rem 1.15rem;
+  padding: 0.8rem var(--workspace-card-inset);
 }
 
 .payments-toolbar {
@@ -1118,7 +1118,7 @@ onMounted(() => loadData());
 
 .payments-table th {
   height: 34px;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem var(--workspace-card-inset);
   border-top: 1px solid #e8ebf0;
   border-bottom: 1px solid #e4e8ee;
   background: #fafbfc;
@@ -1132,7 +1132,7 @@ onMounted(() => loadData());
 
 .payments-table td {
   min-height: 49px;
-  padding: 0.55rem 0.7rem;
+  padding: 0.55rem var(--workspace-card-inset);
   border-bottom: 1px solid #e9ecf1;
   vertical-align: middle;
 }
@@ -1278,7 +1278,7 @@ onMounted(() => loadData());
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.6rem 1rem;
+  padding: 0.6rem var(--workspace-card-inset);
   border-top: 1px solid #e9ecf1;
   color: #707a8a;
   font-size: 0.67rem;
@@ -1447,7 +1447,7 @@ onMounted(() => loadData());
   .payments-table-heading {
     align-items: flex-start;
     flex-direction: column;
-    padding: 0.9rem;
+    padding: 0.9rem var(--workspace-card-inset);
   }
 
   .payments-toolbar {

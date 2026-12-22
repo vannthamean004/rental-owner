@@ -27,6 +27,8 @@ const isSubmitting = ref(false);
 const printingInvoiceId = ref(null);
 const errorMessage = ref('');
 const printout = ref(null);
+const searchQuery = ref('');
+const statusFilter = ref('all');
 const form = ref({
   leaseId: '',
   billingPeriodId: '',
@@ -46,6 +48,24 @@ const totalPreview = computed(() =>
   Number(form.value.electricityAmount || 0) +
   Number(form.value.otherAmount || 0)
 );
+
+const filteredInvoices = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  return invoices.value.filter((invoice) => {
+    const lease = leases.value.find(
+      (item) => item.id === invoice.leaseId
+    );
+    const matchesStatus = statusFilter.value === 'all' ||
+      invoice.status === statusFilter.value;
+    const searchableText = [
+      invoice.invoiceNumber,
+      lease?.id,
+      lease?.unitId
+    ].join(' ').toLowerCase();
+    return matchesStatus &&
+      (!query || searchableText.includes(query));
+  });
+});
 
 async function loadData() {
   isLoading.value = true;
@@ -105,11 +125,10 @@ async function submit() {
         Number(form.value.billingPeriodId),
       invoiceNumber: form.value.invoiceNumber,
       currency: form.value.currency,
-      rentAmount: Number(form.value.rentAmount || 0),
-      waterAmount: Number(form.value.waterAmount || 0),
-      electricityAmount:
-        Number(form.value.electricityAmount || 0),
-      otherAmount: Number(form.value.otherAmount || 0),
+      rentAmount: toStoredAmount(form.value.rentAmount),
+      waterAmount: toStoredAmount(form.value.waterAmount),
+      electricityAmount: toStoredAmount(form.value.electricityAmount),
+      otherAmount: toStoredAmount(form.value.otherAmount),
       status: form.value.status,
       dueDate: form.value.dueDate
     });
@@ -127,12 +146,56 @@ onMounted(loadData);
 
 function formatAmount(amount, currency) {
   if (currency === 'USD') {
-    return `USD $${(Number(amount) / 100).toFixed(2)}`;
+    return `$${(Number(amount) / 100).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
   }
   if (currency === 'KHR') {
-    return `KHR ${Number(amount).toLocaleString()}៛`;
+    return `KHR ${Number(amount).toLocaleString('en-US')}៛`;
   }
   return `${Number(amount).toLocaleString()} (currency required)`;
+}
+
+function toStoredAmount(value) {
+  const amount = Number(value || 0);
+  return form.value.currency === 'USD'
+    ? Math.round(amount * 100)
+    : amount;
+}
+
+function formatBillingPeriod(periodId) {
+  const period = billingPeriods.value.find(
+    (item) => item.id === periodId
+  );
+  const periodStart = period?.periodStart;
+  if (!periodStart) return `Period ${periodId}`;
+
+  const date = new Date(`${String(periodStart).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return `Period ${periodId}`;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(date);
+}
+
+function formatDueDate(value) {
+  if (!value) return '—';
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(date);
+}
+
+function titleCase(value) {
+  return String(value || '').replace(/(^|_)([a-z])/g, (_, separator, letter) =>
+    `${separator ? ' ' : ''}${letter.toUpperCase()}`
+  );
 }
 
 async function printInvoice(invoice) {
@@ -221,7 +284,7 @@ async function printInvoice(invoice) {
 </script>
 
 <template>
-  <main class="container py-5">
+  <main class="container py-5 invoices-page">
     <PageHeading
       eyebrow="BILLING"
       title="Invoices"
@@ -232,10 +295,10 @@ async function printInvoice(invoice) {
       {{ errorMessage }}
     </p>
 
-    <form class="card card-body mb-4" @submit.prevent="submit" novalidate>
-      <h2 class="h5">Create invoice</h2>
-      <div class="row g-3">
-        <div class="col-md-3">
+    <form class="card card-body invoice-form-card" @submit.prevent="submit" novalidate>
+      <h2 class="invoice-section-title">Create invoice</h2>
+      <div class="invoice-form-grid">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-lease">Lease</label>
           <select
             id="invoice-lease"
@@ -253,7 +316,7 @@ async function printInvoice(invoice) {
             </option>
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-period">Billing period</label>
           <select
             id="invoice-period"
@@ -267,11 +330,11 @@ async function printInvoice(invoice) {
               :key="period.id"
               :value="period.id"
             >
-              Period {{ period.id }} - {{ period.periodStart }}
+              {{ formatBillingPeriod(period.id) }}
             </option>
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-currency">Currency</label>
           <select
             id="invoice-currency"
@@ -283,7 +346,7 @@ async function printInvoice(invoice) {
             <option value="KHR">KHR</option>
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-number">Invoice number</label>
           <input
             id="invoice-number"
@@ -292,9 +355,10 @@ async function printInvoice(invoice) {
             class="form-control"
             minlength="3"
             required
+            placeholder="e.g. INV-2026-003"
           >
         </div>
-        <div class="col-md-3">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-due-date">Due date</label>
           <input
             id="invoice-due-date"
@@ -304,59 +368,67 @@ async function printInvoice(invoice) {
             required
           >
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="invoice-rent">
-            Rent amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
-          </label>
-          <input
-            id="invoice-rent"
-            v-model="form.rentAmount"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
+        <div class="invoice-field">
+          <label class="form-label" for="invoice-rent">Rent amount ({{ form.currency }})</label>
+          <div class="input-group">
+            <span class="input-group-text">{{ form.currency === 'USD' ? '$' : '៛' }}</span>
+            <input
+              id="invoice-rent"
+              v-model="form.rentAmount"
+              type="number"
+              min="0"
+              :step="form.currency === 'USD' ? '0.01' : '1'"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="invoice-water">
-            Water amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
-          </label>
-          <input
-            id="invoice-water"
-            v-model="form.waterAmount"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
+        <div class="invoice-field">
+          <label class="form-label" for="invoice-water">Water amount ({{ form.currency }})</label>
+          <div class="input-group">
+            <span class="input-group-text">{{ form.currency === 'USD' ? '$' : '៛' }}</span>
+            <input
+              id="invoice-water"
+              v-model="form.waterAmount"
+              type="number"
+              min="0"
+              :step="form.currency === 'USD' ? '0.01' : '1'"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="invoice-electricity">
-            Electricity amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
-          </label>
-          <input
-            id="invoice-electricity"
-            v-model="form.electricityAmount"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
+        <div class="invoice-field">
+          <label class="form-label" for="invoice-electricity">Electricity amount ({{ form.currency }})</label>
+          <div class="input-group">
+            <span class="input-group-text">{{ form.currency === 'USD' ? '$' : '៛' }}</span>
+            <input
+              id="invoice-electricity"
+              v-model="form.electricityAmount"
+              type="number"
+              min="0"
+              :step="form.currency === 'USD' ? '0.01' : '1'"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="invoice-other">
-            Other amount ({{ form.currency === 'USD' ? 'USD cents' : 'KHR riel' }})
-          </label>
-          <input
-            id="invoice-other"
-            v-model="form.otherAmount"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
+        <div class="invoice-field">
+          <label class="form-label" for="invoice-other">Other amount ({{ form.currency }})</label>
+          <div class="input-group">
+            <span class="input-group-text">{{ form.currency === 'USD' ? '$' : '៛' }}</span>
+            <input
+              id="invoice-other"
+              v-model="form.otherAmount"
+              type="number"
+              min="0"
+              :step="form.currency === 'USD' ? '0.01' : '1'"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
-        <div class="col-md-3">
+        <div class="invoice-field">
           <label class="form-label" for="invoice-status">Status</label>
           <select id="invoice-status" v-model="form.status" class="form-select">
             <option value="pending">Pending</option>
@@ -367,12 +439,10 @@ async function printInvoice(invoice) {
         </div>
       </div>
 
-      <div class="alert alert-secondary mt-3 mb-0">
-        <strong>Preview total:</strong>
-        {{ formatAmount(totalPreview, form.currency) }}
-      </div>
-
-      <div class="mt-3">
+      <div class="invoice-form-footer">
+        <strong>
+          Preview total: {{ formatAmount(toStoredAmount(totalPreview), form.currency) }}
+        </strong>
         <button
           class="btn btn-primary"
           type="submit"
@@ -384,50 +454,91 @@ async function printInvoice(invoice) {
     </form>
 
     <p v-if="isLoading" class="text-secondary">Loading invoices...</p>
-    <div v-else-if="invoices.length" class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>Invoice number</th>
-            <th>Lease ID</th>
-            <th>Billing period</th>
-            <th>Rent</th>
-            <th>Water</th>
-            <th>Electricity</th>
-            <th>Other</th>
-            <th>Total</th>
-            <th>Status</th>
-            <th>Due date</th>
-            <th>Print</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="invoice in invoices" :key="invoice.id">
-            <td>{{ invoice.invoiceNumber }}</td>
-            <td>{{ invoice.leaseId }}</td>
-            <td>{{ invoice.billingPeriodId }}</td>
-            <td>{{ formatAmount(invoice.rentAmount, invoice.currency) }}</td>
-            <td>{{ formatAmount(invoice.waterAmount, invoice.currency) }}</td>
-            <td>{{ formatAmount(invoice.electricityAmount, invoice.currency) }}</td>
-            <td>{{ formatAmount(invoice.otherAmount, invoice.currency) }}</td>
-            <td>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</td>
-            <td><StatusBadge :status="invoice.status" /></td>
-            <td>{{ invoice.dueDate }}</td>
-            <td>
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-primary"
-                :disabled="printingInvoiceId === invoice.id"
-                @click="printInvoice(invoice)"
-              >
-                {{ printingInvoiceId === invoice.id ? 'Preparing...' : 'Print' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p v-else class="text-muted">No invoices found.</p>
+    <section v-else class="card invoice-list-card">
+      <div class="invoice-list-heading">
+        <h2 class="invoice-section-title">Invoices list</h2>
+        <div class="invoice-list-filters">
+          <label class="invoice-search">
+            <svg aria-hidden="true" viewBox="0 0 20 20">
+              <circle cx="8.8" cy="8.8" r="5.6" />
+              <path d="m13 13 4 4" />
+            </svg>
+            <span class="visually-hidden">Search invoices</span>
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search invoice number..."
+            >
+          </label>
+          <label class="invoice-status-filter">
+            <svg aria-hidden="true" viewBox="0 0 20 20">
+              <path d="M3 4h14l-5.5 6.3v4.2l-3 1.5v-5.7L3 4Z" />
+            </svg>
+            <span class="visually-hidden">Filter by status</span>
+            <select v-model="statusFilter">
+              <option value="all">Status: All</option>
+              <option value="pending">Pending</option>
+              <option value="paid">Paid</option>
+              <option value="overdue">Overdue</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div v-if="filteredInvoices.length" class="table-responsive invoice-table-wrap">
+        <table class="table align-middle invoice-table">
+          <thead>
+            <tr>
+              <th>Invoice number</th>
+              <th>Unit / Lease</th>
+              <th>Billing period</th>
+              <th>Rent</th>
+              <th>Water</th>
+              <th>Electricity</th>
+              <th>Other</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Due date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="invoice in filteredInvoices" :key="invoice.id">
+              <td><strong>{{ invoice.invoiceNumber }}</strong></td>
+              <td>
+                <span class="invoice-unit">Unit {{ leases.find((item) => item.id === invoice.leaseId)?.unitId ?? '—' }}</span>
+                <small>Lease {{ invoice.leaseId }}</small>
+              </td>
+              <td>{{ formatBillingPeriod(invoice.billingPeriodId) }}</td>
+              <td>{{ formatAmount(invoice.rentAmount, invoice.currency) }}</td>
+              <td>{{ formatAmount(invoice.waterAmount, invoice.currency) }}</td>
+              <td>{{ formatAmount(invoice.electricityAmount, invoice.currency) }}</td>
+              <td>{{ formatAmount(invoice.otherAmount, invoice.currency) }}</td>
+              <td><strong>{{ formatAmount(invoice.totalAmount, invoice.currency) }}</strong></td>
+              <td><StatusBadge :status="titleCase(invoice.status)" /></td>
+              <td>{{ formatDueDate(invoice.dueDate) }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-primary invoice-print-button"
+                  :disabled="printingInvoiceId === invoice.id"
+                  @click="printInvoice(invoice)"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20">
+                    <path d="M6 7V3h8v4M5 14H3V8h14v6h-2M6 11h8v6H6z" />
+                    <path d="M14 9h1" />
+                  </svg>
+                  {{ printingInvoiceId === invoice.id ? 'Preparing...' : 'Print' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="invoice-empty">
+        {{ invoices.length ? 'No invoices match your search.' : 'No invoices found.' }}
+      </p>
+    </section>
     <InvoicePrintout
       v-if="printout"
       :invoice="printout.invoice"
@@ -442,3 +553,267 @@ async function printInvoice(invoice) {
     />
   </main>
 </template>
+
+<style scoped>
+.invoices-page {
+  max-width: 1120px;
+}
+
+.invoice-form-card,
+.invoice-list-card {
+  border: 1px solid #e5e8ef;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(27, 38, 74, 0.035);
+}
+
+.invoice-form-card {
+  gap: 0;
+  margin-bottom: 1rem;
+  padding: var(--workspace-card-inset) !important;
+}
+
+.invoice-section-title {
+  margin: 0;
+  color: #20283a;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.invoice-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.invoice-field {
+  min-width: 0;
+}
+
+.invoice-field .form-label {
+  margin-bottom: 0.38rem;
+  color: #465064;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.invoice-field .form-control,
+.invoice-field .form-select,
+.invoice-field .input-group-text {
+  min-height: 38px;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.invoice-field .input-group-text {
+  color: #657086;
+  background: #f8f9fb;
+}
+
+.invoice-field .input-group .input-group-text {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.invoice-field .input-group .form-control {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.invoice-form-footer {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #e6e9ef;
+  border-radius: 8px;
+  background: #fafbfc;
+  color: #252d3e;
+  font-size: 0.78rem;
+}
+
+.invoice-form-footer .btn {
+  min-width: 126px;
+  padding: 0.48rem 0.8rem;
+  border-radius: 7px;
+  font-size: 0.75rem;
+}
+
+.invoice-list-card {
+  overflow: hidden;
+}
+
+.invoice-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.05rem var(--workspace-card-inset) 0.85rem;
+}
+
+.invoice-list-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.invoice-search,
+.invoice-status-filter {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+  color: #778198;
+  background: #fff;
+  font-size: 0.78rem;
+}
+
+.invoice-search svg,
+.invoice-status-filter svg,
+.invoice-print-button svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.invoice-search input,
+.invoice-status-filter select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #354056;
+  background: transparent;
+  font-size: 0.75rem;
+}
+
+.invoice-search {
+  width: 220px;
+}
+
+.invoice-status-filter {
+  width: 120px;
+}
+
+.invoice-table-wrap {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid #eaedf2 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.invoice-table {
+  min-width: 980px !important;
+  font-size: 0.72rem !important;
+}
+
+.invoice-table thead th {
+  padding: 0.7rem var(--workspace-card-inset) !important;
+  font-size: 0.58rem !important;
+  letter-spacing: 0.04em !important;
+}
+
+.invoice-table tbody td {
+  padding: 0.7rem var(--workspace-card-inset) !important;
+  white-space: nowrap;
+}
+
+.invoice-table tbody td:first-child {
+  color: #273147;
+}
+
+.invoice-unit,
+.invoice-table td small {
+  display: block;
+}
+
+.invoice-table td small {
+  margin-top: 0.15rem;
+  color: #858da0;
+  font-size: 0.62rem;
+}
+
+.invoice-table :deep(.status-badge) {
+  font-size: 0.62rem;
+  text-transform: capitalize;
+}
+
+.invoice-print-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.55rem;
+  border-color: #dfe3eb !important;
+  color: #424b5e !important;
+  background: #fff !important;
+  font-size: 0.68rem;
+}
+
+.invoice-empty {
+  margin: 0;
+  padding: 1.25rem;
+  color: #778198;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 900px) {
+  .invoice-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .invoices-page {
+    padding-right: 0.8rem !important;
+    padding-left: 0.8rem !important;
+  }
+
+  .invoice-form-card {
+    padding: 1rem;
+  }
+
+  .invoice-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+
+  .invoice-form-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .invoice-form-footer .btn {
+    width: 100%;
+  }
+
+  .invoice-list-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .invoice-list-filters {
+    width: 100%;
+  }
+
+  .invoice-search {
+    flex: 1;
+    width: auto;
+  }
+}
+</style>

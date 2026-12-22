@@ -59,7 +59,8 @@ describe('meter readings view', () => {
       expect(host.textContent).toContain('A-101');
     });
     expect(host.textContent).toContain('25');
-    expect(host.textContent).toContain('37500');
+    expect(host.textContent).toContain('$375.00');
+    expect(host.textContent).toContain('1 Jan 2026');
 
     app.unmount();
     host.remove();
@@ -134,14 +135,14 @@ describe('meter readings view', () => {
     host.querySelector('#meter-current').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#meter-flat-rate').value = '1500';
+    host.querySelector('#meter-flat-rate').value = '15';
     host.querySelector('#meter-flat-rate').dispatchEvent(
       new Event('input')
     );
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('Usage 25');
-      expect(host.textContent).toContain('37500 cents');
+      expect(host.textContent).toContain('Usage 25 units');
+      expect(host.textContent).toContain('$375.00');
     });
 
     host.querySelector('form').dispatchEvent(

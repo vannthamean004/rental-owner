@@ -51,3 +51,14 @@ export async function createBillingPeriod(input) {
     });
   return data.billingPeriod;
 }
+
+export async function updateBillingPeriod(periodId, input) {
+  const data = await billingPeriodRequest(
+    `/api/billing-periods/${periodId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input)
+    }
+  );
+  return data.billingPeriod;
+}

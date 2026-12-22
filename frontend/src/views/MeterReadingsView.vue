@@ -14,6 +14,9 @@ const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 const editingId = ref(null);
+const searchQuery = ref('');
+const utilityFilter = ref('all');
+const unitFilter = ref('all');
 const form = ref({
   unitId: '',
   utilityType: 'water',
@@ -41,9 +44,27 @@ const preview = computed(() => {
   const usage = current - previous;
   return {
     usage,
-    amount: usage * flatRate,
+    amount: usage * flatRate * 100,
     valid: true
   };
+});
+
+const filteredReadings = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  return meterReadings.value.filter((reading) => {
+    const unit = units.value.find(
+      (item) => item.id === reading.unitId
+    );
+    const unitName = unit?.unitNumber || String(reading.unitId);
+    return (
+      (utilityFilter.value === 'all' ||
+        reading.utilityType === utilityFilter.value) &&
+      (unitFilter.value === 'all' ||
+        String(reading.unitId) === unitFilter.value) &&
+      (!query ||
+        `${unitName} ${reading.unitId}`.toLowerCase().includes(query))
+    );
+  });
 });
 
 async function loadData() {
@@ -77,7 +98,7 @@ function startEdit(reading) {
     periodEnd: reading.periodEnd,
     previousReading: reading.previousReading,
     currentReading: reading.currentReading,
-    flatRate: reading.flatRate
+    flatRate: (Number(reading.flatRate) / 100).toFixed(2)
   };
 }
 
@@ -106,7 +127,7 @@ async function submit() {
       periodEnd: form.value.periodEnd,
       previousReading: Number(form.value.previousReading),
       currentReading: Number(form.value.currentReading),
-      flatRate: Number(form.value.flatRate)
+      flatRate: Math.round(Number(form.value.flatRate) * 100)
     };
 
     if (editingId.value) {
@@ -125,10 +146,44 @@ async function submit() {
 }
 
 onMounted(loadData);
+
+function formatUsd(cents) {
+  return `$${(Number(cents || 0) / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+}
+
+function formatReading(value) {
+  return Number(value).toLocaleString('en-US', {
+    maximumFractionDigits: 3
+  });
+}
+
+function formatDate(value) {
+  if (!value) return '—';
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(date);
+}
+
+function unitLabel(unitId) {
+  return units.value.find((unit) => unit.id === unitId)?.unitNumber ||
+    `Unit ${unitId}`;
+}
+
+function utilityLabel(utilityType) {
+  return utilityType === 'water' ? 'Water' : 'Electricity';
+}
 </script>
 
 <template>
-  <main class="container py-5">
+  <main class="container py-5 meter-readings-page">
     <PageHeading
       eyebrow="BILLING"
       title="Meter readings"
@@ -139,12 +194,12 @@ onMounted(loadData);
       {{ errorMessage }}
     </p>
 
-    <form class="card card-body mb-4" @submit.prevent="submit" novalidate>
-      <h2 class="h5">
+    <form class="card card-body meter-form-card" @submit.prevent="submit" novalidate>
+      <h2 class="meter-section-title">
         {{ editingId ? 'Edit meter reading' : 'Create meter reading' }}
       </h2>
-      <div class="row g-3">
-        <div class="col-md-3">
+      <div class="meter-form-grid">
+        <div class="meter-field">
           <label class="form-label" for="meter-unit">Unit</label>
           <select
             id="meter-unit"
@@ -162,7 +217,7 @@ onMounted(loadData);
             </option>
           </select>
         </div>
-        <div class="col-md-2">
+        <div class="meter-field">
           <label class="form-label" for="meter-utility">Utility</label>
           <select
             id="meter-utility"
@@ -173,7 +228,7 @@ onMounted(loadData);
             <option value="electricity">Electricity</option>
           </select>
         </div>
-        <div class="col-md-2">
+        <div class="meter-field">
           <label class="form-label" for="meter-period-start">Period start</label>
           <input
             id="meter-period-start"
@@ -183,7 +238,7 @@ onMounted(loadData);
             required
           >
         </div>
-        <div class="col-md-2">
+        <div class="meter-field">
           <label class="form-label" for="meter-period-end">Period end</label>
           <input
             id="meter-period-end"
@@ -193,20 +248,7 @@ onMounted(loadData);
             required
           >
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="meter-flat-rate">
-            Flat rate (cents)
-          </label>
-          <input
-            id="meter-flat-rate"
-            v-model="form.flatRate"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
-        </div>
-        <div class="col-md-3">
+        <div class="meter-field">
           <label class="form-label" for="meter-previous">Previous reading</label>
           <input
             id="meter-previous"
@@ -215,9 +257,10 @@ onMounted(loadData);
             min="0"
             step="0.001"
             class="form-control"
+            placeholder="0"
           >
         </div>
-        <div class="col-md-3">
+        <div class="meter-field">
           <label class="form-label" for="meter-current">Current reading</label>
           <input
             id="meter-current"
@@ -226,70 +269,459 @@ onMounted(loadData);
             min="0"
             step="0.001"
             class="form-control"
+            placeholder="0"
           >
+        </div>
+        <div class="meter-field">
+          <label class="form-label" for="meter-flat-rate">Flat rate (USD)</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input
+              id="meter-flat-rate"
+              v-model="form.flatRate"
+              type="number"
+              min="0"
+              step="0.01"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
       </div>
 
-      <div class="alert alert-secondary mt-3 mb-0">
-        <strong>Preview:</strong>
-        Usage {{ preview.valid ? preview.usage : '-' }}
-        · Amount {{ preview.valid ? preview.amount : '-' }} cents
-      </div>
-
-      <div class="mt-3 d-flex gap-2">
-        <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
-          {{ isSubmitting ? 'Saving...' : (editingId ? 'Update reading' : 'Create reading') }}
-        </button>
-        <button
-          v-if="editingId"
-          class="btn btn-outline-secondary"
-          type="button"
-          @click="resetForm"
-        >
-          Cancel
-        </button>
+      <div class="meter-form-footer">
+        <div class="meter-preview" role="status">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M10 9v4m0-7h.01" />
+          </svg>
+          <span>
+            Preview: Usage {{ preview.valid ? formatReading(preview.usage) : '-' }} units
+            · Estimated Amount USD {{ preview.valid ? formatUsd(preview.amount) : '—' }}
+          </span>
+        </div>
+        <div class="meter-form-actions">
+          <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            {{ isSubmitting ? 'Saving...' : (editingId ? 'Update reading' : 'Create reading') }}
+          </button>
+          <button
+            v-if="editingId"
+            class="btn btn-outline-secondary"
+            type="button"
+            @click="resetForm"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </form>
 
     <p v-if="isLoading" class="text-secondary">Loading meter readings...</p>
-    <div v-else-if="meterReadings.length" class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>Unit ID</th>
-            <th>Utility</th>
-            <th>Period</th>
-            <th>Previous</th>
-            <th>Current</th>
-            <th>Usage</th>
-            <th>Flat rate</th>
-            <th>Amount</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="reading in meterReadings" :key="reading.id">
-            <td>{{ reading.unitId }}</td>
-            <td>{{ reading.utilityType }}</td>
-            <td>{{ reading.periodStart }} - {{ reading.periodEnd }}</td>
-            <td>{{ reading.previousReading }}</td>
-            <td>{{ reading.currentReading }}</td>
-            <td>{{ reading.usage }}</td>
-            <td>{{ reading.flatRate }}</td>
-            <td>{{ reading.amount }}</td>
-            <td class="text-end">
-              <button
-                class="btn btn-sm btn-outline-primary"
-                type="button"
-                @click="startEdit(reading)"
+    <section v-else class="card meter-history-card">
+      <div class="meter-history-heading">
+        <h2 class="meter-section-title">Meter readings history</h2>
+        <div class="meter-history-filters">
+          <label class="meter-search">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="8.8" cy="8.8" r="5.6" />
+              <path d="m13 13 4 4" />
+            </svg>
+            <span class="visually-hidden">Search unit</span>
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search unit..."
+            >
+          </label>
+          <label class="meter-filter">
+            <span class="visually-hidden">Filter by utility</span>
+            <select v-model="utilityFilter">
+              <option value="all">Utility: All</option>
+              <option value="water">Water</option>
+              <option value="electricity">Electricity</option>
+            </select>
+          </label>
+          <label class="meter-filter">
+            <span class="visually-hidden">Filter by unit</span>
+            <select v-model="unitFilter">
+              <option value="all">Unit: All</option>
+              <option
+                v-for="unit in units"
+                :key="unit.id"
+                :value="String(unit.id)"
               >
-                Edit
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p v-else class="text-muted">No meter readings found.</p>
+                {{ unitLabel(unit.id) }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div v-if="filteredReadings.length" class="table-responsive meter-table-wrap">
+        <table class="table align-middle meter-table">
+          <thead>
+            <tr>
+              <th>Unit</th>
+              <th>Utility</th>
+              <th>Period</th>
+              <th>Previous</th>
+              <th>Current</th>
+              <th>Usage</th>
+              <th>Flat rate</th>
+              <th>Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="reading in filteredReadings" :key="reading.id">
+              <td>{{ unitLabel(reading.unitId) }}</td>
+              <td>
+                <span
+                  class="meter-utility-badge"
+                  :class="`meter-utility-badge--${reading.utilityType}`"
+                >
+                  <svg
+                    v-if="reading.utilityType === 'water'"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M10 2.5S4.5 9 4.5 12.3a5.5 5.5 0 0 0 11 0C15.5 9 10 2.5 10 2.5Z" />
+                  </svg>
+                  <svg
+                    v-else
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path d="m11.5 2.5-7 9h5l-1 6 7-9h-5l1-6Z" />
+                  </svg>
+                  {{ utilityLabel(reading.utilityType) }}
+                </span>
+              </td>
+              <td>{{ formatDate(reading.periodStart) }} – {{ formatDate(reading.periodEnd) }}</td>
+              <td>{{ formatReading(reading.previousReading) }}</td>
+              <td>{{ formatReading(reading.currentReading) }}</td>
+              <td>{{ formatReading(reading.usage) }}</td>
+              <td>{{ formatUsd(reading.flatRate) }}</td>
+              <td>{{ formatUsd(reading.amount) }}</td>
+              <td>
+                <button
+                  class="btn btn-sm btn-outline-primary meter-edit-button"
+                  type="button"
+                  @click="startEdit(reading)"
+                >
+                  Edit
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="meter-empty">
+        {{ meterReadings.length ? 'No meter readings match your filters.' : 'No meter readings found.' }}
+      </p>
+    </section>
   </main>
 </template>
+
+<style scoped>
+.meter-readings-page {
+  max-width: 1120px;
+}
+
+.meter-form-card,
+.meter-history-card {
+  border: 1px solid #e5e8ef;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(27, 38, 74, 0.035);
+}
+
+.meter-form-card {
+  gap: 0;
+  margin-bottom: 1rem;
+  padding: var(--workspace-card-inset) !important;
+}
+
+.meter-section-title {
+  margin: 0;
+  color: #20283a;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.meter-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.meter-field {
+  min-width: 0;
+}
+
+.meter-field .form-label {
+  margin-bottom: 0.38rem;
+  color: #465064;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.meter-field .form-control,
+.meter-field .form-select,
+.meter-field .input-group-text {
+  min-height: 38px;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.meter-field .input-group-text {
+  color: #657086;
+  background: #f8f9fb;
+}
+
+.meter-field .input-group .input-group-text {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.meter-field .input-group .form-control {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.meter-form-footer {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #e6e9ef;
+  border-radius: 8px;
+  background: #f7f7ff;
+}
+
+.meter-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #323a58;
+  font-size: 0.73rem;
+}
+
+.meter-preview svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  stroke: #5559bf;
+  stroke-width: 1.5;
+}
+
+.meter-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meter-form-actions .btn {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.7rem;
+  border-radius: 7px;
+  font-size: 0.73rem;
+}
+
+.meter-form-actions svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+}
+
+.meter-history-card {
+  overflow: hidden;
+}
+
+.meter-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.05rem var(--workspace-card-inset) 0.85rem;
+}
+
+.meter-history-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.meter-search,
+.meter-filter {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+  color: #778198;
+  background: #fff;
+  font-size: 0.75rem;
+}
+
+.meter-search {
+  width: 220px;
+}
+
+.meter-search svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.meter-search input,
+.meter-filter select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #354056;
+  background: transparent;
+  font-size: 0.74rem;
+}
+
+.meter-filter {
+  width: 116px;
+}
+
+.meter-table-wrap {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  overflow-x: auto;
+  border: 0 !important;
+  border-top: 1px solid #eaedf2 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.meter-table {
+  min-width: 850px !important;
+  font-size: 0.74rem !important;
+}
+
+.meter-table thead th {
+  padding: 0.7rem var(--workspace-card-inset) !important;
+  font-size: 0.6rem !important;
+  letter-spacing: 0.04em !important;
+}
+
+.meter-table tbody td {
+  padding: 0.78rem var(--workspace-card-inset) !important;
+  white-space: nowrap;
+}
+
+.meter-utility-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.23rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+.meter-utility-badge svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.meter-utility-badge--water {
+  color: #28739b;
+  background: #e4f3fb;
+}
+
+.meter-utility-badge--electricity {
+  color: #8a6500;
+  background: #fff4d6;
+}
+
+.meter-edit-button {
+  min-width: 42px;
+  border-color: #dfe3eb !important;
+  color: #424b5e !important;
+  background: #fff !important;
+  font-size: 0.68rem;
+}
+
+.meter-empty {
+  margin: 0;
+  padding: 1.25rem;
+  color: #778198;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 900px) {
+  .meter-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .meter-readings-page {
+    padding-right: 0.8rem !important;
+    padding-left: 0.8rem !important;
+  }
+
+  .meter-form-card {
+    padding: 1rem;
+  }
+
+  .meter-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+
+  .meter-form-footer,
+  .meter-history-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .meter-form-actions .btn {
+    flex: 1;
+  }
+
+  .meter-history-filters {
+    flex-wrap: wrap;
+  }
+
+  .meter-search {
+    width: 100%;
+  }
+
+  .meter-filter {
+    flex: 1;
+  }
+}
+</style>

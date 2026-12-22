@@ -455,9 +455,10 @@ onMounted(loadSummary);
 }
 
 .owner-content {
-  width: min(100% - 4rem, 1220px);
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 2.5rem 0 4rem;
+  padding: 2rem clamp(1.4rem, 3vw, 2.8rem) 3.5rem;
 }
 
 .welcome-panel {
@@ -766,8 +767,7 @@ onMounted(loadSummary);
   }
 
   .owner-content {
-    width: min(100% - 2rem, 1220px);
-    padding-top: 1.25rem;
+    padding: 1.25rem 0.8rem 2rem;
   }
 
   .welcome-panel {

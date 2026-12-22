@@ -75,8 +75,20 @@ describe('invoices view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-001');
     });
-    expect(host.textContent).toContain('USD $3000.00');
-    expect(host.textContent).toContain('pending');
+    expect(host.textContent).toContain('$3,000.00');
+    expect(host.textContent).toContain('Pending');
+
+    const search = host.querySelector('input[type="search"]');
+    search.value = 'INV-missing';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('No invoices match your search.');
+    });
+    search.value = 'INV-2026-001';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('INV-2026-001');
+    });
 
     app.unmount();
     host.remove();
@@ -155,25 +167,25 @@ describe('invoices view', () => {
     host.querySelector('#invoice-due-date').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#invoice-rent').value = '250000';
+    host.querySelector('#invoice-rent').value = '2500';
     host.querySelector('#invoice-rent').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#invoice-water').value = '15000';
+    host.querySelector('#invoice-water').value = '150';
     host.querySelector('#invoice-water').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#invoice-electricity').value = '30000';
+    host.querySelector('#invoice-electricity').value = '300';
     host.querySelector('#invoice-electricity').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#invoice-other').value = '5000';
+    host.querySelector('#invoice-other').value = '50';
     host.querySelector('#invoice-other').dispatchEvent(
       new Event('input')
     );
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('USD $3000.00');
+      expect(host.textContent).toContain('$3,000.00');
     });
 
     host.querySelector('form').dispatchEvent(
