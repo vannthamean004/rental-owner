@@ -218,22 +218,22 @@ function titleCase(value) {
             <option value="cancelled">Cancelled</option>
           </select>
         </div>
-      </div>
-      <div class="billing-form-actions">
-        <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
-          <svg v-if="!editingId" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M10 4v12M4 10h12" />
-          </svg>
-          {{ isSubmitting ? 'Saving...' : (editingId ? 'Save changes' : 'Create billing period') }}
-        </button>
-        <button
-          v-if="editingId"
-          class="btn btn-outline-secondary"
-          type="button"
-          @click="resetForm"
-        >
-          Cancel
-        </button>
+        <div class="billing-form-actions">
+          <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
+            <svg v-if="!editingId" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            {{ isSubmitting ? 'Saving...' : (editingId ? 'Save changes' : 'Create billing period') }}
+          </button>
+          <button
+            v-if="editingId"
+            class="btn btn-outline-secondary"
+            type="button"
+            @click="resetForm"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </form>
 
@@ -377,9 +377,8 @@ function titleCase(value) {
 
 .billing-form-actions {
   display: flex;
-  justify-content: flex-end;
+  align-self: end;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 .billing-form-actions .btn {

@@ -55,6 +55,8 @@ describe('billing periods view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('1 Jan 2026');
     });
+    expect(host.querySelector('.billing-form-actions').parentElement)
+      .toBe(host.querySelector('.billing-form-grid'));
     expect(host.textContent).toContain('5 Feb 2026');
     expect(host.textContent).toContain('Draft');
 
