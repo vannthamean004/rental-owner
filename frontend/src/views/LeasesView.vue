@@ -445,7 +445,7 @@ onMounted(loadData);
 .lease-form-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: end;
+  align-items: start;
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -504,6 +504,7 @@ onMounted(loadData);
 
 .lease-form-actions {
   display: flex;
+  align-self: end;
   gap: 0.5rem;
 }
 
