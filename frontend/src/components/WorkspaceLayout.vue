@@ -186,14 +186,18 @@ async function logout() {
           </div>
         </div>
         <div class="workspace-topbar__actions">
-          <span class="workspace-account">
+          <RouterLink
+            class="workspace-account"
+            to="/owner-account"
+            aria-label="Owner account settings"
+          >
             <span class="workspace-account__avatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none">
                 <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3V10.5Z" />
               </svg>
             </span>
             <span class="workspace-account__label">Owner account</span>
-          </span>
+          </RouterLink>
           <button
             class="workspace-logout"
             type="button"

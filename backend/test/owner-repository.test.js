@@ -26,6 +26,10 @@ function createFakePool(initialOwner = null) {
           email,
           password_hash: passwordHash,
           phone,
+          bank_name: null,
+          bank_account_name: null,
+          bank_account_number: null,
+          bank_currency: 'USD',
           status: 'active',
           created_at: new Date(),
           updated_at: new Date(),
@@ -33,6 +37,20 @@ function createFakePool(initialOwner = null) {
         };
         owners.push(owner);
         return [{ insertId: owner.id }];
+      }
+
+      if (sql.includes('UPDATE owners')) {
+        const owner = owners.find((item) => item.id === Number(values[4]));
+        if (!owner) {
+          return [{ affectedRows: 0 }];
+        }
+        [
+          owner.bank_name,
+          owner.bank_account_name,
+          owner.bank_account_number,
+          owner.bank_currency
+        ] = values;
+        return [{ affectedRows: 1 }];
       }
 
       if (sql.includes('WHERE email = ?')) {
@@ -95,6 +113,27 @@ test('findById finds an owner by id', async () => {
   assert.equal((await repository.findById(1)).email, 'owner@example.com');
   assert.equal(await repository.findById(999), null);
   assert.equal(await repository.findById('invalid'), null);
+});
+
+test('updateBankDetails persists invoice payment information', async () => {
+  const repository = createOwnerRepository(createFakePool());
+  await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash'
+  });
+
+  const owner = await repository.updateBankDetails(1, {
+    bankName: 'ABA Bank',
+    bankAccountName: 'Owner One',
+    bankAccountNumber: '000 387 094',
+    bankCurrency: 'USD'
+  });
+
+  assert.equal(owner.bankName, 'ABA Bank');
+  assert.equal(owner.bankAccountName, 'Owner One');
+  assert.equal(owner.bankAccountNumber, '000 387 094');
+  assert.equal(owner.bankCurrency, 'USD');
 });
 
 test('duplicate email returns EMAIL_EXISTS', async () => {

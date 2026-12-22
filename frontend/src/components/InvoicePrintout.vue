@@ -219,6 +219,22 @@ const invoiceDate = computed(() =>
           <span>Landlord / ម្ចាស់ផ្ទះ៖</span>
           <i></i>
         </div>
+        <div
+          v-if="owner?.bankName || owner?.bankAccountName || owner?.bankAccountNumber"
+          class="invoice-printout__bank-details"
+        >
+          <strong>BANK DETAILS / ព័ត៌មានធនាគារ</strong>
+          <span v-if="owner?.bankName">Bank: {{ owner.bankName }}</span>
+          <span v-if="owner?.bankAccountName">
+            Account name: {{ owner.bankAccountName }}
+          </span>
+          <span v-if="owner?.bankAccountNumber">
+            Account number: {{ owner.bankAccountNumber }}
+          </span>
+          <span v-if="owner?.bankCurrency">
+            Currency: {{ owner.bankCurrency }}
+          </span>
+        </div>
       </div>
       <aside v-if="payment?.qrImage" class="invoice-printout__qr">
         <strong>សូមស្កេន QR ដើម្បីបង់ប្រាក់</strong>
@@ -497,6 +513,24 @@ const invoiceDate = computed(() =>
   .invoice-printout__signature i {
     width: 95px;
     border-bottom: 1px solid #222;
+  }
+
+  .invoice-printout__bank-details {
+    display: flex;
+    width: max-content;
+    max-width: 280px;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 11px;
+    border: 1px solid #cfd4d8;
+    background: #f8f9fa;
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+
+  .invoice-printout__bank-details strong {
+    margin-bottom: 2px;
+    font-size: 8.5pt;
   }
 
   .invoice-printout__contact {

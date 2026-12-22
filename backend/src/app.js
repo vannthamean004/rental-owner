@@ -2,6 +2,7 @@ import express from 'express';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createHealthRouter } from './routes/health.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createOwnerAccountRouter } from './routes/owner-account.js';
 import { createRequireOwner } from './middleware/require-owner.js';
 import { createPropertyRouter } from './routes/properties.js';
 import { createBuildingRouter } from './routes/buildings.js';
@@ -244,6 +245,11 @@ export function createApp({
       sessionSecret,
       ownerRepository
     });
+    app.use(
+      '/api/owner-account',
+      app.requireOwner,
+      createOwnerAccountRouter({ ownerRepository })
+    );
     if (propertyRepository) {
       app.use(
         '/api/properties',

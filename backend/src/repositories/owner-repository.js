@@ -22,6 +22,10 @@ export function createOwnerRepository(pool) {
       email: row.email,
       passwordHash: row.password_hash,
       phone: row.phone,
+      bankName: row.bank_name || '',
+      bankAccountName: row.bank_account_name || '',
+      bankAccountNumber: row.bank_account_number || '',
+      bankCurrency: row.bank_currency || 'USD',
       status: row.status,
       createdAt: row.created_at,
       updatedAt: row.updated_at
@@ -65,7 +69,9 @@ export function createOwnerRepository(pool) {
       }
 
       const [rows] = await pool.query(
-        `SELECT id, name, email, password_hash, phone, status,
+        `SELECT id, name, email, password_hash, phone,
+                bank_name, bank_account_name, bank_account_number,
+                bank_currency, status,
                 created_at, updated_at
          FROM owners
          WHERE email = ? AND deleted_at IS NULL
@@ -82,7 +88,9 @@ export function createOwnerRepository(pool) {
       }
 
       const [rows] = await pool.query(
-        `SELECT id, name, email, password_hash, phone, status,
+        `SELECT id, name, email, password_hash, phone,
+                bank_name, bank_account_name, bank_account_number,
+                bank_currency, status,
                 created_at, updated_at
          FROM owners
          WHERE id = ? AND deleted_at IS NULL
@@ -91,6 +99,30 @@ export function createOwnerRepository(pool) {
       );
 
       return normalizeOwner(rows[0]);
+    },
+
+    async updateBankDetails(id, details) {
+      if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        return null;
+      }
+
+      await pool.query(
+        `UPDATE owners
+         SET bank_name = ?,
+             bank_account_name = ?,
+             bank_account_number = ?,
+             bank_currency = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [
+          details.bankName,
+          details.bankAccountName,
+          details.bankAccountNumber,
+          details.bankCurrency,
+          Number(id)
+        ]
+      );
+
+      return this.findById(id);
     }
   };
 }

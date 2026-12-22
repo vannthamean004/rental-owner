@@ -50,6 +50,7 @@ npm run migrate:check --workspace database
 4. Use the migration runner repeatedly safely; it skips applied versions.
 5. Migration `019_open_ended_leases` allows `leases.end_date` to be empty. An empty end date means the tenancy continues until the owner terminates it.
 6. Migration `021_chat_messages` creates the shared tenant/owner chat history. Apply it before deploying the chat-enabled backend; it is additive and does not change existing tenant or Telegram data.
+7. Migration `022_owner_bank_details` adds optional owner bank fields used on printed invoices. Apply it before deploying the owner-account and invoice changes.
 
 ## Render backend
 

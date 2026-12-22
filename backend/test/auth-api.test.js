@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/services/password.js';
+import {
+  parseCookies,
+  REMEMBERED_SESSION_MAX_AGE_MS,
+  SESSION_COOKIE_NAME,
+  verifySessionToken
+} from '../src/services/session.js';
 
 function createOwnerRepository(initialOwner = null) {
   let nextId = 1;
@@ -101,6 +107,45 @@ test('owner can login and access /me', async () => {
     me.body.data.csrfToken,
     cookieHeader.match(/rental_owner_csrf=([^;]+)/)?.[1]
   );
+});
+
+test('remember me creates a persistent 30-day session', async () => {
+  const passwordHash = await hashPassword('correct horse battery');
+  const repository = createOwnerRepository({
+    id: 1,
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash,
+    phone: null,
+    status: 'active'
+  });
+  const app = createApp({
+    ownerRepository: repository,
+    sessionSecret: 'auth-test-secret'
+  });
+  const startedAt = Date.now();
+
+  const response = await request(app)
+    .post('/api/auth/login')
+    .send({
+      email: 'owner@example.com',
+      password: 'correct horse battery',
+      rememberMe: true
+    });
+
+  const sessionCookie = response.headers['set-cookie']
+    .find((cookie) => cookie.startsWith(`${SESSION_COOKIE_NAME}=`));
+  const sessionToken = parseCookies(sessionCookie.split(';')[0])[
+    SESSION_COOKIE_NAME
+  ];
+  const session = verifySessionToken(sessionToken, 'auth-test-secret');
+
+  assert.equal(response.status, 200);
+  assert.match(
+    sessionCookie,
+    new RegExp(`Max-Age=${REMEMBERED_SESSION_MAX_AGE_MS / 1000}`)
+  );
+  assert.ok(session.expiresAt >= startedAt + REMEMBERED_SESSION_MAX_AGE_MS);
 });
 
 test('me restores a CSRF cookie when only the session cookie remains', async () => {

@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import {
+  createSessionToken,
+  SESSION_COOKIE_NAME
+} from '../src/services/session.js';
+
+const sessionSecret = 'owner-account-test-secret';
+const owner = {
+  id: 1,
+  name: 'Owner One',
+  email: 'owner@example.com',
+  phone: null,
+  bankName: '',
+  bankAccountName: '',
+  bankAccountNumber: '',
+  bankCurrency: 'USD',
+  status: 'active'
+};
+
+function createOwnerAccountApp() {
+  const ownerRepository = {
+    async findById(id) {
+      return Number(id) === owner.id ? owner : null;
+    },
+    async findByEmail() {
+      return owner;
+    },
+    async updateBankDetails(id, details) {
+      if (Number(id) !== owner.id) return null;
+      Object.assign(owner, details);
+      return owner;
+    }
+  };
+  return createApp({
+    ownerRepository,
+    sessionSecret
+  });
+}
+
+function ownerCookie() {
+  const token = createSessionToken(
+    owner.id,
+    sessionSecret,
+    Date.now() + 60_000
+  );
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+test('owner can save bank details for printed invoices', async () => {
+  const app = createOwnerAccountApp();
+  const response = await request(app)
+    .patch('/api/owner-account/bank-details')
+    .set('Cookie', ownerCookie())
+    .send({
+      bankName: 'ABA Bank',
+      bankAccountName: 'Owner One',
+      bankAccountNumber: '000 387 094',
+      bankCurrency: 'USD'
+    });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.data.owner, {
+    bankName: 'ABA Bank',
+    bankAccountName: 'Owner One',
+    bankAccountNumber: '000 387 094',
+    bankCurrency: 'USD'
+  });
+
+  const profile = await request(app)
+    .get('/api/auth/me')
+    .set('Cookie', ownerCookie());
+  assert.equal(profile.body.data.owner.bankAccountNumber, '000 387 094');
+});
+
+test('owner bank details require an authenticated session', async () => {
+  const app = createOwnerAccountApp();
+  const response = await request(app)
+    .patch('/api/owner-account/bank-details')
+    .send({
+      bankName: 'ABA Bank',
+      bankAccountName: 'Owner One',
+      bankAccountNumber: '000 387 094',
+      bankCurrency: 'USD'
+    });
+
+  assert.equal(response.status, 401);
+  assert.equal(response.body.error.code, 'AUTH_REQUIRED');
+});
+
+test('owner bank details reject unsupported currencies', async () => {
+  const app = createOwnerAccountApp();
+  const response = await request(app)
+    .patch('/api/owner-account/bank-details')
+    .set('Cookie', ownerCookie())
+    .send({
+      bankName: 'ABA Bank',
+      bankAccountName: 'Owner One',
+      bankAccountNumber: '000 387 094',
+      bankCurrency: 'EUR'
+    });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+});

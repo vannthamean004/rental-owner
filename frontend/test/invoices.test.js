@@ -273,7 +273,15 @@ describe('invoices view', () => {
       }
     ]);
     vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
-      owner: { name: 'Landlord', phone: '012345678', email: 'owner@example.com' }
+      owner: {
+        name: 'Landlord',
+        phone: '012345678',
+        email: 'owner@example.com',
+        bankName: 'ABA Bank',
+        bankAccountName: 'Landlord',
+        bankAccountNumber: '000 387 094',
+        bankCurrency: 'USD'
+      }
     });
     vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
     const createPaymentSpy = vi.spyOn(paymentApi, 'createPayment')
@@ -317,6 +325,8 @@ describe('invoices view', () => {
       .toContain('Electricity Fee (185 - 200)');
     expect(host.querySelector('.invoice-printout').textContent)
       .toContain('$65.25');
+    expect(host.querySelector('.invoice-printout').textContent)
+      .toContain('Account number: 000 387 094');
     expect(
       host.querySelector('.invoice-printout__qr img').getAttribute('src')
     ).toBe('data:image/png;base64,cXItZGF0YQ==');

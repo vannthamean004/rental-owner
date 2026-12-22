@@ -6,6 +6,7 @@ import {
 
 export const SESSION_COOKIE_NAME = 'rental_owner_session';
 export const CSRF_COOKIE_NAME = 'rental_owner_csrf';
+export const REMEMBERED_SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function getSecret(secret) {
   const resolvedSecret =

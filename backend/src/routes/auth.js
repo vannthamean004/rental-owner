@@ -6,6 +6,7 @@ import {
   createCsrfToken,
   createSessionToken,
   parseCookies,
+  REMEMBERED_SESSION_MAX_AGE_MS,
   serializeCsrfCookie,
   serializeExpiredCookie,
   serializeSessionCookie,
@@ -22,6 +23,10 @@ function publicOwner(owner) {
     name: owner.name,
     email: owner.email,
     phone: owner.phone,
+    bankName: owner.bankName || '',
+    bankAccountName: owner.bankAccountName || '',
+    bankAccountNumber: owner.bankAccountNumber || '',
+    bankCurrency: owner.bankCurrency || 'USD',
     status: owner.status
   };
 }
@@ -147,10 +152,20 @@ export function createAuthRouter({ ownerRepository, sessionSecret }) {
         });
       }
 
-      const token = createSessionToken(owner.id, sessionSecret);
+      const sessionMaxAgeMs =
+        body.rememberMe === true
+          ? REMEMBERED_SESSION_MAX_AGE_MS
+          : undefined;
+      const token = createSessionToken(
+        owner.id,
+        sessionSecret,
+        sessionMaxAgeMs === undefined
+          ? undefined
+          : Date.now() + sessionMaxAgeMs
+      );
       const csrfToken = createCsrfToken();
       res.set('Set-Cookie', [
-        serializeSessionCookie(token),
+        serializeSessionCookie(token, sessionMaxAgeMs),
         serializeCsrfCookie(csrfToken)
       ]);
 

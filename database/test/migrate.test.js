@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 21);
+  assert.equal(connection.migrationQueries.length, 22);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -63,8 +63,22 @@ test('applies each migration once across repeated runs', async () => {
     '018_aba_payway_qr',
     '019_open_ended_leases',
     '020_payment_qr_delivery',
-    '021_chat_messages'
+    '021_chat_messages',
+    '022_owner_bank_details'
   ]);
+});
+
+test('owner bank details migration adds invoice payout fields', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  const migration = connection.migrationQueries.find((sql) =>
+    sql.includes('ALTER TABLE owners')
+  );
+  assert.match(migration, /ADD COLUMN bank_name VARCHAR\(80\) NULL/);
+  assert.match(migration, /ADD COLUMN bank_account_name VARCHAR\(120\) NULL/);
+  assert.match(migration, /ADD COLUMN bank_account_number VARCHAR\(50\) NULL/);
+  assert.match(migration, /bank_currency CHAR\(3\) NOT NULL DEFAULT 'USD'/);
 });
 
 test('open-ended lease migration allows a missing lease end date', async () => {
@@ -93,7 +107,9 @@ test('chat migration creates tenant-scoped messages with delivery and read state
   const connection = createFakeConnection();
   await runMigrations(connection, migrationsDirectory);
 
-  const migration = connection.migrationQueries.at(-1);
+  const migration = connection.migrationQueries.find((sql) =>
+    sql.includes('CREATE TABLE IF NOT EXISTS chat_messages')
+  );
   assert.match(migration, /CREATE TABLE IF NOT EXISTS chat_messages/);
   assert.match(migration, /FOREIGN KEY \(tenant_id\) REFERENCES tenants\(id\)/);
   assert.match(migration, /ENUM\('owner', 'tenant'\)/);

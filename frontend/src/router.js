@@ -15,6 +15,7 @@ import MaintenanceView from './views/MaintenanceView.vue';
 import ReportsView from './views/ReportsView.vue';
 import ChatInboxView from './views/ChatInboxView.vue';
 import TelegramTenantView from './views/TelegramTenantView.vue';
+import OwnerAccountView from './views/OwnerAccountView.vue';
 import { getCurrentOwner } from './services/auth-api.js';
 
 export function createAppRouter() {
@@ -116,6 +117,12 @@ export function createAppRouter() {
         path: '/reports',
         name: 'reports',
         component: ReportsView,
+        meta: { requiresAuth: true }
+      },
+      {
+        path: '/owner-account',
+        name: 'owner-account',
+        component: OwnerAccountView,
         meta: { requiresAuth: true }
       },
       {
