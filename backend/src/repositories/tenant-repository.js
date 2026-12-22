@@ -23,6 +23,8 @@ export function createTenantRepository(pool) {
       phone: row.phone,
       email: row.email,
       status: row.status,
+      unitNumber: row.unit_number ?? null,
+      telegramLinked: Boolean(row.telegram_linked),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -81,11 +83,30 @@ export function createTenantRepository(pool) {
       }
 
       const [rows] = await pool.query(
-        `SELECT id, owner_id, full_name, phone, email, status,
-                created_at, updated_at
-         FROM tenants
-         WHERE owner_id = ? AND deleted_at IS NULL
-         ORDER BY id DESC`,
+        `SELECT t.id, t.owner_id, t.full_name, t.phone, t.email, t.status,
+                t.created_at, t.updated_at,
+                (
+                  SELECT u.unit_number
+                  FROM leases l
+                  INNER JOIN units u ON u.id = l.unit_id
+                  INNER JOIN buildings b ON b.id = u.building_id
+                  INNER JOIN properties p ON p.id = b.property_id
+                  WHERE l.tenant_id = t.id AND l.status = 'active'
+                    AND l.deleted_at IS NULL AND u.deleted_at IS NULL
+                    AND b.deleted_at IS NULL AND p.deleted_at IS NULL
+                    AND p.owner_id = t.owner_id
+                  ORDER BY l.id DESC
+                  LIMIT 1
+                ) AS unit_number,
+                EXISTS (
+                  SELECT 1
+                  FROM telegram_links tl
+                  WHERE tl.tenant_id = t.id AND tl.status = 'used'
+                    AND tl.telegram_user_id IS NOT NULL
+                ) AS telegram_linked
+         FROM tenants t
+         WHERE t.owner_id = ? AND t.deleted_at IS NULL
+         ORDER BY t.id DESC`,
         [Number(ownerId)]
       );
 

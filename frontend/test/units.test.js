@@ -47,8 +47,56 @@ describe('units view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('A-101');
     });
-    expect(host.textContent).toContain('250000');
+    expect(host.textContent).toContain('$2,500.00 / mo');
     expect(host.querySelector('#unit-building').options.length).toBeGreaterThan(1);
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('filters units and displays prices in USD', async () => {
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      {
+        id: 1,
+        buildingId: 1,
+        unitNumber: 'A-101',
+        rentalPrice: 6000,
+        status: 'vacant'
+      },
+      {
+        id: 2,
+        buildingId: 2,
+        unitNumber: 'B-201',
+        rentalPrice: 8000,
+        status: 'occupied'
+      }
+    ]);
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
+      { id: 1, name: 'Room 2', propertyId: 1 },
+      { id: 2, name: 'Vanntha', propertyId: 1 }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createUnitsApp();
+    app.mount(host);
+    await router.push('/units');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('$60.00 / mo');
+      expect(host.textContent).toContain('Showing 2 units');
+    });
+
+    host.querySelector('[aria-label="Filter units by building"]').value = '2';
+    host.querySelector('[aria-label="Filter units by building"]').dispatchEvent(
+      new Event('change')
+    );
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('B-201');
+      expect(host.textContent).toContain('Showing 1 unit');
+      expect(host.textContent).not.toContain('A-101');
+    });
 
     app.unmount();
     host.remove();
@@ -100,7 +148,7 @@ describe('units view', () => {
     });
     host.querySelector('#unit-number').value = 'A-102';
     host.querySelector('#unit-number').dispatchEvent(new Event('input'));
-    host.querySelector('#unit-rental-price').value = '260000';
+    host.querySelector('#unit-rental-price').value = '2600.00';
     host.querySelector('#unit-rental-price').dispatchEvent(new Event('input'));
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
@@ -153,7 +201,7 @@ describe('units view', () => {
     host.querySelector('button.btn-outline-primary').click();
     host.querySelector('#unit-number').value = 'A-103';
     host.querySelector('#unit-number').dispatchEvent(new Event('input'));
-    host.querySelector('#unit-rental-price').value = '275000';
+    host.querySelector('#unit-rental-price').value = '2750.00';
     host.querySelector('#unit-rental-price').dispatchEvent(new Event('input'));
     host.querySelector('#unit-status').value = 'occupied';
     host.querySelector('#unit-status').dispatchEvent(new Event('change'));

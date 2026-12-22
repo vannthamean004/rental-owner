@@ -31,12 +31,21 @@ function createFakeTenantPool() {
 
       if (
         sql.includes('FROM tenants') &&
-        sql.includes('WHERE owner_id = ?')
+        (sql.includes('WHERE owner_id = ?') ||
+          sql.includes('WHERE t.owner_id = ?'))
       ) {
-        return [tenants.filter((tenant) =>
+        const ownerTenants = tenants.filter((tenant) =>
           tenant.owner_id === Number(values[0]) &&
           tenant.deleted_at === null
-        )];
+        );
+        if (sql.includes('AS telegram_linked')) {
+          return [ownerTenants.map((tenant) => ({
+            ...tenant,
+            unit_number: tenant.id === 1 ? 'A-101' : null,
+            telegram_linked: tenant.id === 1 ? 1 : 0
+          }))];
+        }
+        return [ownerTenants];
       }
 
       if (sql.includes('UPDATE tenants')) {
@@ -97,6 +106,8 @@ test('tenant repository creates and lists only owner tenants', async () => {
   assert.equal(ownerOneTenants.length, 1);
   assert.equal(ownerOneTenants[0].ownerId, 1);
   assert.equal(ownerOneTenants[0].fullName, 'Tenant A');
+  assert.equal(ownerOneTenants[0].unitNumber, 'A-101');
+  assert.equal(ownerOneTenants[0].telegramLinked, true);
   assert.equal(ownerTwoTenants[0].ownerId, 2);
 });
 

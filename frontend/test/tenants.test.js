@@ -29,7 +29,9 @@ describe('tenants view', () => {
         fullName: 'Tenant A',
         phone: '012345678',
         email: 'tenant-a@example.com',
-        status: 'active'
+        status: 'active',
+        unitNumber: 'A-101',
+        telegramLinked: true
       }
     ]);
 
@@ -47,6 +49,60 @@ describe('tenants view', () => {
     expect(host.textContent).toContain('Tenants');
     expect(host.textContent).toContain('tenant-a@example.com');
     expect(host.textContent).toContain('active');
+    expect(host.textContent).toContain('Unit A-101');
+    expect(host.textContent).toContain('Connected');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('filters tenants by contact details and status', async () => {
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([
+      {
+        id: 1,
+        fullName: 'Tenant A',
+        phone: '012345678',
+        email: 'tenant-a@example.com',
+        status: 'active',
+        telegramLinked: false
+      },
+      {
+        id: 2,
+        fullName: 'Tenant B',
+        phone: '098765432',
+        email: 'tenant-b@example.com',
+        status: 'inactive',
+        telegramLinked: true
+      }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createTenantsApp();
+    app.mount(host);
+    await router.push('/tenants');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Tenant A');
+      expect(host.textContent).toContain('Tenant B');
+    });
+
+    host.querySelector('.tenant-search input').value = 'TENANT-B@EXAMPLE.COM';
+    host.querySelector('.tenant-search input').dispatchEvent(new Event('input'));
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Tenant B');
+      expect(host.textContent).not.toContain('Tenant A');
+    });
+
+    host.querySelector('[aria-label="Filter tenants by status"]').value = 'inactive';
+    host.querySelector('[aria-label="Filter tenants by status"]').dispatchEvent(
+      new Event('change')
+    );
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Tenant B');
+      expect(host.textContent).not.toContain('Tenant A');
+    });
 
     app.unmount();
     host.remove();

@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import PropertiesView from '../src/views/PropertiesView.vue';
+import * as buildingApi from '../src/services/building-api.js';
 import * as propertyApi from '../src/services/property-api.js';
+import * as unitApi from '../src/services/unit-api.js';
 
 function createPropertiesApp() {
   const router = createRouter({
@@ -18,6 +20,11 @@ function createPropertiesApp() {
 }
 
 describe('properties view', () => {
+  beforeEach(() => {
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -44,6 +51,59 @@ describe('properties view', () => {
     });
     expect(host.textContent).toContain('Phnom Penh');
     expect(host.textContent).toContain('active');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('filters properties and shows building and unit totals', async () => {
+    vi.spyOn(propertyApi, 'listProperties').mockResolvedValue([
+      {
+        id: 1,
+        name: 'Family House',
+        address: 'Phnom Penh',
+        status: 'active'
+      },
+      {
+        id: 2,
+        name: 'Riverside',
+        address: 'Kampot',
+        status: 'inactive'
+      }
+    ]);
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
+      { id: 10, propertyId: 1 },
+      { id: 11, propertyId: 1 },
+      { id: 12, propertyId: 2 }
+    ]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 20, buildingId: 10 },
+      { id: 21, buildingId: 10 },
+      { id: 22, buildingId: 11 },
+      { id: 23, buildingId: 12 }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPropertiesApp();
+    app.mount(host);
+    await router.push('/properties');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('2 Buildings · 3 Units');
+    });
+    expect(host.textContent).toContain('2 properties found');
+
+    host.querySelector('.property-search input').value = 'kampot';
+    host.querySelector('.property-search input').dispatchEvent(
+      new Event('input')
+    );
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Riverside');
+      expect(host.textContent).toContain('1 property found');
+      expect(host.textContent).not.toContain('Family House');
+    });
 
     app.unmount();
     host.remove();

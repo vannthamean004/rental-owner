@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import {
@@ -15,11 +15,27 @@ const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 const editingId = ref(null);
+const searchQuery = ref('');
+const buildingFilter = ref('all');
+const statusFilter = ref('all');
 const form = ref({
   buildingId: '',
   unitNumber: '',
   rentalPrice: '',
   status: 'vacant'
+});
+
+const filteredUnits = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  return units.value.filter((unit) => {
+    const matchesNumber = !query ||
+      unit.unitNumber.toLowerCase().includes(query);
+    const matchesBuilding = buildingFilter.value === 'all' ||
+      String(unit.buildingId) === buildingFilter.value;
+    const matchesStatus = statusFilter.value === 'all' ||
+      unit.status === statusFilter.value;
+    return matchesNumber && matchesBuilding && matchesStatus;
+  });
 });
 
 async function loadData() {
@@ -50,7 +66,7 @@ function startEdit(unit) {
   form.value = {
     buildingId: unit.buildingId,
     unitNumber: unit.unitNumber,
-    rentalPrice: unit.rentalPrice,
+    rentalPrice: (unit.rentalPrice / 100).toFixed(2),
     status: unit.status
   };
 }
@@ -66,12 +82,26 @@ function resetForm() {
 }
 
 function buildPayload() {
+  const rentalPrice = Number(form.value.rentalPrice || 0);
   return {
     buildingId: Number(form.value.buildingId),
     unitNumber: form.value.unitNumber,
-    rentalPrice: Number(form.value.rentalPrice || 0),
+    rentalPrice: Math.round(rentalPrice * 100),
     status: form.value.status
   };
+}
+
+function buildingName(buildingId) {
+  return buildings.value.find((building) => building.id === buildingId)?.name
+    || `Building ${buildingId}`;
+}
+
+function formatRentalPrice(priceInCents) {
+  const amount = Number(priceInCents) / 100;
+  return `${new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD'
+  }).format(amount)} / mo`;
 }
 
 async function submit() {
@@ -98,7 +128,7 @@ onMounted(loadData);
 </script>
 
 <template>
-  <main class="container py-5">
+  <main class="container py-5 units-page">
     <PageHeading
       eyebrow="PORTFOLIO"
       title="Units"
@@ -109,12 +139,12 @@ onMounted(loadData);
       {{ errorMessage }}
     </p>
 
-    <form class="card card-body mb-4" @submit.prevent="submit" novalidate>
-      <h2 class="h5">
+    <form class="card card-body unit-form-card" @submit.prevent="submit" novalidate>
+      <h2 class="unit-section-title">
         {{ editingId ? 'Edit unit' : 'Create unit' }}
       </h2>
-      <div class="row g-3">
-        <div class="col-md-4">
+      <div class="unit-form-grid">
+        <div class="unit-field">
           <label class="form-label" for="unit-building">Building</label>
           <select
             id="unit-building"
@@ -132,29 +162,34 @@ onMounted(loadData);
             </option>
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="unit-field">
           <label class="form-label" for="unit-number">Unit number</label>
           <input
             id="unit-number"
             v-model="form.unitNumber"
             type="text"
             class="form-control"
+            placeholder="e.g. Unit 3"
             minlength="1"
             required
           >
         </div>
-        <div class="col-md-3">
-          <label class="form-label" for="unit-rental-price">Rental price (cents)</label>
-          <input
-            id="unit-rental-price"
-            v-model="form.rentalPrice"
-            type="number"
-            min="0"
-            step="1"
-            class="form-control"
-          >
+        <div class="unit-field">
+          <label class="form-label" for="unit-rental-price">Rental price (USD)</label>
+          <div class="unit-price-input">
+            <span aria-hidden="true">$</span>
+            <input
+              id="unit-rental-price"
+              v-model="form.rentalPrice"
+              type="number"
+              min="0"
+              step="0.01"
+              class="form-control"
+              placeholder="0.00"
+            >
+          </div>
         </div>
-        <div class="col-md-2">
+        <div class="unit-field">
           <label class="form-label" for="unit-status">Status</label>
           <select id="unit-status" v-model="form.status" class="form-select">
             <option value="vacant">Vacant</option>
@@ -162,53 +197,382 @@ onMounted(loadData);
             <option value="inactive">Inactive</option>
           </select>
         </div>
-      </div>
-      <div class="mt-3 d-flex gap-2">
-        <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
-          {{ isSubmitting ? 'Saving...' : (editingId ? 'Update unit' : 'Create unit') }}
-        </button>
-        <button
-          v-if="editingId"
-          class="btn btn-outline-secondary"
-          type="button"
-          @click="resetForm"
-        >
-          Cancel
-        </button>
+        <div class="unit-form-actions">
+          <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
+            <svg v-if="!editingId" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            {{ isSubmitting ? 'Saving...' : (editingId ? 'Update unit' : 'Create unit') }}
+          </button>
+          <button
+            v-if="editingId"
+            class="btn btn-outline-secondary"
+            type="button"
+            @click="resetForm"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </form>
 
     <p v-if="isLoading" class="text-secondary">Loading units...</p>
-    <div v-else-if="units.length" class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>Unit number</th>
-            <th>Building ID</th>
-            <th>Rental price</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="unit in units" :key="unit.id">
-            <td>{{ unit.unitNumber }}</td>
-            <td>{{ unit.buildingId }}</td>
-            <td>{{ unit.rentalPrice }}</td>
-            <td><StatusBadge :status="unit.status" /></td>
-            <td class="text-end">
-              <button
-                class="btn btn-sm btn-outline-primary"
-                type="button"
-                @click="startEdit(unit)"
+    <section v-else class="card unit-list-card">
+      <div class="unit-list-toolbar">
+        <div class="unit-list-filters">
+          <label class="unit-search">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="8.8" cy="8.8" r="5.6" />
+              <path d="m13 13 4 4" />
+            </svg>
+            <span class="visually-hidden">Search unit number</span>
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search unit number..."
+            >
+          </label>
+          <label class="unit-filter">
+            <span class="visually-hidden">Filter units by building</span>
+            <select v-model="buildingFilter" aria-label="Filter units by building">
+              <option value="all">Building: All</option>
+              <option
+                v-for="building in buildings"
+                :key="building.id"
+                :value="String(building.id)"
               >
-                Edit
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p v-else class="text-muted">No units found.</p>
+                {{ building.name }}
+              </option>
+            </select>
+          </label>
+          <label class="unit-filter">
+            <span class="visually-hidden">Filter units by status</span>
+            <select v-model="statusFilter" aria-label="Filter units by status">
+              <option value="all">Status: All</option>
+              <option value="vacant">Vacant</option>
+              <option value="occupied">Occupied</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div v-if="filteredUnits.length" class="unit-table-wrap">
+        <table class="unit-table">
+          <thead>
+            <tr>
+              <th>Unit number</th>
+              <th>Building</th>
+              <th>Rental price</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="unit in filteredUnits" :key="unit.id">
+              <td class="unit-number">{{ unit.unitNumber }}</td>
+              <td>{{ buildingName(unit.buildingId) }}</td>
+              <td>{{ formatRentalPrice(unit.rentalPrice) }}</td>
+              <td>
+                <span class="unit-status">
+                  <StatusBadge :status="unit.status" />
+                </span>
+              </td>
+              <td class="unit-action">
+                <button
+                  class="btn btn-sm btn-outline-primary unit-edit-button"
+                  type="button"
+                  @click="startEdit(unit)"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M11.5 4.5 15.5 8.5M3 17l3.7-.8L16 6.9a1.8 1.8 0 0 0-2.5-2.5L4.2 13.7 3 17Z" />
+                  </svg>
+                  Edit
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="unit-empty">
+        {{ units.length ? 'No units match your filters.' : 'No units found.' }}
+      </p>
+      <footer class="unit-list-footer">
+        Showing {{ filteredUnits.length }} {{ filteredUnits.length === 1 ? 'unit' : 'units' }}
+      </footer>
+    </section>
   </main>
 </template>
+
+<style scoped>
+.units-page {
+  max-width: 1120px;
+}
+
+.unit-form-card,
+.unit-list-card {
+  border: 1px solid #e5e8ef;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(27, 38, 74, 0.035);
+}
+
+.unit-form-card {
+  gap: 0;
+  margin-bottom: 1rem;
+  padding: var(--workspace-card-inset) !important;
+}
+
+.unit-section-title {
+  margin: 0;
+  color: #20283a;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.unit-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.unit-field {
+  min-width: 0;
+}
+
+.unit-field .form-label {
+  margin-bottom: 0.38rem;
+  color: #465064;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.unit-field .form-control,
+.unit-field .form-select {
+  min-height: 38px;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.unit-price-input {
+  display: flex;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.unit-price-input > span {
+  display: grid;
+  width: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-right: 1px solid #dce1e9;
+  color: #657086;
+  background: #f8f9fb;
+  font-size: 0.78rem;
+}
+
+.unit-price-input .form-control {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.unit-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.unit-form-actions .btn {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.7rem;
+  border-radius: 7px;
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+
+.unit-form-actions svg,
+.unit-edit-button svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.unit-list-card {
+  overflow: hidden;
+}
+
+.unit-list-toolbar {
+  padding: 1rem var(--workspace-card-inset);
+}
+
+.unit-list-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.unit-search,
+.unit-filter {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+  color: #778198;
+  background: #fff;
+  font-size: 0.75rem;
+}
+
+.unit-search {
+  width: 242px;
+}
+
+.unit-search svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.unit-search input,
+.unit-filter select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #354056;
+  background: transparent;
+  font-size: 0.74rem;
+}
+
+.unit-filter {
+  width: 120px;
+}
+
+.unit-table-wrap {
+  overflow-x: auto;
+  border-top: 1px solid #eaedf2;
+}
+
+.unit-table {
+  width: 100%;
+  min-width: 700px;
+  margin: 0;
+  border-collapse: collapse;
+  color: #364157;
+  font-size: 0.75rem;
+}
+
+.unit-table thead th {
+  padding: 0.7rem var(--workspace-card-inset);
+  border-bottom: 1px solid #e9edf4;
+  color: #7d879a;
+  font-size: 0.6rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.unit-table tbody td {
+  padding: 0.78rem var(--workspace-card-inset);
+  border-bottom: 1px solid #edf0f5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.unit-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.unit-number {
+  color: #273147;
+  font-weight: 650;
+}
+
+.unit-status :deep(.status-badge) {
+  text-transform: capitalize;
+}
+
+.unit-action {
+  text-align: right;
+}
+
+.unit-edit-button {
+  display: inline-flex;
+  min-width: 62px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border-color: #dfe3eb !important;
+  color: #424b5e !important;
+  background: #fff !important;
+  font-size: 0.68rem;
+}
+
+.unit-empty {
+  margin: 0;
+  padding: 1.25rem var(--workspace-card-inset);
+  color: #778198;
+  font-size: 0.82rem;
+}
+
+.unit-list-footer {
+  min-height: 42px;
+  padding: 0.65rem var(--workspace-card-inset);
+  border-top: 1px solid #e9ecf1;
+  color: #778198;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 1050px) {
+  .unit-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .unit-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+
+  .unit-form-actions {
+    flex-direction: column;
+  }
+
+  .unit-form-actions .btn {
+    width: 100%;
+  }
+
+  .unit-list-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .unit-search,
+  .unit-filter {
+    width: 100%;
+  }
+}
+</style>
