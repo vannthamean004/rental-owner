@@ -100,7 +100,7 @@ test('parseTelegramCommand parses start and link commands', () => {
   );
 });
 
-test('parseTelegramCommand maps tenant menu buttons and maintenance replies', () => {
+test('parseTelegramCommand maps tenant menu buttons and rejects maintenance replies', () => {
   assert.equal(parseTelegramCommand({
     message: {
       text: TELEGRAM_MENU_BUTTONS.bills,
@@ -108,24 +108,18 @@ test('parseTelegramCommand maps tenant menu buttons and maintenance replies', ()
     }
   }).command, 'bills');
 
-  assert.deepEqual(
-    parseTelegramCommand({
-      message: {
-        text: 'Kitchen tap is leaking',
-        from: { id: 123456 },
-        reply_to_message: {
-          from: { is_bot: true },
-          text: TELEGRAM_MAINTENANCE_PROMPT
-        }
+  const maintenanceReply = parseTelegramCommand({
+    message: {
+      text: 'Kitchen tap is leaking',
+      from: { id: 123456 },
+      reply_to_message: {
+        from: { is_bot: true },
+        text: TELEGRAM_MAINTENANCE_PROMPT
       }
-    }),
-    {
-      telegramUserId: 123456,
-      command: 'maintenance',
-      argument: 'Kitchen tap is leaking',
-      text: 'Kitchen tap is leaking'
     }
-  );
+  });
+  assert.equal(maintenanceReply.command, null);
+  assert.equal(maintenanceReply.argument, null);
 });
 
 test('webhook secret verifier uses exact secret', () => {
@@ -202,8 +196,9 @@ test('bot sends a tenant menu to the Telegram private chat on /start', async () 
   ]);
 });
 
-test('tenant can request maintenance with a button and reply with a description', async () => {
+test('maintenance command redirects tenant to the Mini App', async () => {
   const sentMessages = [];
+  let createdRequest = null;
   const app = createAppForTest({
     telegramBotToken: '123456:test-token',
     telegramMessageSender: async (message) => {
@@ -217,8 +212,7 @@ test('tenant can request maintenance with a button and reply with a description'
     },
     maintenanceRequestRepository: {
       async createForTenant(tenantId, input) {
-        assert.equal(tenantId, 1);
-        assert.equal(input.description, 'Kitchen tap is leaking');
+        createdRequest = { tenantId, input };
         return { id: 42, status: 'open' };
       }
     }
@@ -228,42 +222,19 @@ test('tenant can request maintenance with a button and reply with a description'
       createTelegramWebhookSecretToken(webhookSecret)
   };
 
-  const prompt = await request(app)
+  const response = await request(app)
     .post('/api/telegram/webhook')
     .set(headers)
     .send({
       message: {
-        text: TELEGRAM_MENU_BUTTONS.maintenance,
+        text: '/maintenance',
         from: { id: 123456 },
         chat: { id: 123456, type: 'private' }
       }
     });
-
-  assert.equal(prompt.status, 200);
-  assert.deepEqual(
-    sentMessages[0].replyMarkup,
-    telegramMaintenanceForceReplyKeyboard()
-  );
-
-  const result = await request(app)
-    .post('/api/telegram/webhook')
-    .set(headers)
-    .send({
-      message: {
-        text: 'Kitchen tap is leaking',
-        from: { id: 123456 },
-        chat: { id: 123456, type: 'private' },
-        reply_to_message: {
-          from: { is_bot: true },
-          text: TELEGRAM_MAINTENANCE_PROMPT
-        }
-      }
-    });
-
-  assert.equal(result.status, 200);
-  assert.equal(result.body.success, true);
-  assert.match(sentMessages[1].text, /Maintenance request 42 created/);
-  assert.deepEqual(sentMessages[1].replyMarkup, telegramReplyKeyboard());
+  assert.equal(response.status, 200);
+  assert.equal(createdRequest, null);
+  assert.match(sentMessages[0].text, /Mini App/);
 });
 
 test('bot acknowledges invalid link codes without asking Telegram to retry', async () => {

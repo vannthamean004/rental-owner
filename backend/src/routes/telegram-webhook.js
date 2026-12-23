@@ -268,8 +268,8 @@ export function createTelegramWebhookRouter({
           success: true,
           data: {
             telegramUserId: parsed.telegramUserId,
-            replyText: TELEGRAM_MAINTENANCE_PROMPT,
-            replyMarkup: telegramMaintenanceForceReplyKeyboard()
+            replyText: '🛠 សំណើជួសជុល សូមបើក Mini App របស់អ្នក និងដាក់សំណើក្នុងផ្ទាំង «សំណើជួសជុល»។',
+            replyMarkup: telegramMiniAppInlineKeyboard(webAppUrl)
           },
           error: null
         });
@@ -747,8 +747,8 @@ export function createTelegramWebhookRouter({
           data: {
             telegramUserId: parsed.telegramUserId,
             replyText:
-              '💬 ការជជែកទូទៅ៖ សូមប្រើផ្ទាំង “ជជែកទូទៅ” នៅក្នុង Mini App។\n🛠 បញ្ហាដែលត្រូវជួសជុល៖ សូមប្រើផ្ទាំង “សំណើជួសជុល” ឬប៊ូតុង “ស្នើសុំជួសជុល”។',
-            replyMarkup: defaultReplyKeyboard()
+              '💬 ការជជែកទូទៅ៖ សូមប្រើផ្ទាំង “ជជែកទូទៅ” នៅក្នុង Mini App។\n🛠 បញ្ហាដែលត្រូវជួសជុល៖ សូមប្រើផ្ទាំង “សំណើជួសជុល”។',
+            replyMarkup: telegramMiniAppInlineKeyboard(webAppUrl) || defaultReplyKeyboard()
           },
           error: null
         });

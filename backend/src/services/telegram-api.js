@@ -5,8 +5,6 @@ export const TELEGRAM_MENU_BUTTONS = Object.freeze({
   bills: '🧾 វិក្កយបត្រ',
   payments: '💳 ការបង់ប្រាក់',
   pay: '💸 បង់វិក្កយបត្រ',
-  maintenance: '🛠 ស្នើសុំជួសជុល',
-  maintenanceStatus: '🔧 ស្ថានភាពជួសជុល',
   menu: '🏠 ម៉ឺនុយ'
 });
 
@@ -18,8 +16,6 @@ const TELEGRAM_BUTTON_COMMANDS = new Map([
   [TELEGRAM_MENU_BUTTONS.bills, 'bills'],
   [TELEGRAM_MENU_BUTTONS.payments, 'payments'],
   [TELEGRAM_MENU_BUTTONS.pay, 'pay'],
-  [TELEGRAM_MENU_BUTTONS.maintenance, 'maintenance_prompt'],
-  [TELEGRAM_MENU_BUTTONS.maintenanceStatus, 'maintenance_status'],
   [TELEGRAM_MENU_BUTTONS.menu, 'start']
 ]);
 
@@ -32,11 +28,7 @@ export function telegramReplyKeyboard() {
       ],
       [
         { text: TELEGRAM_MENU_BUTTONS.payments },
-        { text: TELEGRAM_MENU_BUTTONS.maintenance }
-      ],
-      [
-        { text: TELEGRAM_MENU_BUTTONS.pay },
-        { text: TELEGRAM_MENU_BUTTONS.maintenanceStatus }
+        { text: TELEGRAM_MENU_BUTTONS.pay }
       ],
       [
         { text: TELEGRAM_MENU_BUTTONS.menu }
@@ -106,20 +98,6 @@ export function parseTelegramCommand(update) {
       telegramUserId: null,
       command: null,
       argument: null,
-      text
-    };
-  }
-
-  const maintenanceReply = message?.reply_to_message;
-  if (
-    text &&
-    maintenanceReply?.from?.is_bot === true &&
-    maintenanceReply.text === TELEGRAM_MAINTENANCE_PROMPT
-  ) {
-    return {
-      telegramUserId,
-      command: 'maintenance',
-      argument: text,
       text
     };
   }
@@ -204,8 +182,8 @@ export function parseTelegramCommand(update) {
   if (maintenanceMatch) {
     return {
       telegramUserId,
-      command: 'maintenance',
-      argument: maintenanceMatch[1]?.trim() || null,
+      command: 'maintenance_prompt',
+      argument: null,
       text
     };
   }
