@@ -372,7 +372,10 @@ onMounted(loadTenants);
 .tenant-form-card {
   gap: 0;
   margin-bottom: 1rem;
+  overflow: visible;
   padding: var(--workspace-card-inset) !important;
+  position: relative;
+  z-index: 1;
 }
 
 .tenant-section-title {
