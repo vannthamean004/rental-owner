@@ -2,7 +2,10 @@
 import { onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import { getCurrentOwner } from '../services/auth-api.js';
-import { updateOwnerBankDetails } from '../services/owner-account-api.js';
+import {
+  updateOwnerBankDetails,
+  updateOwnerSignature
+} from '../services/owner-account-api.js';
 
 const form = ref({
   bankName: '',
@@ -14,6 +17,12 @@ const isLoading = ref(true);
 const isSaving = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
+const signatureDataUrl = ref('');
+const savedSignatureDataUrl = ref('');
+const signatureFileInput = ref(null);
+const isSavingSignature = ref(false);
+const signatureErrorMessage = ref('');
+const signatureSuccessMessage = ref('');
 
 async function loadAccount() {
   isLoading.value = true;
@@ -27,6 +36,8 @@ async function loadAccount() {
       bankAccountNumber: owner.bankAccountNumber || '',
       bankCurrency: owner.bankCurrency || 'USD'
     };
+    signatureDataUrl.value = owner.signatureDataUrl || '';
+    savedSignatureDataUrl.value = signatureDataUrl.value;
   } catch (error) {
     errorMessage.value = error.message || 'Unable to load owner account';
   } finally {
@@ -57,6 +68,78 @@ async function saveBankDetails() {
   }
 }
 
+function readSignatureFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('The signature image could not be read'));
+        return;
+      }
+      resolve(reader.result);
+    });
+    reader.addEventListener('error', () => {
+      reject(new Error('The signature image could not be read'));
+    });
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleSignatureFileChange(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  signatureErrorMessage.value = '';
+  signatureSuccessMessage.value = '';
+  if (
+    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+    file.size > 48_000
+  ) {
+    signatureErrorMessage.value =
+      'Choose a PNG, JPEG or WebP image smaller than 48 KB.';
+    event.target.value = '';
+    return;
+  }
+
+  try {
+    signatureDataUrl.value = await readSignatureFile(file);
+  } catch (error) {
+    signatureErrorMessage.value =
+      error.message || 'Unable to read the signature image';
+    event.target.value = '';
+  }
+}
+
+function clearSignaturePreview() {
+  signatureDataUrl.value = '';
+  signatureSuccessMessage.value = '';
+  if (signatureFileInput.value) {
+    signatureFileInput.value.value = '';
+  }
+}
+
+async function saveSignature() {
+  isSavingSignature.value = true;
+  signatureErrorMessage.value = '';
+  signatureSuccessMessage.value = '';
+  try {
+    const owner = await updateOwnerSignature(
+      signatureDataUrl.value || null
+    );
+    if (!owner) {
+      throw new Error('The saved signature was not returned');
+    }
+    signatureDataUrl.value = owner.signatureDataUrl || '';
+    savedSignatureDataUrl.value = signatureDataUrl.value;
+    signatureSuccessMessage.value = 'Invoice signature saved.';
+  } catch (error) {
+    signatureErrorMessage.value =
+      error.message || 'Unable to save the invoice signature';
+  } finally {
+    isSavingSignature.value = false;
+  }
+}
+
 onMounted(loadAccount);
 </script>
 
@@ -65,7 +148,7 @@ onMounted(loadAccount);
     <PageHeading
       eyebrow="ACCOUNT"
       title="Owner account"
-      description="Manage the bank details shown on printed invoices."
+      description="Manage the bank details and signature shown on invoices."
     />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
@@ -76,71 +159,142 @@ onMounted(loadAccount);
     </p>
     <p v-if="isLoading" class="text-secondary">Loading owner account...</p>
 
-    <form
-      v-else
-      class="card card-body owner-account-card"
-      @submit.prevent="saveBankDetails"
-    >
-      <div class="owner-account-card__heading">
-        <h2>Invoice bank details</h2>
-        <p>These details appear on invoices when provided.</p>
-      </div>
+    <template v-else>
+      <form
+        class="card card-body owner-account-card"
+        @submit.prevent="saveBankDetails"
+      >
+        <div class="owner-account-card__heading">
+          <h2>Invoice bank details</h2>
+          <p>These details appear on invoices when provided.</p>
+        </div>
 
-      <div class="owner-account-grid">
-        <div class="owner-account-field">
-          <label class="form-label" for="owner-bank-name">Bank name</label>
-          <input
-            id="owner-bank-name"
-            v-model="form.bankName"
-            class="form-control"
-            type="text"
-            maxlength="80"
-            placeholder="e.g. ABA Bank"
-          >
+        <div class="owner-account-grid">
+          <div class="owner-account-field">
+            <label class="form-label" for="owner-bank-name">Bank name</label>
+            <input
+              id="owner-bank-name"
+              v-model="form.bankName"
+              class="form-control"
+              type="text"
+              maxlength="80"
+              placeholder="e.g. ABA Bank"
+            >
+          </div>
+          <div class="owner-account-field">
+            <label class="form-label" for="owner-bank-currency">Account currency</label>
+            <select
+              id="owner-bank-currency"
+              v-model="form.bankCurrency"
+              class="form-select"
+            >
+              <option value="USD">USD</option>
+              <option value="KHR">KHR</option>
+            </select>
+          </div>
+          <div class="owner-account-field">
+            <label class="form-label" for="owner-bank-account-name">Account name</label>
+            <input
+              id="owner-bank-account-name"
+              v-model="form.bankAccountName"
+              class="form-control"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+            >
+          </div>
+          <div class="owner-account-field">
+            <label class="form-label" for="owner-bank-account-number">Account number</label>
+            <input
+              id="owner-bank-account-number"
+              v-model="form.bankAccountNumber"
+              class="form-control"
+              type="text"
+              maxlength="50"
+              inputmode="text"
+              autocomplete="off"
+            >
+          </div>
         </div>
-        <div class="owner-account-field">
-          <label class="form-label" for="owner-bank-currency">Account currency</label>
-          <select
-            id="owner-bank-currency"
-            v-model="form.bankCurrency"
-            class="form-select"
-          >
-            <option value="USD">USD</option>
-            <option value="KHR">KHR</option>
-          </select>
-        </div>
-        <div class="owner-account-field">
-          <label class="form-label" for="owner-bank-account-name">Account name</label>
-          <input
-            id="owner-bank-account-name"
-            v-model="form.bankAccountName"
-            class="form-control"
-            type="text"
-            maxlength="120"
-            autocomplete="off"
-          >
-        </div>
-        <div class="owner-account-field">
-          <label class="form-label" for="owner-bank-account-number">Account number</label>
-          <input
-            id="owner-bank-account-number"
-            v-model="form.bankAccountNumber"
-            class="form-control"
-            type="text"
-            maxlength="50"
-            inputmode="text"
-            autocomplete="off"
-          >
-        </div>
-      </div>
 
-      <div class="owner-account-card__footer">
-        <p>Leave fields blank to omit bank details from invoices.</p>
-        <button class="btn btn-primary" type="submit" :disabled="isSaving">
-          {{ isSaving ? 'Saving...' : 'Save bank details' }}
-        </button>
-      </div>
-    </form>
+        <div class="owner-account-card__footer">
+          <p>Leave fields blank to omit bank details from invoices.</p>
+          <button class="btn btn-primary" type="submit" :disabled="isSaving">
+            {{ isSaving ? 'Saving...' : 'Save bank details' }}
+          </button>
+        </div>
+      </form>
+
+      <section class="card card-body owner-account-card owner-signature-card">
+        <div class="owner-account-card__heading">
+          <h2>Invoice signature</h2>
+          <p>
+            Stored privately in your account and shown on printed invoices.
+            Use a PNG, JPEG or WebP image under 48 KB.
+          </p>
+        </div>
+        <div class="owner-signature-preview">
+          <img
+            v-if="signatureDataUrl"
+            :src="signatureDataUrl"
+            alt="Owner signature preview"
+          >
+          <span v-else>No signature saved.</span>
+        </div>
+        <p
+          v-if="signatureErrorMessage"
+          class="alert alert-danger owner-signature-message"
+          role="alert"
+        >
+          {{ signatureErrorMessage }}
+        </p>
+        <p
+          v-if="signatureSuccessMessage"
+          class="alert alert-success owner-signature-message"
+          role="status"
+        >
+          {{ signatureSuccessMessage }}
+        </p>
+        <div class="owner-account-field owner-signature-upload">
+          <label class="form-label" for="owner-signature-file">
+            Upload signature image
+          </label>
+          <input
+            id="owner-signature-file"
+            ref="signatureFileInput"
+            class="form-control"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            :disabled="isSavingSignature"
+            @change="handleSignatureFileChange"
+          >
+        </div>
+        <div class="owner-account-card__footer owner-signature-footer">
+          <div class="owner-signature-actions">
+            <button
+              v-if="signatureDataUrl"
+              class="btn btn-outline-secondary"
+              type="button"
+              :disabled="isSavingSignature"
+              @click="clearSignaturePreview"
+            >
+              Clear signature
+            </button>
+            <button
+              class="btn btn-primary"
+              type="button"
+              :disabled="
+                isSavingSignature ||
+                signatureDataUrl === savedSignatureDataUrl
+              "
+              @click="saveSignature"
+            >
+              {{ isSavingSignature ? 'Saving...' : 'Save signature' }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </template>
   </main>
 </template>
 
@@ -156,6 +310,48 @@ onMounted(loadAccount);
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 3px 12px rgba(27, 38, 74, 0.035);
+}
+
+.owner-signature-card {
+  margin-top: 1rem;
+}
+
+.owner-signature-preview {
+  display: flex;
+  min-height: 100px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px dashed #dce1e9;
+  border-radius: 8px;
+  color: #778198;
+  font-size: 0.8rem;
+}
+
+.owner-signature-preview img {
+  max-width: 100%;
+  max-height: 100px;
+  object-fit: contain;
+}
+
+.owner-signature-message {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+}
+
+.owner-signature-upload {
+  margin-top: 1rem;
+}
+
+.owner-signature-footer {
+  justify-content: flex-end;
+}
+
+.owner-signature-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
 }
 
 .owner-account-card__heading h2 {

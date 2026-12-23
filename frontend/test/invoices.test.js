@@ -280,7 +280,8 @@ describe('invoices view', () => {
         bankName: 'ABA Bank',
         bankAccountName: 'Landlord',
         bankAccountNumber: '000 387 094',
-        bankCurrency: 'USD'
+        bankCurrency: 'USD',
+        signatureDataUrl: 'data:image/png;base64,c2lnbmF0dXJl'
       }
     });
     vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([]);
@@ -321,8 +322,15 @@ describe('invoices view', () => {
       .toContain('Green Village');
     expect(host.querySelector('.invoice-printout').textContent)
       .toContain('Vanntho');
-    expect(host.querySelector('.invoice-printout').textContent)
-      .toContain('Electricity Fee (185 - 200)');
+    const meterReadings = Array.from(
+      host.querySelectorAll('.invoice-printout__reading')
+    ).map((reading) => reading.textContent.replace(/\s+/g, ' ').trim());
+    expect(meterReadings).toContain(
+      'Previous: 185 · Current: 200'
+    );
+    expect(meterReadings).toContain(
+      'Previous: 15 · Current: 16'
+    );
     expect(host.querySelector('.invoice-printout').textContent)
       .toContain('$65.25');
     expect(host.querySelector('.invoice-printout').textContent)
@@ -330,6 +338,10 @@ describe('invoices view', () => {
     expect(
       host.querySelector('.invoice-printout__qr img').getAttribute('src')
     ).toBe('data:image/png;base64,cXItZGF0YQ==');
+    expect(
+      host.querySelector('.invoice-printout__signature-line img')
+        .getAttribute('src')
+    ).toBe('data:image/png;base64,c2lnbmF0dXJl');
 
     app.unmount();
     host.remove();

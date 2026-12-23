@@ -1,7 +1,7 @@
 import { API_BASE_URL } from '../config.js';
 import { AuthApiError, getCsrfToken } from './auth-api.js';
 
-export async function updateOwnerBankDetails(input) {
+async function updateOwnerAccount(path, input, errorMessage) {
   const csrfToken = getCsrfToken();
   const headers = {
     'Content-Type': 'application/json'
@@ -11,7 +11,7 @@ export async function updateOwnerBankDetails(input) {
   }
 
   const response = await fetch(
-    `${API_BASE_URL}/api/owner-account/bank-details`,
+    `${API_BASE_URL}/api/owner-account${path}`,
     {
       method: 'PATCH',
       headers,
@@ -24,10 +24,26 @@ export async function updateOwnerBankDetails(input) {
   if (!response.ok) {
     throw new AuthApiError(
       body?.error?.code || 'REQUEST_FAILED',
-      body?.error?.message || 'Unable to update bank details',
+      body?.error?.message || errorMessage,
       response.status
     );
   }
 
   return body?.data?.owner ?? null;
+}
+
+export function updateOwnerBankDetails(input) {
+  return updateOwnerAccount(
+    '/bank-details',
+    input,
+    'Unable to update bank details'
+  );
+}
+
+export async function updateOwnerSignature(signatureDataUrl) {
+  return updateOwnerAccount(
+    '/signature',
+    { signatureDataUrl },
+    'Unable to update owner signature'
+  );
 }

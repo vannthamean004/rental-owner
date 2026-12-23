@@ -74,4 +74,52 @@ describe('owner account view', () => {
     app.unmount();
     host.remove();
   });
+
+  it('uploads and saves a private invoice signature', async () => {
+    vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
+      owner: { signatureDataUrl: '' }
+    });
+    const signatureDataUrl = 'data:image/png;base64,c2ln';
+    const updateSignatureSpy = vi.spyOn(
+      ownerAccountApi,
+      'updateOwnerSignature'
+    ).mockResolvedValue({ signatureDataUrl });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createOwnerAccountApp();
+    await router.push('/owner-account');
+    app.mount(host);
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#owner-signature-file')).not.toBeNull();
+    });
+    const input = host.querySelector('#owner-signature-file');
+    const file = new File(['sig'], 'signature.png', {
+      type: 'image/png'
+    });
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [file]
+    });
+    input.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('.owner-signature-preview img')?.getAttribute('src')
+      ).toBe(signatureDataUrl);
+    });
+    Array.from(host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('Save signature'))
+      .click();
+
+    await vi.waitFor(() => {
+      expect(updateSignatureSpy).toHaveBeenCalledWith(signatureDataUrl);
+      expect(host.textContent).toContain('Invoice signature saved.');
+    });
+
+    app.unmount();
+    host.remove();
+  });
 });

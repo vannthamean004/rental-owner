@@ -93,10 +93,12 @@ const rows = computed(() => {
       subtotal: formatAmount(props.invoice.rentAmount, currency)
     },
     {
-      description: electricity
-        ? `Electricity Fee (${electricity.previousReading} - ${electricity.currentReading})`
-        : 'Electricity Fee',
+      description: 'Electricity Fee',
       khmerDescription: 'ថ្លៃអគ្គិសនី',
+      meterReading: {
+        previous: electricity?.previousReading ?? '—',
+        current: electricity?.currentReading ?? '—'
+      },
       quantity: electricity?.usage ?? '',
       unit: 'KWh',
       unitPrice: electricity?.usage
@@ -108,10 +110,12 @@ const rows = computed(() => {
       subtotal: formatAmount(props.invoice.electricityAmount, currency)
     },
     {
-      description: water
-        ? `Water Fee (${water.previousReading} - ${water.currentReading})`
-        : 'Water Fee',
+      description: 'Water Fee',
       khmerDescription: 'ថ្លៃទឹក',
+      meterReading: {
+        previous: water?.previousReading ?? '—',
+        current: water?.currentReading ?? '—'
+      },
       quantity: water?.usage ?? '',
       unit: 'm³',
       unitPrice: water?.usage
@@ -188,7 +192,16 @@ const invoiceDate = computed(() =>
       <tbody>
         <tr v-for="(row, index) in rows" :key="row.description">
           <td class="invoice-printout__number">{{ index + 1 }}</td>
-          <td>{{ row.khmerDescription }} · {{ row.description }}</td>
+          <td>
+            <span>{{ row.khmerDescription }} · {{ row.description }}</span>
+            <small
+              v-if="row.meterReading"
+              class="invoice-printout__reading"
+            >
+              Previous: {{ row.meterReading.previous }} ·
+              Current: {{ row.meterReading.current }}
+            </small>
+          </td>
           <td class="invoice-printout__quantity">{{ row.quantity }}</td>
           <td class="invoice-printout__unit">{{ row.unit }}</td>
           <td class="invoice-printout__price">{{ row.unitPrice }}</td>
@@ -217,7 +230,14 @@ const invoiceDate = computed(() =>
         </div>
         <div class="invoice-printout__signature">
           <span>Landlord / ម្ចាស់ផ្ទះ៖</span>
-          <i></i>
+          <div class="invoice-printout__signature-line">
+            <img
+              v-if="owner?.signatureDataUrl"
+              :src="owner.signatureDataUrl"
+              alt="Landlord signature"
+            >
+            <i></i>
+          </div>
         </div>
         <div
           v-if="owner?.bankName || owner?.bankAccountName || owner?.bankAccountNumber"
@@ -441,6 +461,13 @@ const invoiceDate = computed(() =>
     text-align: right;
   }
 
+  .invoice-printout__reading {
+    display: block;
+    margin-top: 1px;
+    font-size: 8pt;
+    line-height: 1.15;
+  }
+
   .invoice-printout__total td {
     height: 42px;
     background: #e5e5e5;
@@ -524,8 +551,27 @@ const invoiceDate = computed(() =>
     padding-bottom: 5px;
   }
 
-  .invoice-printout__signature i {
-    width: 95px;
+  .invoice-printout__signature-line {
+    position: relative;
+    width: 120px;
+    height: 38px;
+  }
+
+  .invoice-printout__signature-line img {
+    position: absolute;
+    bottom: 1px;
+    left: 6px;
+    max-width: calc(100% - 12px);
+    max-height: 36px;
+    object-fit: contain;
+    object-position: bottom left;
+  }
+
+  .invoice-printout__signature-line i {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
     border-bottom: 1px solid #222;
   }
 
