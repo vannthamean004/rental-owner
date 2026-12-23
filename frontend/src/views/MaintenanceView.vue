@@ -516,7 +516,7 @@ onUnmounted(() => {
                 <th scope="col">Status</th>
                 <th scope="col">Expense (USD)</th>
                 <th scope="col">Resolution</th>
-                <th scope="col">Action</th>
+                <th scope="col" class="maintenance-action-heading">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -967,10 +967,10 @@ onUnmounted(() => {
 
 .maintenance-toolbar {
   display: flex;
-  min-height: 66px;
+  min-height: 44px;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.8rem 1rem;
+  padding: 0 1rem;
   border-bottom: 1px solid #e8ebf0;
 }
 
@@ -992,7 +992,7 @@ onUnmounted(() => {
 
 .maintenance-search {
   width: min(330px, 36%);
-  height: 36px;
+  height: 44px;
   gap: 0.55rem;
   padding: 0 0.72rem;
   border: 1px solid #dfe4eb;
@@ -1045,10 +1045,12 @@ onUnmounted(() => {
 
 .maintenance-status-filter .styled-select {
   width: 160px;
+  height: 44px;
 }
 
 .maintenance-date-filter .styled-select {
   width: 168px;
+  height: 44px;
 }
 
 .maintenance-status-filter .styled-select__menu {
@@ -1060,8 +1062,8 @@ onUnmounted(() => {
 
 .maintenance-status-filter .styled-select__trigger,
 .maintenance-date-filter .styled-select__trigger {
-  min-height: 36px;
-  height: 36px;
+  min-height: 44px;
+  height: 44px;
   justify-content: flex-start;
   gap: 0.4rem;
   padding: 0 0.72rem;
@@ -1156,6 +1158,11 @@ onUnmounted(() => {
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.maintenance-action-heading,
+.maintenance-table td:last-child {
+  text-align: center;
 }
 
 .maintenance-table td {
@@ -1294,7 +1301,7 @@ onUnmounted(() => {
 .maintenance-row-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 0.32rem;
   min-width: 270px;
   white-space: nowrap;
@@ -1305,10 +1312,12 @@ onUnmounted(() => {
 }
 
 .maintenance-status-select .styled-select__trigger {
+  display: grid;
+  grid-template-columns: 10px 1fr 14px;
   min-height: 34px;
   height: 34px;
-  justify-content: flex-start;
-  gap: 0.55rem;
+  justify-content: initial;
+  gap: 0.45rem;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #fff;
@@ -1318,6 +1327,12 @@ onUnmounted(() => {
 
 .maintenance-status-select .styled-select__trigger > svg {
   margin-left: auto;
+}
+
+.maintenance-status-select .styled-select__trigger > span:not(.styled-select__dot) {
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .maintenance-status-select .styled-select__menu {
