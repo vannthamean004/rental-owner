@@ -111,11 +111,10 @@ describe('maintenance view', () => {
         'Kitchen tap leaking'
       );
       expect(host.textContent).toContain('Thida Mean');
-      expect(host.textContent).toContain('$22.00');
-      expect(host.textContent).toContain('Total Cost');
     });
-    expect(host.querySelectorAll('.maintenance-summary__card'))
-      .toHaveLength(4);
+    expect(host.querySelector('.maintenance-summary')).toBeNull();
+    expect(host.querySelector('.maintenance-list-header h2')
+      .textContent).toContain('Maintenance Requests');
     expect(host.querySelector('.maintenance-table')).not.toBeNull();
     expect(host.querySelector('#maintenance-status-filter'))
       .not.toBeNull();
