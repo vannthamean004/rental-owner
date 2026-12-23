@@ -47,3 +47,11 @@ export async function updateOwnerSignature(signatureDataUrl) {
     'Unable to update owner signature'
   );
 }
+
+export function updateOwnerInvoiceImages(input) {
+  return updateOwnerAccount(
+    '/invoice-images',
+    input,
+    'Unable to update invoice images'
+  );
+}

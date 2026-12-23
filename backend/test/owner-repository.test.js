@@ -31,6 +31,7 @@ function createFakePool(initialOwner = null) {
           bank_account_number: null,
           bank_currency: 'USD',
           signature_data_url: null,
+          payment_qr_data_url: null,
           status: 'active',
           created_at: new Date(),
           updated_at: new Date(),
@@ -41,6 +42,16 @@ function createFakePool(initialOwner = null) {
       }
 
       if (sql.includes('UPDATE owners')) {
+        if (sql.includes('SET signature_data_url = ?,')) {
+          const owner = owners.find((item) => item.id === Number(values[2]));
+          if (!owner) {
+            return [{ affectedRows: 0 }];
+          }
+          owner.signature_data_url = values[0];
+          owner.payment_qr_data_url = values[1];
+          return [{ affectedRows: 1 }];
+        }
+
         if (sql.includes('SET signature_data_url = ?')) {
           const owner = owners.find((item) => item.id === Number(values[1]));
           if (!owner) {
@@ -68,6 +79,7 @@ function createFakePool(initialOwner = null) {
         const row = owner ? { ...owner } : null;
         if (row && !sql.includes('signature_data_url')) {
           delete row.signature_data_url;
+          delete row.payment_qr_data_url;
         }
         return [[row].filter(Boolean)];
       }
@@ -77,6 +89,7 @@ function createFakePool(initialOwner = null) {
         const row = owner ? { ...owner } : null;
         if (row && !sql.includes('signature_data_url')) {
           delete row.signature_data_url;
+          delete row.payment_qr_data_url;
         }
         return [[row].filter(Boolean)];
       }
@@ -133,7 +146,7 @@ test('findById finds an owner by id', async () => {
   assert.equal(await repository.findById('invalid'), null);
 });
 
-test('findByIdWithSignature selects the private signature only on request', async () => {
+test('findByIdWithSignature selects private invoice images only on request', async () => {
   const repository = createOwnerRepository(createFakePool());
   await repository.create({
     name: 'Owner One',
@@ -150,6 +163,7 @@ test('findByIdWithSignature selects the private signature only on request', asyn
     (await repository.findByIdWithSignature(1)).signatureDataUrl,
     'data:image/png;base64,iVBORw0KGgo='
   );
+  assert.equal((await repository.findById(1)).paymentQrDataUrl, '');
 });
 
 test('updateBankDetails persists invoice payment information', async () => {
@@ -188,6 +202,26 @@ test('updateSignatureDataUrl persists a private owner signature', async () => {
   );
 
   assert.equal(owner.signatureDataUrl, signatureDataUrl);
+});
+
+test('updateInvoiceImages persists the signature and payment QR together', async () => {
+  const repository = createOwnerRepository(createFakePool());
+  await repository.create({
+    name: 'Owner One',
+    email: 'owner@example.com',
+    passwordHash: 'scrypt$hash'
+  });
+  const signatureDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+  const paymentQrDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+
+  const owner = await repository.updateInvoiceImages(
+    1,
+    signatureDataUrl,
+    paymentQrDataUrl
+  );
+
+  assert.equal(owner.signatureDataUrl, signatureDataUrl);
+  assert.equal(owner.paymentQrDataUrl, paymentQrDataUrl);
 });
 
 test('duplicate email returns EMAIL_EXISTS', async () => {

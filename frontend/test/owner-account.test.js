@@ -75,15 +75,18 @@ describe('owner account view', () => {
     host.remove();
   });
 
-  it('uploads and saves a private invoice signature', async () => {
+  it('uploads and saves the invoice signature and payment QR', async () => {
     vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
       owner: { signatureDataUrl: '' }
     });
     const signatureDataUrl = 'data:image/png;base64,c2ln';
-    const updateSignatureSpy = vi.spyOn(
+    const updateInvoiceImagesSpy = vi.spyOn(
       ownerAccountApi,
-      'updateOwnerSignature'
-    ).mockResolvedValue({ signatureDataUrl });
+      'updateOwnerInvoiceImages'
+    ).mockResolvedValue({
+      signatureDataUrl,
+      paymentQrDataUrl: signatureDataUrl
+    });
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -94,6 +97,8 @@ describe('owner account view', () => {
 
     await vi.waitFor(() => {
       expect(host.querySelector('#owner-signature-file')).not.toBeNull();
+      expect(host.querySelector('#owner-payment-qr-file')).not.toBeNull();
+      expect(host.textContent).toContain('Invoice signature & KHQR');
     });
     const input = host.querySelector('#owner-signature-file');
     const file = new File(['sig'], 'signature.png', {
@@ -107,16 +112,35 @@ describe('owner account view', () => {
 
     await vi.waitFor(() => {
       expect(
-        host.querySelector('.owner-signature-preview img')?.getAttribute('src')
+        host.querySelector(
+          '.owner-upload-tile img[alt="Invoice signature preview"]'
+        )?.getAttribute('src')
       ).toBe(signatureDataUrl);
     });
+
+    const qrInput = host.querySelector('#owner-payment-qr-file');
+    Object.defineProperty(qrInput, 'files', {
+      configurable: true,
+      value: [new File(['sig'], 'payment-qr.png', { type: 'image/png' })]
+    });
+    qrInput.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('.owner-upload-tile img[alt="Payment QR code preview"]')
+          ?.getAttribute('src')
+      ).toBe(signatureDataUrl);
+    });
+
     Array.from(host.querySelectorAll('button'))
-      .find((button) => button.textContent.includes('Save signature'))
+      .find((button) => button.textContent.includes('Save signature & QR'))
       .click();
 
     await vi.waitFor(() => {
-      expect(updateSignatureSpy).toHaveBeenCalledWith(signatureDataUrl);
-      expect(host.textContent).toContain('Invoice signature saved.');
+      expect(updateInvoiceImagesSpy).toHaveBeenCalledWith({
+        signatureDataUrl,
+        paymentQrDataUrl: signatureDataUrl
+      });
+      expect(host.textContent).toContain('Invoice signature and QR saved.');
     });
 
     app.unmount();

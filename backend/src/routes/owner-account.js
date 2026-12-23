@@ -5,8 +5,8 @@ const bankFieldLimits = {
   bankAccountName: 120,
   bankAccountNumber: 50
 };
-const maxSignatureBytes = 48_000;
-const maxSignatureDataUrlLength = 65_000;
+const maxInvoiceImageBytes = 48_000;
+const maxInvoiceImageDataUrlLength = 65_000;
 
 function validateBankDetails(body) {
   const details = {};
@@ -39,15 +39,15 @@ function publicBankDetails(owner) {
   };
 }
 
-function validateSignatureDataUrl(value) {
+function validateImageDataUrl(value) {
   if (value === null) {
-    return { valid: true, signatureDataUrl: null };
+    return { valid: true, dataUrl: null };
   }
   if (
     typeof value !== 'string' ||
-    value.length > maxSignatureDataUrlLength
+    value.length > maxInvoiceImageDataUrlLength
   ) {
-    return { valid: false, signatureDataUrl: null };
+    return { valid: false, dataUrl: null };
   }
 
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/
@@ -59,7 +59,7 @@ function validateSignatureDataUrl(value) {
   const image = Buffer.from(match[2], 'base64');
   if (
     image.length === 0 ||
-    image.length > maxSignatureBytes ||
+    image.length > maxInvoiceImageBytes ||
     image.toString('base64') !== match[2]
   ) {
     return { valid: false, signatureDataUrl: null };
@@ -83,8 +83,8 @@ function validateSignatureDataUrl(value) {
   );
 
   return validImage
-    ? { valid: true, signatureDataUrl: value }
-    : { valid: false, signatureDataUrl: null };
+    ? { valid: true, dataUrl: value }
+    : { valid: false, dataUrl: null };
 }
 
 function publicSignature(owner) {
@@ -142,7 +142,7 @@ export function createOwnerAccountRouter({ ownerRepository }) {
   });
 
   router.patch('/signature', async (req, res, next) => {
-    const parsedSignature = validateSignatureDataUrl(
+    const parsedSignature = validateImageDataUrl(
       req.body?.signatureDataUrl
     );
     if (!parsedSignature.valid) {
@@ -159,7 +159,7 @@ export function createOwnerAccountRouter({ ownerRepository }) {
     try {
       const owner = await ownerRepository.updateSignatureDataUrl(
         req.ownerId,
-        parsedSignature.signatureDataUrl
+        parsedSignature.dataUrl
       );
       if (!owner) {
         return res.status(404).json({
@@ -176,6 +176,56 @@ export function createOwnerAccountRouter({ ownerRepository }) {
         success: true,
         data: {
           owner: publicSignature(owner)
+        },
+        error: null
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/invoice-images', async (req, res, next) => {
+    const parsedSignature = validateImageDataUrl(
+      req.body?.signatureDataUrl
+    );
+    const parsedPaymentQr = validateImageDataUrl(
+      req.body?.paymentQrDataUrl
+    );
+    if (!parsedSignature.valid || !parsedPaymentQr.valid) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invoice images must be supported raster images under 48 KB'
+        }
+      });
+    }
+
+    try {
+      const owner = await ownerRepository.updateInvoiceImages(
+        req.ownerId,
+        parsedSignature.dataUrl,
+        parsedPaymentQr.dataUrl
+      );
+      if (!owner) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Owner account not found'
+          }
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          owner: {
+            signatureDataUrl: owner.signatureDataUrl || '',
+            paymentQrDataUrl: owner.paymentQrDataUrl || ''
+          }
         },
         error: null
       });

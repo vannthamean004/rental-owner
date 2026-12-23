@@ -28,6 +28,7 @@ function publicOwner(owner) {
     bankAccountNumber: owner.bankAccountNumber || '',
     bankCurrency: owner.bankCurrency || 'USD',
     signatureDataUrl: owner.signatureDataUrl || '',
+    paymentQrDataUrl: owner.paymentQrDataUrl || '',
     status: owner.status
   };
 }

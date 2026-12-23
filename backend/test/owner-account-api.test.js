@@ -18,6 +18,7 @@ const owner = {
   bankAccountNumber: '',
   bankCurrency: 'USD',
   signatureDataUrl: '',
+  paymentQrDataUrl: '',
   status: 'active'
 };
 
@@ -40,6 +41,12 @@ function createOwnerAccountApp() {
     async updateSignatureDataUrl(id, signatureDataUrl) {
       if (Number(id) !== owner.id) return null;
       owner.signatureDataUrl = signatureDataUrl || '';
+      return owner;
+    },
+    async updateInvoiceImages(id, signatureDataUrl, paymentQrDataUrl) {
+      if (Number(id) !== owner.id) return null;
+      owner.signatureDataUrl = signatureDataUrl || '';
+      owner.paymentQrDataUrl = paymentQrDataUrl || '';
       return owner;
     }
   };
@@ -156,6 +163,58 @@ test('owner signature requires authentication and valid raster image data', asyn
     .patch('/api/owner-account/signature')
     .set('Cookie', ownerCookie())
     .send({ signatureDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
+});
+
+test('owner can save a private signature and payment QR for printed invoices', async () => {
+  const app = createOwnerAccountApp();
+  const signatureDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+  const paymentQrDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+  const response = await request(app)
+    .patch('/api/owner-account/invoice-images')
+    .set('Cookie', ownerCookie())
+    .send({ signatureDataUrl, paymentQrDataUrl });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.data.owner, {
+    signatureDataUrl,
+    paymentQrDataUrl
+  });
+
+  const profile = await request(app)
+    .get('/api/auth/me')
+    .set('Cookie', ownerCookie());
+  assert.equal(profile.body.data.owner.paymentQrDataUrl, paymentQrDataUrl);
+
+  const cleared = await request(app)
+    .patch('/api/owner-account/invoice-images')
+    .set('Cookie', ownerCookie())
+    .send({ signatureDataUrl: null, paymentQrDataUrl: null });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(cleared.body.data.owner, {
+    signatureDataUrl: '',
+    paymentQrDataUrl: ''
+  });
+});
+
+test('invoice images require authentication and valid raster data', async () => {
+  const app = createOwnerAccountApp();
+  const unauthorized = await request(app)
+    .patch('/api/owner-account/invoice-images')
+    .send({
+      signatureDataUrl: null,
+      paymentQrDataUrl: 'data:image/png;base64,iVBORw0KGgo='
+    });
+  assert.equal(unauthorized.status, 401);
+
+  const invalid = await request(app)
+    .patch('/api/owner-account/invoice-images')
+    .set('Cookie', ownerCookie())
+    .send({
+      signatureDataUrl: null,
+      paymentQrDataUrl: 'data:image/svg+xml;base64,PHN2Zz4='
+    });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
 });

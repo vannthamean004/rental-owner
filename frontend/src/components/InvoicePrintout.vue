@@ -256,12 +256,21 @@ const invoiceDate = computed(() =>
           </span>
         </div>
       </div>
-      <aside v-if="payment?.qrImage" class="invoice-printout__qr">
+      <aside
+        v-if="payment?.qrImage || owner?.paymentQrDataUrl"
+        class="invoice-printout__qr"
+      >
         <strong>សូមស្កេន QR ដើម្បីបង់ប្រាក់</strong>
         <span>Scan to pay</span>
-        <img :src="payment.qrImage" alt="Payment QR code">
+        <img
+          :src="payment?.qrImage || owner.paymentQrDataUrl"
+          alt="Payment QR code"
+        >
         <small>
-          {{ formatAmount(payment.amount, payment.currency) }}
+          {{ formatAmount(
+            payment?.amount ?? invoice.totalAmount,
+            payment?.currency ?? invoice.currency
+          ) }}
         </small>
       </aside>
     </section>

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import InvoicesView from '../src/views/InvoicesView.vue';
+import InvoicePrintout from '../src/components/InvoicePrintout.vue';
 import * as invoiceApi from '../src/services/invoice-api.js';
 import * as leaseApi from '../src/services/lease-api.js';
 import * as billingPeriodApi from
@@ -342,6 +343,35 @@ describe('invoices view', () => {
       host.querySelector('.invoice-printout__signature-line img')
         .getAttribute('src')
     ).toBe('data:image/png;base64,c2lnbmF0dXJl');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('prints the owner payment QR when no generated payment QR exists', () => {
+    const host = document.createElement('div');
+    const app = createApp(InvoicePrintout, {
+      invoice: {
+        invoiceNumber: 'INV-QR-001',
+        rentAmount: 10000,
+        waterAmount: 0,
+        electricityAmount: 0,
+        otherAmount: 0,
+        totalAmount: 10000,
+        currency: 'USD',
+        dueDate: '2026-04-05'
+      },
+      owner: {
+        paymentQrDataUrl: 'data:image/png;base64,cXI='
+      }
+    });
+    app.mount(host);
+
+    expect(
+      host.querySelector('.invoice-printout__qr img').getAttribute('src')
+    ).toBe('data:image/png;base64,cXI=');
+    expect(host.querySelector('.invoice-printout__qr').textContent)
+      .toContain('$100.00');
 
     app.unmount();
     host.remove();

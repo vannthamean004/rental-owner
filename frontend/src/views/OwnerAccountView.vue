@@ -4,7 +4,7 @@ import PageHeading from '../components/PageHeading.vue';
 import { getCurrentOwner } from '../services/auth-api.js';
 import {
   updateOwnerBankDetails,
-  updateOwnerSignature
+  updateOwnerInvoiceImages
 } from '../services/owner-account-api.js';
 
 const form = ref({
@@ -19,7 +19,10 @@ const errorMessage = ref('');
 const successMessage = ref('');
 const signatureDataUrl = ref('');
 const savedSignatureDataUrl = ref('');
+const paymentQrDataUrl = ref('');
+const savedPaymentQrDataUrl = ref('');
 const signatureFileInput = ref(null);
+const paymentQrFileInput = ref(null);
 const isSavingSignature = ref(false);
 const signatureErrorMessage = ref('');
 const signatureSuccessMessage = ref('');
@@ -38,6 +41,8 @@ async function loadAccount() {
     };
     signatureDataUrl.value = owner.signatureDataUrl || '';
     savedSignatureDataUrl.value = signatureDataUrl.value;
+    paymentQrDataUrl.value = owner.paymentQrDataUrl || '';
+    savedPaymentQrDataUrl.value = paymentQrDataUrl.value;
   } catch (error) {
     errorMessage.value = error.message || 'Unable to load owner account';
   } finally {
@@ -68,7 +73,7 @@ async function saveBankDetails() {
   }
 }
 
-function readSignatureFile(file) {
+function readImageFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener('load', () => {
@@ -85,8 +90,7 @@ function readSignatureFile(file) {
   });
 }
 
-async function handleSignatureFileChange(event) {
-  const file = event.target.files?.[0];
+async function setInvoiceImage(file, kind) {
   if (!file) return;
 
   signatureErrorMessage.value = '';
@@ -97,44 +101,77 @@ async function handleSignatureFileChange(event) {
   ) {
     signatureErrorMessage.value =
       'Choose a PNG, JPEG or WebP image smaller than 48 KB.';
-    event.target.value = '';
+    const input = kind === 'signature'
+      ? signatureFileInput.value
+      : paymentQrFileInput.value;
+    if (input) input.value = '';
     return;
   }
 
   try {
-    signatureDataUrl.value = await readSignatureFile(file);
+    const dataUrl = await readImageFile(file);
+    if (kind === 'signature') {
+      signatureDataUrl.value = dataUrl;
+    } else {
+      paymentQrDataUrl.value = dataUrl;
+    }
   } catch (error) {
     signatureErrorMessage.value =
-      error.message || 'Unable to read the signature image';
-    event.target.value = '';
+      error.message || 'Unable to read the invoice image';
+    const input = kind === 'signature'
+      ? signatureFileInput.value
+      : paymentQrFileInput.value;
+    if (input) input.value = '';
   }
 }
 
-function clearSignaturePreview() {
-  signatureDataUrl.value = '';
+function handleSignatureFileChange(event) {
+  return setInvoiceImage(event.target.files?.[0], 'signature');
+}
+
+function handlePaymentQrFileChange(event) {
+  return setInvoiceImage(event.target.files?.[0], 'paymentQr');
+}
+
+function handleImageDrop(event, kind) {
+  return setInvoiceImage(event.dataTransfer?.files?.[0], kind);
+}
+
+function clearInvoiceImage(kind) {
+  if (kind === 'signature') {
+    signatureDataUrl.value = '';
+    if (signatureFileInput.value) {
+      signatureFileInput.value.value = '';
+    }
+  } else {
+    paymentQrDataUrl.value = '';
+    if (paymentQrFileInput.value) {
+      paymentQrFileInput.value.value = '';
+    }
+  }
   signatureSuccessMessage.value = '';
-  if (signatureFileInput.value) {
-    signatureFileInput.value.value = '';
-  }
 }
 
-async function saveSignature() {
+async function saveInvoiceImages() {
   isSavingSignature.value = true;
   signatureErrorMessage.value = '';
   signatureSuccessMessage.value = '';
   try {
-    const owner = await updateOwnerSignature(
-      signatureDataUrl.value || null
-    );
+    const owner = await updateOwnerInvoiceImages({
+      signatureDataUrl: signatureDataUrl.value || null,
+      paymentQrDataUrl: paymentQrDataUrl.value || null
+    });
     if (!owner) {
-      throw new Error('The saved signature was not returned');
+      throw new Error('The saved invoice images were not returned');
     }
     signatureDataUrl.value = owner.signatureDataUrl || '';
     savedSignatureDataUrl.value = signatureDataUrl.value;
-    signatureSuccessMessage.value = 'Invoice signature saved.';
+    paymentQrDataUrl.value = owner.paymentQrDataUrl || '';
+    savedPaymentQrDataUrl.value = paymentQrDataUrl.value;
+    signatureSuccessMessage.value = 'Invoice signature and QR saved.';
   } catch (error) {
     signatureErrorMessage.value =
-      error.message || 'Unable to save the invoice signature';
+      error.message || 'Unable to save invoice images';
   } finally {
     isSavingSignature.value = false;
   }
@@ -148,7 +185,7 @@ onMounted(loadAccount);
     <PageHeading
       eyebrow="ACCOUNT"
       title="Owner account"
-      description="Manage the bank details and signature shown on invoices."
+      description="Manage the bank details, payment QR code and signature shown on invoices."
     />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
@@ -161,136 +198,209 @@ onMounted(loadAccount);
 
     <template v-else>
       <form
-        class="card card-body owner-account-card"
+        class="card owner-account-card"
         @submit.prevent="saveBankDetails"
       >
-        <div class="owner-account-card__heading">
-          <h2>Invoice bank details</h2>
-          <p>These details appear on invoices when provided.</p>
-        </div>
+        <header class="owner-account-card__header">
+          <div class="owner-account-card__heading">
+            <h2>Invoice bank details</h2>
+            <p>These details appear on invoices when provided.</p>
+          </div>
+        </header>
 
-        <div class="owner-account-grid">
-          <div class="owner-account-field">
-            <label class="form-label" for="owner-bank-name">Bank name</label>
-            <input
-              id="owner-bank-name"
-              v-model="form.bankName"
-              class="form-control"
-              type="text"
-              maxlength="80"
-              placeholder="e.g. ABA Bank"
-            >
+        <div class="owner-account-card__body">
+          <div class="owner-account-grid">
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-bank-name">Bank name</label>
+              <div class="owner-account-input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 9h18M5 9v9m4-9v9m6-9v9m4-9v9M3 21h18M12 3 2 8h20L12 3Z" />
+                </svg>
+                <input
+                  id="owner-bank-name"
+                  v-model="form.bankName"
+                  class="form-control"
+                  type="text"
+                  maxlength="80"
+                  placeholder="e.g. ABA Bank"
+                >
+              </div>
+            </div>
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-bank-currency">Account currency</label>
+              <select
+                id="owner-bank-currency"
+                v-model="form.bankCurrency"
+                class="form-select"
+              >
+                <option value="USD">🇺🇸 USD</option>
+                <option value="KHR">🇰🇭 KHR</option>
+              </select>
+            </div>
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-bank-account-name">Account name</label>
+              <input
+                id="owner-bank-account-name"
+                v-model="form.bankAccountName"
+                class="form-control"
+                type="text"
+                maxlength="120"
+                autocomplete="off"
+              >
+            </div>
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-bank-account-number">Account number</label>
+              <input
+                id="owner-bank-account-number"
+                v-model="form.bankAccountNumber"
+                class="form-control"
+                type="text"
+                maxlength="50"
+                inputmode="text"
+                autocomplete="off"
+              >
+            </div>
           </div>
-          <div class="owner-account-field">
-            <label class="form-label" for="owner-bank-currency">Account currency</label>
-            <select
-              id="owner-bank-currency"
-              v-model="form.bankCurrency"
-              class="form-select"
-            >
-              <option value="USD">USD</option>
-              <option value="KHR">KHR</option>
-            </select>
-          </div>
-          <div class="owner-account-field">
-            <label class="form-label" for="owner-bank-account-name">Account name</label>
-            <input
-              id="owner-bank-account-name"
-              v-model="form.bankAccountName"
-              class="form-control"
-              type="text"
-              maxlength="120"
-              autocomplete="off"
-            >
-          </div>
-          <div class="owner-account-field">
-            <label class="form-label" for="owner-bank-account-number">Account number</label>
-            <input
-              id="owner-bank-account-number"
-              v-model="form.bankAccountNumber"
-              class="form-control"
-              type="text"
-              maxlength="50"
-              inputmode="text"
-              autocomplete="off"
-            >
-          </div>
-        </div>
 
-        <div class="owner-account-card__footer">
-          <p>Leave fields blank to omit bank details from invoices.</p>
-          <button class="btn btn-primary" type="submit" :disabled="isSaving">
-            {{ isSaving ? 'Saving...' : 'Save bank details' }}
-          </button>
+          <div class="owner-account-card__footer">
+            <p>Leave fields blank to omit bank details from invoices.</p>
+            <button class="btn btn-primary" type="submit" :disabled="isSaving">
+              {{ isSaving ? 'Saving...' : 'Save bank details' }}
+            </button>
+          </div>
         </div>
       </form>
 
-      <section class="card card-body owner-account-card owner-signature-card">
-        <div class="owner-account-card__heading">
-          <h2>Invoice signature</h2>
-          <p>
-            Stored privately in your account and shown on printed invoices.
-            Use a PNG, JPEG or WebP image under 48 KB.
+      <section class="card owner-account-card owner-signature-card">
+        <header class="owner-account-card__header">
+          <div class="owner-account-card__heading">
+            <h2>Invoice signature &amp; KHQR</h2>
+          </div>
+        </header>
+        <div class="owner-account-card__body">
+          <p
+            v-if="signatureErrorMessage"
+            class="alert alert-danger owner-signature-message"
+            role="alert"
+          >
+            {{ signatureErrorMessage }}
           </p>
-        </div>
-        <div class="owner-signature-preview">
-          <img
-            v-if="signatureDataUrl"
-            :src="signatureDataUrl"
-            alt="Owner signature preview"
+          <p
+            v-if="signatureSuccessMessage"
+            class="alert alert-success owner-signature-message"
+            role="status"
           >
-          <span v-else>No signature saved.</span>
-        </div>
-        <p
-          v-if="signatureErrorMessage"
-          class="alert alert-danger owner-signature-message"
-          role="alert"
-        >
-          {{ signatureErrorMessage }}
-        </p>
-        <p
-          v-if="signatureSuccessMessage"
-          class="alert alert-success owner-signature-message"
-          role="status"
-        >
-          {{ signatureSuccessMessage }}
-        </p>
-        <div class="owner-account-field owner-signature-upload">
-          <label class="form-label" for="owner-signature-file">
-            Upload signature image
-          </label>
-          <input
-            id="owner-signature-file"
-            ref="signatureFileInput"
-            class="form-control"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            :disabled="isSavingSignature"
-            @change="handleSignatureFileChange"
-          >
-        </div>
-        <div class="owner-account-card__footer owner-signature-footer">
-          <div class="owner-signature-actions">
-            <button
-              v-if="signatureDataUrl"
-              class="btn btn-outline-secondary"
-              type="button"
-              :disabled="isSavingSignature"
-              @click="clearSignaturePreview"
-            >
-              Clear signature
-            </button>
-            <button
-              class="btn btn-primary"
-              type="button"
-              :disabled="
-                isSavingSignature ||
-                signatureDataUrl === savedSignatureDataUrl
-              "
-              @click="saveSignature"
-            >
-              {{ isSavingSignature ? 'Saving...' : 'Save signature' }}
-            </button>
+            {{ signatureSuccessMessage }}
+          </p>
+          <div class="owner-invoice-assets-grid">
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-signature-file">
+                Invoice signature
+              </label>
+              <input
+                id="owner-signature-file"
+                ref="signatureFileInput"
+                class="visually-hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                :disabled="isSavingSignature"
+                @change="handleSignatureFileChange"
+              >
+              <label
+                class="owner-upload-tile"
+                for="owner-signature-file"
+                @dragover.prevent
+                @drop.prevent="handleImageDrop($event, 'signature')"
+              >
+                <img
+                  v-if="signatureDataUrl"
+                  :src="signatureDataUrl"
+                  alt="Invoice signature preview"
+                >
+                <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="m14 6 4 4M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />
+                  <path d="M12 21h8" />
+                </svg>
+                <strong>
+                  {{ signatureDataUrl
+                    ? 'Click to replace signature'
+                    : 'Click to upload or drag & drop' }}
+                </strong>
+                <small>PNG, JPEG or WebP (max 48 KB)</small>
+              </label>
+            </div>
+            <div class="owner-account-field">
+              <label class="form-label" for="owner-payment-qr-file">
+                Payment QR Code (KHQR / ABA PAY)
+              </label>
+              <input
+                id="owner-payment-qr-file"
+                ref="paymentQrFileInput"
+                class="visually-hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                :disabled="isSavingSignature"
+                @change="handlePaymentQrFileChange"
+              >
+              <label
+                class="owner-upload-tile"
+                for="owner-payment-qr-file"
+                @dragover.prevent
+                @drop.prevent="handleImageDrop($event, 'paymentQr')"
+              >
+                <img
+                  v-if="paymentQrDataUrl"
+                  :src="paymentQrDataUrl"
+                  alt="Payment QR code preview"
+                >
+                <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" />
+                  <path d="M14 14h3v3h-3zM19 14v2m2 2v3h-4m-3 0v-2m7-5v2" />
+                </svg>
+                <strong>
+                  {{ paymentQrDataUrl
+                    ? 'Click to replace KHQR image'
+                    : 'Click to upload KHQR image' }}
+                </strong>
+                <small>Shown on printed invoices (max 48 KB)</small>
+              </label>
+            </div>
+          </div>
+          <div class="owner-account-card__footer owner-signature-footer">
+            <div class="owner-signature-actions">
+              <button
+                v-if="signatureDataUrl"
+                class="btn btn-outline-secondary"
+                type="button"
+                :disabled="isSavingSignature"
+                @click="clearInvoiceImage('signature')"
+              >
+                Clear signature
+              </button>
+              <button
+                v-if="paymentQrDataUrl"
+                class="btn btn-outline-secondary"
+                type="button"
+                :disabled="isSavingSignature"
+                @click="clearInvoiceImage('paymentQr')"
+              >
+                Clear QR
+              </button>
+              <button
+                class="btn btn-primary"
+                type="button"
+                :disabled="
+                  isSavingSignature ||
+                  (
+                    signatureDataUrl === savedSignatureDataUrl &&
+                    paymentQrDataUrl === savedPaymentQrDataUrl
+                  )
+                "
+                @click="saveInvoiceImages"
+              >
+                {{ isSavingSignature ? 'Saving...' : 'Save signature & QR' }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -300,48 +410,63 @@ onMounted(loadAccount);
 
 <style scoped>
 .owner-account-page {
-  max-width: 920px;
+  max-width: 760px;
 }
 
 .owner-account-card {
   gap: 0;
-  padding: var(--workspace-card-inset) !important;
+  padding: 0 !important;
   border: 1px solid #e5e8ef;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 3px 12px rgba(27, 38, 74, 0.035);
 }
 
+.owner-account-card__header {
+  padding: 1rem 1.1rem;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.owner-account-card__body {
+  padding: 1.1rem;
+}
+
 .owner-signature-card {
   margin-top: 1rem;
 }
 
-.owner-signature-preview {
+.owner-account-input-wrap {
+  position: relative;
   display: flex;
-  min-height: 100px;
   align-items: center;
-  justify-content: center;
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 1px dashed #dce1e9;
-  border-radius: 8px;
-  color: #778198;
-  font-size: 0.8rem;
 }
 
-.owner-signature-preview img {
-  max-width: 100%;
-  max-height: 100px;
-  object-fit: contain;
+.owner-account-input-wrap > svg {
+  position: absolute;
+  left: 0.7rem;
+  width: 16px;
+  height: 16px;
+  color: #8992a3;
+  pointer-events: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.owner-account-input-wrap .form-control {
+  padding-left: 2.25rem;
 }
 
 .owner-signature-message {
-  margin: 0.75rem 0 0;
+  margin: 0 0 0.85rem;
   font-size: 0.8rem;
 }
 
-.owner-signature-upload {
-  margin-top: 1rem;
+.owner-invoice-assets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
 .owner-signature-footer {
@@ -350,8 +475,58 @@ onMounted(loadAccount);
 
 .owner-signature-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: 0.5rem;
+}
+
+.owner-upload-tile {
+  display: flex;
+  min-height: 120px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px dashed #d6dce7;
+  border-radius: 9px;
+  background: #f8f9fc;
+  color: #252e43;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.owner-upload-tile:hover {
+  border-color: #9c91ed;
+  background: #f5f4ff;
+}
+
+.owner-upload-tile svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 0.2rem;
+  color: #6254c8;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.owner-upload-tile img {
+  max-width: 100%;
+  max-height: 65px;
+  object-fit: contain;
+}
+
+.owner-upload-tile strong {
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.owner-upload-tile small {
+  color: #778198;
+  font-size: 0.65rem;
 }
 
 .owner-account-card__heading h2 {
@@ -376,7 +551,6 @@ onMounted(loadAccount);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  margin-top: 1.25rem;
 }
 
 .owner-account-field {
@@ -417,9 +591,17 @@ onMounted(loadAccount);
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .owner-invoice-assets-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .owner-account-card__footer {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .owner-signature-actions {
+    justify-content: stretch;
   }
 }
 </style>

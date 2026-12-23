@@ -27,24 +27,25 @@ export function createOwnerRepository(pool) {
       bankAccountNumber: row.bank_account_number || '',
       bankCurrency: row.bank_currency || 'USD',
       signatureDataUrl: row.signature_data_url || '',
+      paymentQrDataUrl: row.payment_qr_data_url || '',
       status: row.status,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
   }
 
-  async function findOwnerById(id, includeSignature = false) {
+  async function findOwnerById(id, includeInvoiceImages = false) {
     if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
       return null;
     }
 
-    const signatureColumn = includeSignature
-      ? ', signature_data_url'
+    const invoiceImageColumns = includeInvoiceImages
+      ? ', signature_data_url, payment_qr_data_url'
       : '';
     const [rows] = await pool.query(
       `SELECT id, name, email, password_hash, phone,
               bank_name, bank_account_name, bank_account_number,
-              bank_currency${signatureColumn}, status,
+              bank_currency${invoiceImageColumns}, status,
               created_at, updated_at
        FROM owners
        WHERE id = ? AND deleted_at IS NULL
@@ -147,6 +148,22 @@ export function createOwnerRepository(pool) {
          SET signature_data_url = ?
          WHERE id = ? AND deleted_at IS NULL`,
         [signatureDataUrl, Number(id)]
+      );
+
+      return this.findByIdWithSignature(id);
+    },
+
+    async updateInvoiceImages(id, signatureDataUrl, paymentQrDataUrl) {
+      if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        return null;
+      }
+
+      await pool.query(
+        `UPDATE owners
+         SET signature_data_url = ?,
+             payment_qr_data_url = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [signatureDataUrl, paymentQrDataUrl, Number(id)]
       );
 
       return this.findByIdWithSignature(id);

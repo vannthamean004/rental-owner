@@ -190,7 +190,7 @@ export function createApp({
     });
     next();
   });
-  app.use(express.json());
+  app.use(express.json({ limit: '160kb' }));
   app.use('/api/health', createHealthRouter({ databaseHealthCheck }));
   if (telegramLinkRepository && telegramBotToken && pool) {
     app.use(
