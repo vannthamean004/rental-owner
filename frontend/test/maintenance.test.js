@@ -118,8 +118,7 @@ describe('maintenance view', () => {
       .toContain('Open Requests');
     expect(host.querySelector('.maintenance-summary').textContent)
       .toContain('Total Cost');
-    expect(host.querySelector('.maintenance-list-header h2')
-      .textContent).toContain('Maintenance Requests');
+    expect(host.querySelector('.maintenance-list-header')).toBeNull();
     expect(host.querySelector('.maintenance-table')).not.toBeNull();
     expect(host.querySelector('#maintenance-status-filter'))
       .not.toBeNull();

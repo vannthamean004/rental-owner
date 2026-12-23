@@ -452,12 +452,6 @@ onUnmounted(() => {
       </section>
 
       <section class="maintenance-table-card">
-        <header class="maintenance-list-header">
-          <h2>
-            Maintenance Requests
-            <span>{{ filteredRequests.length }}</span>
-          </h2>
-        </header>
         <div class="maintenance-toolbar">
           <label class="maintenance-search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -969,35 +963,6 @@ onUnmounted(() => {
   border-radius: 13px;
   background: #fff;
   box-shadow: 0 6px 20px rgb(34 43 74 / 4%);
-}
-
-.maintenance-list-header {
-  display: flex;
-  min-height: 92px;
-  align-items: center;
-  padding: 0 1.25rem;
-  border-bottom: 1px solid #e8ebf0;
-}
-
-.maintenance-list-header h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  color: #20283a;
-  font-size: 1.12rem;
-  font-weight: 760;
-}
-
-.maintenance-list-header h2 span {
-  display: grid;
-  min-width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 50%;
-  background: #edf0f7;
-  color: #6f7890;
-  font-size: 0.72rem;
 }
 
 .maintenance-toolbar {
