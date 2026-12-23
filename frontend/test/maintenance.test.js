@@ -112,7 +112,6 @@ describe('maintenance view', () => {
       );
       expect(host.textContent).toContain('Thida Mean');
     });
-    expect(host.querySelector('.page-heading')).toBeNull();
     expect(host.querySelector('.maintenance-summary')).toBeNull();
     expect(host.querySelector('.maintenance-list-header h2')
       .textContent).toContain('Maintenance Requests');

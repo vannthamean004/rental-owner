@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import PageHeading from '../components/PageHeading.vue';
 import StyledSelect from '../components/StyledSelect.vue';
 import {
   createMaintenanceRequest,
@@ -378,6 +379,12 @@ onUnmounted(() => {
 
 <template>
   <main class="container py-5 maintenance-page">
+    <PageHeading
+      eyebrow="OPERATIONS"
+      title="Maintenance"
+      description="Review tenant requests and track repair progress."
+    />
+
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
       {{ errorMessage }}
     </p>
