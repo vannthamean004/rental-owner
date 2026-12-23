@@ -154,10 +154,23 @@ describe('leases view', () => {
       expect(rows).not.toContain('Tenant A');
     });
 
-    host.querySelector('[aria-label="Filter leases by status"]').value = 'draft';
-    host.querySelector('[aria-label="Filter leases by status"]').dispatchEvent(
-      new Event('change')
+    host.querySelector('#lease-status-filter').click();
+    let statusOptions;
+    await vi.waitFor(() => {
+      statusOptions = [
+        ...host.querySelectorAll('.styled-select__option')
+      ];
+      expect(statusOptions).toHaveLength(5);
+    });
+    const allOption = statusOptions.find((option) =>
+      option.textContent.includes('All')
     );
+    expect(allOption.classList.contains('is-selected')).toBe(true);
+    expect(allOption.querySelector('.lease-filter__dot')).not.toBeNull();
+    const draftOption = statusOptions.find((option) =>
+      option.textContent.includes('Draft')
+    );
+    draftOption.click();
     await vi.waitFor(() => {
       const rows = host.querySelector('.lease-table tbody').textContent;
       expect(rows).toContain('$24.00');

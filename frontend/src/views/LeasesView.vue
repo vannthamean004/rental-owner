@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import DatePicker from '../components/DatePicker.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   createLease,
   listLeases,
@@ -21,6 +22,13 @@ const errorMessage = ref('');
 const editingId = ref(null);
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const statusOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  { value: 'draft', label: 'Draft', color: '#98a3b3' },
+  { value: 'active', label: 'Active', color: '#20ad82' },
+  { value: 'terminated', label: 'Terminated', color: '#e45459' },
+  { value: 'expired', label: 'Expired', color: '#e9a11b' }
+];
 const form = ref({
   tenantId: '',
   unitId: '',
@@ -332,16 +340,26 @@ onMounted(loadData);
               placeholder="Search tenant or unit..."
             >
           </label>
-          <label class="lease-filter">
-            <span class="visually-hidden">Filter leases by status</span>
-            <select v-model="statusFilter" aria-label="Filter leases by status">
-              <option value="all">Status: All</option>
-              <option value="draft">Draft</option>
-              <option value="active">Active</option>
-              <option value="terminated">Terminated</option>
-              <option value="expired">Expired</option>
-            </select>
-          </label>
+          <div class="lease-filter">
+            <StyledSelect
+              id="lease-status-filter"
+              v-model="statusFilter"
+              label="Filter leases by status"
+              prefix="Status: "
+              :options="statusOptions"
+            >
+              <template #option="{ option }">
+                <span class="lease-filter__option">
+                  <span
+                    class="lease-filter__dot"
+                    :style="{ backgroundColor: option.color }"
+                    aria-hidden="true"
+                  ></span>
+                  <span>{{ option.label }}</span>
+                </span>
+              </template>
+            </StyledSelect>
+          </div>
         </div>
         <span class="lease-record-count">
           {{ filteredLeases.length }}
@@ -557,8 +575,7 @@ onMounted(loadData);
   margin-left: auto;
 }
 
-.lease-search,
-.lease-filter {
+.lease-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -584,8 +601,7 @@ onMounted(loadData);
   stroke-width: 1.5;
 }
 
-.lease-search input,
-.lease-filter select {
+.lease-search input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -596,7 +612,40 @@ onMounted(loadData);
 }
 
 .lease-filter {
-  width: 120px;
+  width: 170px;
+  flex: 0 0 auto;
+}
+
+.lease-filter :deep(.styled-select__trigger) {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.74rem;
+}
+
+.lease-filter :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.lease-filter :deep(.styled-select__option.is-selected) {
+  background: #f0edff;
+  color: #5b45c5;
+}
+
+.lease-filter__option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.lease-filter__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .lease-record-count {
