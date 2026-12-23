@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import {
   createPayment,
@@ -26,6 +26,7 @@ const searchQuery = ref('');
 const statusFilter = ref('all');
 const currentPage = ref(1);
 const pageSize = 10;
+let refreshTimer = null;
 const form = ref({
   invoiceId: '',
   amount: '',
@@ -314,7 +315,20 @@ async function sendQr(payment) {
   }
 }
 
-onMounted(() => loadData());
+onMounted(() => {
+  void loadData();
+  refreshTimer = window.setInterval(
+    () => void loadData({ quiet: true }),
+    5000
+  );
+});
+
+onUnmounted(() => {
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+});
 </script>
 
 <template>

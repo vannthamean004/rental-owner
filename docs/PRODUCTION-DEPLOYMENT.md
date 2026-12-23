@@ -10,6 +10,10 @@ Configure secrets only in Render/Vercel environment settings:
 - `TELEGRAM_WEBHOOK_SECRET`.
 - `TELEGRAM_BOT_TOKEN`.
 - `ABA_PAYWAY_MERCHANT_ID`, `ABA_PAYWAY_API_KEY`, `ABA_PAYWAY_API_URL`, `ABA_PAYWAY_CALLBACK_URL`.
+- `ABA_PAYWAY_DEMO_MODE`: set to `true` only for demonstrations. When enabled,
+  the Telegram Mini App shows an explicit Demo confirmation button that marks
+  a pending invoice payment paid locally. It does not contact PayWay or move
+  real money. Set it to `false` before production use.
 
 Never commit real secrets or provider private keys.
 

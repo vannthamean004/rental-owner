@@ -39,3 +39,5 @@ services:
         sync: false
       - key: ABA_PAYWAY_CALLBACK_URL
         sync: false
+      - key: ABA_PAYWAY_DEMO_MODE
+        value: "true"

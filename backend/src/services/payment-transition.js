@@ -51,6 +51,64 @@ export function createPaymentTransitionService({
   }
 
   return {
+    async confirmDemo(tenantId, paymentId) {
+      if (
+        !Number.isInteger(Number(tenantId)) ||
+        !Number.isInteger(Number(paymentId))
+      ) {
+        throw new PaymentTransitionError(
+          'VALIDATION_ERROR',
+          'A valid tenant and payment are required'
+        );
+      }
+
+      if (typeof paymentRepository.findByTenant !== 'function') {
+        throw new PaymentTransitionError(
+          'PAYMENT_TRANSITION_UNAVAILABLE',
+          'Tenant demo payment confirmation is unavailable'
+        );
+      }
+
+      const payment =
+        await paymentRepository.findByTenant(
+          Number(tenantId),
+          Number(paymentId)
+        );
+      if (!payment) {
+        throw new PaymentTransitionError(
+          'NOT_FOUND',
+          'Payment not found'
+        );
+      }
+      if (payment.status === 'paid') {
+        return payment;
+      }
+      if (payment.status === 'pending') {
+        await applyStatus({
+          payment,
+          nextStatus: 'processing'
+        });
+        const processingPayment = {
+          ...payment,
+          status: 'processing'
+        };
+        return applyStatus({
+          payment: processingPayment,
+          nextStatus: 'paid'
+        });
+      }
+      if (payment.status === 'processing') {
+        return applyStatus({
+          payment,
+          nextStatus: 'paid'
+        });
+      }
+      throw new PaymentTransitionError(
+        'INVALID_PAYMENT_TRANSITION',
+        `Payment status ${payment.status} cannot be confirmed`
+      );
+    },
+
     async applyVerifiedWebhook(payload) {
       const status = String(payload?.status || '').toLowerCase();
       if (!['paid', 'failed', 'cancelled'].includes(status)) {

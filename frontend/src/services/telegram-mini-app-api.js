@@ -37,6 +37,13 @@ export function createTelegramInvoiceQr(initData, invoiceId) {
   );
 }
 
+export function confirmTelegramDemoPayment(initData, invoiceId) {
+  return miniAppRequest(
+    `/invoices/${encodeURIComponent(invoiceId)}/confirm-demo`,
+    { initData }
+  );
+}
+
 export function submitTelegramMaintenanceRequest(initData, description) {
   return miniAppRequest('/maintenance-requests', {
     initData,

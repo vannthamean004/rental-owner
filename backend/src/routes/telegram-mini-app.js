@@ -55,9 +55,21 @@ export function createTelegramMiniAppRouter({
   chatMessageRepository,
   maintenanceRequestRepository,
   paymentRepository,
-  abaPayWayClient
+  abaPayWayClient,
+  paymentTransitionService,
+  demoMode = String(process.env.ABA_PAYWAY_DEMO_MODE).toLowerCase() === 'true'
 }) {
   const router = Router();
+  const configuredApiUrl =
+    typeof process.env.ABA_PAYWAY_API_URL === 'string'
+      ? process.env.ABA_PAYWAY_API_URL.trim()
+      : '';
+  const demoModeEnabled =
+    demoMode &&
+    (
+      !configuredApiUrl ||
+      configuredApiUrl === 'https://checkout-sandbox.payway.com.kh'
+    );
 
   function authenticate(req, res) {
     try {
@@ -163,6 +175,7 @@ export function createTelegramMiniAppRouter({
                 : {})
             };
           }),
+          demoMode: demoModeEnabled,
           maintenanceRequests: maintenance.requests.map((request) => ({
             id: request.id,
             unitId: request.unitId,
@@ -349,7 +362,8 @@ export function createTelegramMiniAppRouter({
             qrImage: payment.qrImage || null,
             deeplink: payment.deeplink || payment.paymentDeeplink || null,
             qrExpiresAt: payment.qrExpiresAt || null
-          }
+          },
+          demoMode: demoModeEnabled
         },
         error: null
       });
@@ -362,6 +376,103 @@ export function createTelegramMiniAppRouter({
         error.code === UNLINKED_ACCOUNT
       ) {
         return sendUnlinkedError(res);
+      }
+      return next(error);
+    }
+  });
+
+  router.post('/invoices/:invoiceId/confirm-demo', async (req, res, next) => {
+    const identity = authenticate(req, res);
+    if (!identity) return;
+    if (!demoModeEnabled) {
+      return res.status(403).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'DEMO_PAYMENT_DISABLED',
+          message: 'Demo payment confirmation is disabled.'
+        }
+      });
+    }
+    if (
+      !pool ||
+      !paymentRepository ||
+      !paymentTransitionService
+    ) {
+      return res.status(503).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'DEMO_PAYMENT_UNAVAILABLE',
+          message: 'Demo payment confirmation is unavailable.'
+        }
+      });
+    }
+
+    const invoiceId = Number(req.params.invoiceId);
+    if (!Number.isSafeInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'INVALID_INVOICE_ID',
+          message: 'Invoice ID is invalid.'
+        }
+      });
+    }
+
+    try {
+      const tenant = await findTelegramUnpaidInvoices(
+        pool,
+        identity.userId
+      );
+      const invoice = tenant.invoices.find((item) => item.id === invoiceId);
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'INVOICE_NOT_AVAILABLE',
+            message: 'Invoice is not available for demo confirmation.'
+          }
+        });
+      }
+
+      const payments = await findTelegramPayments(pool, identity.userId);
+      const pendingPayment = payments.payments.find((payment) =>
+        payment.invoiceId === invoiceId &&
+        ['pending', 'processing'].includes(payment.status)
+      );
+      if (!pendingPayment) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'DEMO_PAYMENT_NOT_FOUND',
+            message: 'Create a demo payment QR before confirmation.'
+          }
+        });
+      }
+
+      const payment =
+        await paymentTransitionService.confirmDemo(
+          tenant.tenantId,
+          pendingPayment.id
+        );
+      return res.status(200).json({
+        success: true,
+        data: {
+          payment,
+          invoiceId,
+          demoMode: true
+        },
+        error: null
+      });
+    } catch (error) {
+      if (error instanceof TelegramPaymentsError) {
+        if (error.code === UNLINKED_ACCOUNT) {
+          return sendUnlinkedError(res);
+        }
       }
       return next(error);
     }

@@ -8,6 +8,7 @@ import {
 } from 'vue';
 import {
   createTelegramInvoiceQr,
+  confirmTelegramDemoPayment,
   loadTelegramChatMessages,
   loadTelegramTenantData,
   sendTelegramChatMessage,
@@ -26,6 +27,7 @@ const tenantData = ref(null);
 const isLoading = ref(true);
 const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
+const confirmingDemoPayment = ref(false);
 const requestDescription = ref('');
 const qrPayment = ref(null);
 const chatMessages = ref([]);
@@ -218,6 +220,31 @@ async function payInvoice(invoice) {
     webApp?.HapticFeedback?.notificationOccurred?.('error');
   } finally {
     payingInvoiceId.value = null;
+  }
+}
+
+async function confirmDemoPayment() {
+  if (!qrPayment.value?.invoice?.id || confirmingDemoPayment.value) return;
+  confirmingDemoPayment.value = true;
+  errorMessage.value = '';
+  successMessage.value = '';
+  try {
+    await confirmTelegramDemoPayment(
+      initData,
+      qrPayment.value.invoice.id
+    );
+    const refreshed = await loadTelegramTenantData(initData);
+    tenantData.value = refreshed;
+    qrPayment.value = null;
+    successMessage.value =
+      'Demo payment confirmed. Owner dashboard will show it as paid.';
+    webApp?.HapticFeedback?.notificationOccurred?.('success');
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to confirm demo payment.';
+    webApp?.HapticFeedback?.notificationOccurred?.('error');
+  } finally {
+    confirmingDemoPayment.value = false;
   }
 }
 
@@ -788,6 +815,17 @@ onUnmounted(() => {
         >
           បើក ABA បង់ប្រាក់
         </a>
+        <button
+          v-if="qrPayment.demoMode"
+          type="button"
+          class="tenant-button tenant-button--wide"
+          :disabled="confirmingDemoPayment"
+          @click="confirmDemoPayment"
+        >
+          {{ confirmingDemoPayment
+            ? 'កំពុងបញ្ជាក់ Demo...'
+            : '✓ សាកល្បងបានបង់រួច (Demo)' }}
+        </button>
         <p class="tenant-modal__hint">
           ពិនិត្យចំនួនទឹកប្រាក់ឲ្យត្រឹមត្រូវ មុនពេលបញ្ជាក់ការបង់។
         </p>

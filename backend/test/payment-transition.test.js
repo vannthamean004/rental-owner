@@ -25,6 +25,12 @@ function createRepositories(initialStatus = 'pending') {
       async findByOwner(ownerId, paymentId) {
         return Number(paymentId) === 1 ? payments[0] : null;
       },
+      async findByTenant(tenantId, paymentId) {
+        return Number(tenantId) === 3 &&
+          Number(paymentId) === 1
+          ? payments[0]
+          : null;
+      },
       async updateStatus(paymentId, status, options = {}) {
         const payment = payments.find((item) =>
           item.id === Number(paymentId)
@@ -115,4 +121,17 @@ test('manual confirmation requires evidence', async () => {
     service.confirmManually(7, 1, ''),
     (error) => error.code === 'VALIDATION_ERROR'
   );
+});
+
+test('demo tenant confirmation transitions pending payment and invoice once', async () => {
+  const context = createRepositories();
+  const service = createPaymentTransitionService(context);
+
+  const first = await service.confirmDemo(3, 1);
+  const second = await service.confirmDemo(3, 1);
+
+  assert.equal(first.status, 'paid');
+  assert.equal(second.status, 'paid');
+  assert.equal(context.payments[0].status, 'paid');
+  assert.equal(context.invoices[0].status, 'paid');
 });

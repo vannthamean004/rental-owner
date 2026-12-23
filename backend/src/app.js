@@ -201,7 +201,8 @@ export function createApp({
         chatMessageRepository,
         maintenanceRequestRepository,
         paymentRepository,
-        abaPayWayClient: resolvedAbaPayWayClient
+        abaPayWayClient: resolvedAbaPayWayClient,
+        paymentTransitionService
       })
     );
   }

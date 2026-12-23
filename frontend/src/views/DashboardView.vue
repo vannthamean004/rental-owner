@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { getCurrentOwner } from '../services/auth-api.js';
 import { getDashboard } from '../services/report-api.js';
 import { listChatConversations } from '../services/chat-api.js';
@@ -10,6 +10,7 @@ const dashboard = ref(null);
 const unreadMessageCount = ref(null);
 const isLoadingSummary = ref(true);
 const summaryError = ref('');
+let summaryRefreshTimer = null;
 
 const dashboardLinks = [
   {
@@ -228,7 +229,20 @@ getCurrentOwner()
     errorMessage.value = error.message || 'Unable to load dashboard';
   });
 
-onMounted(loadSummary);
+onMounted(() => {
+  void loadSummary();
+  summaryRefreshTimer = window.setInterval(
+    () => void loadSummary(),
+    5000
+  );
+});
+
+onUnmounted(() => {
+  if (summaryRefreshTimer) {
+    window.clearInterval(summaryRefreshTimer);
+    summaryRefreshTimer = null;
+  }
+});
 </script>
 
 <template>

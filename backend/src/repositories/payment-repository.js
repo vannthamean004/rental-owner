@@ -151,6 +151,30 @@ export function createPaymentRepository(pool) {
   }
 
   return {
+    async findByTenant(tenantId, paymentId) {
+      if (
+        !Number.isInteger(Number(tenantId)) ||
+        !Number.isInteger(Number(paymentId))
+      ) {
+        return null;
+      }
+      const [rows] = await pool.query(
+        `SELECT p.id, p.invoice_id, p.amount, p.currency, p.method, p.status,
+                p.provider, p.provider_reference, p.qr_image, p.qr_string,
+                p.payment_deeplink, p.qr_expires_at, p.qr_sent_at, p.confirmed_by,
+                p.confirmed_at, p.created_at, p.updated_at
+         FROM payments p
+         INNER JOIN invoices i ON i.id = p.invoice_id
+         INNER JOIN leases l ON l.id = i.lease_id
+         WHERE p.id = ? AND l.tenant_id = ?
+           AND p.deleted_at IS NULL AND i.deleted_at IS NULL
+           AND l.deleted_at IS NULL
+         LIMIT 1`,
+        [Number(paymentId), Number(tenantId)]
+      );
+      return normalizePayment(rows[0]);
+    },
+
     async findByProviderReference(provider, providerReference) {
       const [rows] = await pool.query(
         `SELECT p.id, p.invoice_id, p.amount, p.currency, p.method, p.status,
