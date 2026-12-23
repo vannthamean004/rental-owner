@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   checkPaymentStatus,
   createPayment,
@@ -47,6 +48,19 @@ const selectedInvoice = computed(() =>
 const effectiveCurrency = computed(() =>
   selectedInvoice.value?.currency || form.value.currency
 );
+
+const invoiceSelectOptions = computed(() =>
+  invoices.value.map((invoice) => ({
+    value: invoice.id,
+    label: invoiceLabel(invoice),
+    disabled: invoice.status === 'paid'
+  }))
+);
+
+const currencySelectOptions = [
+  { value: 'USD', label: 'USD - US Dollar' },
+  { value: 'KHR', label: 'KHR - Cambodian Riel' }
+];
 
 const collectedByCurrency = computed(() => {
   const totals = new Map();
@@ -496,23 +510,17 @@ onUnmounted(() => {
           for="payment-invoice"
         >
           <span>Invoice</span>
-          <select
+          <StyledSelect
             id="payment-invoice"
             v-model="form.invoiceId"
+            label="Invoice"
+            :placeholder="invoices.length ? 'Select invoice' : 'No invoices available'"
+            :options="[
+              { value: '', label: 'Select invoice', disabled: true },
+              ...invoiceSelectOptions
+            ]"
             @change="updateAmountFromInvoice"
-          >
-            <option value="" disabled>
-              {{ invoices.length ? 'Select invoice' : 'No invoices available' }}
-            </option>
-            <option
-              v-for="invoice in invoices"
-              :key="invoice.id"
-              :value="invoice.id"
-              :disabled="invoice.status === 'paid'"
-            >
-              {{ invoiceLabel(invoice) }}
-            </option>
-          </select>
+          />
         </label>
 
         <label
@@ -521,16 +529,17 @@ onUnmounted(() => {
           for="payment-currency"
         >
           <span>Currency</span>
-          <select
+          <StyledSelect
             id="payment-currency"
             v-model="form.currency"
-            required
+            label="Currency"
+            placeholder="Choose currency"
+            :options="[
+              { value: '', label: 'Choose currency', disabled: true },
+              ...currencySelectOptions
+            ]"
             @change="updateAmountFromInvoice"
-          >
-            <option value="" disabled>Choose currency</option>
-            <option value="USD">USD</option>
-            <option value="KHR">KHR</option>
-          </select>
+          />
         </label>
 
         <label class="payments-field payments-field--amount" for="payment-amount">
@@ -1061,6 +1070,16 @@ onUnmounted(() => {
   color: #4a5568;
   font-size: 0.69rem;
   font-weight: 600;
+}
+
+.payments-field :deep(.styled-select__trigger) {
+  height: 36px;
+  min-height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: #d6dce5;
+  border-radius: 7px;
+  font-size: 0.72rem;
 }
 
 .payments-field select,

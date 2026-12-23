@@ -190,9 +190,18 @@ describe('payments view', () => {
           .contains('has-currency')
       ).toBe(true);
     });
-    const currency = host.querySelector('#payment-currency');
-    currency.value = 'USD';
-    currency.dispatchEvent(new Event('change', { bubbles: true }));
+    const currencyTrigger =
+      host.querySelector('#payment-currency');
+    currencyTrigger.click();
+    let usdOption;
+    await vi.waitFor(() => {
+      usdOption = [...host.querySelectorAll(
+        '.styled-select__option'
+      )].find((option) => option.textContent.includes('USD'));
+      expect(usdOption).toBeTruthy();
+    });
+    expect(usdOption).toBeTruthy();
+    usdOption.click();
     await vi.waitFor(() => {
       expect(
         host.querySelector('.payments-create-fields')?.classList
