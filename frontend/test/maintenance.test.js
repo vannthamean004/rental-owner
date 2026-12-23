@@ -59,6 +59,41 @@ describe('maintenance view', () => {
     vi.restoreAllMocks();
   });
 
+  it('preserves resolution text during quiet refresh', async () => {
+    vi.useFakeTimers();
+    const list = vi.spyOn(maintenanceApi, 'listMaintenanceRequests')
+      .mockResolvedValue(requestFixtures);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMaintenanceApp();
+    app.mount(host);
+    await router.push('/maintenance');
+    await router.isReady();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.maintenance-table tbody tr'))
+        .toHaveLength(2);
+    });
+
+    const resolution = host.querySelector(
+      'input[aria-label="Resolution for request 1"]'
+    );
+    resolution.value = 'Waiting for replacement part';
+    resolution.dispatchEvent(new Event('input', { bubbles: true }));
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.resolve();
+
+    expect(list).toHaveBeenCalled();
+    expect(host.querySelector(
+      'input[aria-label="Resolution for request 1"]'
+    ).value).toBe('Waiting for replacement part');
+
+    app.unmount();
+    host.remove();
+    vi.useRealTimers();
+  });
+
   it('loads and displays maintenance requests', async () => {
     vi.spyOn(
       maintenanceApi,

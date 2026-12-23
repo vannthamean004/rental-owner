@@ -30,6 +30,7 @@ const units = ref([]);
 const activeLeases = ref([]);
 const createForm = ref({ tenantId: '', description: '' });
 let refreshTimer = null;
+const lockedDraftIds = ref(new Set());
 
 const transitions = {
   open: ['assigned', 'in_progress', 'cancelled'],
@@ -146,9 +147,28 @@ function makeDraft(request) {
 }
 
 function resetDrafts() {
-  drafts.value = Object.fromEntries(
-    requests.value.map((request) => [request.id, makeDraft(request)])
-  );
+  const nextDrafts = {};
+  for (const request of requests.value) {
+    if (lockedDraftIds.value.has(request.id) && drafts.value[request.id]) {
+      nextDrafts[request.id] = drafts.value[request.id];
+    } else {
+      nextDrafts[request.id] = makeDraft(request);
+    }
+  }
+  drafts.value = nextDrafts;
+}
+
+function lockDraft(requestId) {
+  lockedDraftIds.value = new Set([
+    ...lockedDraftIds.value,
+    requestId
+  ]);
+}
+
+function unlockDraft(requestId) {
+  const next = new Set(lockedDraftIds.value);
+  next.delete(requestId);
+  lockedDraftIds.value = next;
 }
 
 async function loadData({ quiet = false } = {}) {
@@ -206,10 +226,17 @@ function isDraftChanged(request) {
     draft.resolution !== (request.resolution || '');
 }
 
+function unlockDraftIfUnchanged(request) {
+  if (!isDraftChanged(request)) {
+    unlockDraft(request.id);
+  }
+}
+
 async function save(request) {
   const draft = drafts.value[request.id];
   if (!draft || !isDraftChanged(request)) return;
 
+  lockDraft(request.id);
   savingRequestId.value = request.id;
   errorMessage.value = '';
   successMessage.value = '';
@@ -225,6 +252,7 @@ async function save(request) {
     );
     drafts.value[updated.id] = makeDraft(updated);
     successMessage.value = `Maintenance request #${request.id} saved`;
+    unlockDraft(request.id);
   } catch (error) {
     errorMessage.value =
       error.message || 'Unable to update maintenance request';
@@ -478,6 +506,9 @@ onUnmounted(() => {
                     <span>$</span>
                     <input
                       v-model="drafts[request.id].expense"
+                      @focus="lockDraft(request.id)"
+                      @input="lockDraft(request.id)"
+                      @blur="unlockDraftIfUnchanged(request)"
                       :aria-label="`Expense for request ${request.id} in USD`"
                       type="number"
                       min="0"
@@ -488,6 +519,9 @@ onUnmounted(() => {
                 <td>
                   <input
                     v-model="drafts[request.id].resolution"
+                    @focus="lockDraft(request.id)"
+                    @input="lockDraft(request.id)"
+                    @blur="unlockDraftIfUnchanged(request)"
                     class="maintenance-resolution-input"
                     :aria-label="`Resolution for request ${request.id}`"
                     type="text"
@@ -498,6 +532,7 @@ onUnmounted(() => {
                   <div class="maintenance-row-actions">
                     <select
                       v-model="drafts[request.id].status"
+                      @change="lockDraft(request.id)"
                       :aria-label="`Update status for request ${request.id}`"
                       :disabled="savingRequestId === request.id"
                       class="maintenance-status-select"
