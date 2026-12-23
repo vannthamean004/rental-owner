@@ -2,7 +2,6 @@ import { Router } from 'express';
 import {
   ChatMessageRepositoryError
 } from '../repositories/chat-message-repository.js';
-import { sendTelegramMessage } from '../services/telegram-bot.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -36,10 +35,7 @@ function chatErrorResponse(res, error) {
 }
 
 export function createChatRouter({
-  chatMessageRepository,
-  telegramBotToken,
-  telegramMessageSender = sendTelegramMessage,
-  logger
+  chatMessageRepository
 }) {
   if (!chatMessageRepository) {
     throw new Error('Chat message repository is required');
@@ -121,17 +117,6 @@ export function createChatRouter({
         }
       });
     }
-    if (!telegramBotToken) {
-      return res.status(503).json({
-        success: false,
-        data: null,
-        error: {
-          code: 'TELEGRAM_CHAT_UNAVAILABLE',
-          message: 'Telegram messaging is not configured'
-        }
-      });
-    }
-
     try {
       const created = await chatMessageRepository.createOwnerMessage(
         req.ownerId,
@@ -149,39 +134,12 @@ export function createChatRouter({
         });
       }
 
-      let deliveryStatus = 'sent';
-      try {
-        await telegramMessageSender({
-          token: telegramBotToken,
-          chatId: created.telegramUserId,
-          text: `🏠 សារពីម្ចាស់ផ្ទះ៖\n${created.message.body}`
-        });
-        await chatMessageRepository.markTelegramDelivery(
-          created.message.id,
-          'sent'
-        );
-      } catch (error) {
-        await chatMessageRepository.markTelegramDelivery(
-          created.message.id,
-          'failed'
-        );
-        deliveryStatus = 'failed';
-        logger?.error('chat_telegram_delivery_failed', {
-          requestId: req.requestId,
-          tenantId,
-          messageId: created.message.id,
-          code: error.code || 'TELEGRAM_BOT_API_ERROR',
-          method: error.method,
-          status: error.status
-        });
-      }
-
       return res.status(201).json({
         success: true,
         data: {
           message: {
             ...created.message,
-            telegramDeliveryStatus: deliveryStatus
+            telegramDeliveryStatus: 'not_applicable'
           }
         },
         error: null

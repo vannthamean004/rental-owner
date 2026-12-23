@@ -735,59 +735,16 @@ export function createTelegramWebhookRouter({
         parsed.text.trim() &&
         !parsed.text.trim().startsWith('/')
       ) {
-        if (!chatMessageRepository) {
-          return res.status(503).json({
-            success: false,
-            data: null,
-            error: {
-              code: 'TELEGRAM_CHAT_UNAVAILABLE',
-              message: 'មុខងារជជែកមិនទាន់ដំណើរការទេ។'
-            }
-          });
-        }
-
-        try {
-          const created = await chatMessageRepository.createTenantMessage(
-            parsed.telegramUserId,
-            parsed.text,
-            'telegram'
-          );
-          if (!created) {
-            return res.status(403).json({
-              success: false,
-              data: null,
-              error: {
-                code: 'UNLINKED_TELEGRAM_ACCOUNT',
-                message: 'សូមភ្ជាប់គណនីអ្នកជួលជាមុនសិន។'
-              }
-            });
-          }
-          return res.status(201).json({
-            success: true,
-            data: {
-              telegramUserId: parsed.telegramUserId,
-              tenantId: created.tenantId,
-              message: created.message,
-              replyText: 'បានផ្ញើសារទៅម្ចាស់ផ្ទះរួចរាល់។'
-            },
-            error: null
-          });
-        } catch (error) {
-          if (
-            error.code === 'INVALID_CHAT_MESSAGE' ||
-            error.code === 'INVALID_CHAT_CHANNEL'
-          ) {
-            return res.status(400).json({
-              success: false,
-              data: null,
-              error: {
-                code: error.code,
-                message: 'សារត្រូវមានចន្លោះពី 1 ដល់ 4000 តួអក្សរ។'
-              }
-            });
-          }
-          return next(error);
-        }
+        return res.status(200).json({
+          success: true,
+          data: {
+            telegramUserId: parsed.telegramUserId,
+            replyText:
+              '💬 ការជជែកទូទៅ៖ សូមប្រើផ្ទាំង “ជជែកទូទៅ” នៅក្នុង Mini App។\n🛠 បញ្ហាដែលត្រូវជួសជុល៖ សូមប្រើផ្ទាំង “សំណើជួសជុល” ឬប៊ូតុង “ស្នើសុំជួសជុល”។',
+            replyMarkup: defaultReplyKeyboard()
+          },
+          error: null
+        });
       }
 
       return res.status(200).json({

@@ -107,13 +107,13 @@ test('stores linked tenant messages and marks owner replies as read by tenant', 
   const created = await repository.createTenantMessage(
     55,
     'Please check the water tap',
-    'telegram'
+    'mini_app'
   );
 
   assert.equal(created.tenantId, 7);
   assert.equal(created.ownerId, 2);
   assert.equal(created.message.senderRole, 'tenant');
-  assert.equal(created.message.channel, 'telegram');
+  assert.equal(created.message.channel, 'mini_app');
   assert.equal(created.message.body, 'Please check the water tap');
 
   const ownerMessage = await repository.createOwnerMessage(
@@ -154,4 +154,16 @@ test('rejects blank and oversized messages before inserting', async () => {
       error.code === 'INVALID_CHAT_MESSAGE'
   );
   assert.equal(pool.rows.length, 0);
+});
+
+test('rejects Telegram channel messages outside the Mini App chat', async () => {
+  const pool = createPool();
+  const repository = createChatMessageRepository(pool);
+
+  await assert.rejects(
+    repository.createTenantMessage(55, 'Hello', 'telegram'),
+    (error) =>
+      error instanceof ChatMessageRepositoryError &&
+      error.code === 'INVALID_CHAT_CHANNEL'
+  );
 });

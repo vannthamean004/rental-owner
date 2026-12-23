@@ -250,10 +250,10 @@ export function createChatMessageRepository(pool) {
     },
 
     async createTenantMessage(telegramUserId, body, channel) {
-      if (!['mini_app', 'telegram'].includes(channel)) {
+      if (channel !== 'mini_app') {
         throw new ChatMessageRepositoryError(
           'INVALID_CHAT_CHANNEL',
-          'Chat message channel is invalid'
+          'General chat is available only in the tenant Mini App'
         );
       }
       const tenant = await findTenantForTelegramUser(telegramUserId);

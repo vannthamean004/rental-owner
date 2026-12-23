@@ -85,49 +85,30 @@ test('owner can load the linked-tenant inbox and a conversation history', async 
   ]);
 });
 
-test('owner replies are sent to the linked Telegram tenant', async () => {
-  const sent = [];
-  const deliveryStatuses = [];
-  const app = createApp({
-    telegramMessageSender: async (message) => sent.push(message),
-    repository: {
-      async markTelegramDelivery(messageId, status) {
-        deliveryStatuses.push({ messageId, status });
-      }
-    }
-  });
-
+test('owner replies stay in the general chat', async () => {
+  const app = createApp();
   const response = await request(app)
     .post('/api/chat/conversations/7/messages')
     .send({ body: 'Hello tenant' });
 
   assert.equal(response.status, 201);
-  assert.equal(response.body.data.message.telegramDeliveryStatus, 'sent');
-  assert.equal(sent[0].chatId, 551);
-  assert.equal(sent[0].text, '🏠 សារពីម្ចាស់ផ្ទះ៖\nHello tenant');
-  assert.deepEqual(deliveryStatuses, [{ messageId: 8, status: 'sent' }]);
+  assert.equal(
+    response.body.data.message.telegramDeliveryStatus,
+    'not_applicable'
+  );
 });
 
-test('owner sees failed Telegram delivery even though the message is saved', async () => {
-  const deliveryStatuses = [];
-  const app = createApp({
-    telegramMessageSender: async () => {
-      throw new Error('Telegram unavailable');
-    },
-    repository: {
-      async markTelegramDelivery(messageId, status) {
-        deliveryStatuses.push({ messageId, status });
-      }
-    }
-  });
-
+test('owner chat does not create a Telegram delivery attempt', async () => {
+  const app = createApp();
   const response = await request(app)
     .post('/api/chat/conversations/7/messages')
     .send({ body: 'Hello tenant' });
 
   assert.equal(response.status, 201);
-  assert.equal(response.body.data.message.telegramDeliveryStatus, 'failed');
-  assert.deepEqual(deliveryStatuses, [{ messageId: 8, status: 'failed' }]);
+  assert.equal(
+    response.body.data.message.telegramDeliveryStatus,
+    'not_applicable'
+  );
 });
 
 test('rejects blank messages before saving or sending', async () => {

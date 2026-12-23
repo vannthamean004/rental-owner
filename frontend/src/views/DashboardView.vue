@@ -91,7 +91,7 @@ const dashboardLinks = [
     icon: 'M4 19V5m0 14h17M8 16v-4m5 4V8m5 8v-7'
   },
   {
-    title: 'Messages',
+    title: 'General Chat',
     description: 'View tenant messages, alerts, and communications.',
     to: '/messages',
     color: 'violet',

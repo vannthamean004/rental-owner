@@ -336,19 +336,16 @@ test('/link with valid code consumes link', async () => {
   assert.match(response.body.data.replyText, /linked successfully/i);
 });
 
-test('plain text from a linked tenant is saved to shared chat', async () => {
-  const saved = [];
+test('plain Telegram text redirects tenant to General Chat and maintenance surfaces', async () => {
   const sentMessages = [];
+  let chatWriteAttempted = false;
   const response = await request(createAppForTest({
     telegramBotToken: '123456:test-token',
     telegramLinkRepository: createTelegramLinkRepository(),
     chatMessageRepository: {
       async createTenantMessage(telegramUserId, body, channel) {
-        saved.push({ telegramUserId, body, channel });
-        return {
-          tenantId: 7,
-          message: { id: 3, body }
-        };
+        chatWriteAttempted = true;
+        return null;
       }
     },
     telegramMessageSender: async (message) => {
@@ -369,13 +366,10 @@ test('plain text from a linked tenant is saved to shared chat', async () => {
     });
 
   assert.equal(response.status, 200);
-  assert.deepEqual(saved, [{
-    telegramUserId: 123456,
-    body: 'The kitchen tap is leaking',
-    channel: 'telegram'
-  }]);
+  assert.equal(chatWriteAttempted, false);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.match(sentMessages[0].text, /ផ្ញើសារទៅម្ចាស់ផ្ទះ/);
+  assert.match(sentMessages[0].text, /ជជែកទូទៅ/);
+  assert.match(sentMessages[0].text, /សំណើជួសជុល/);
 });
 
 test('/link database errors are not reported as invalid codes', async () => {

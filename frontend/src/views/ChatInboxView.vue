@@ -286,8 +286,8 @@ onUnmounted(() => {
   <main class="container py-5">
     <PageHeading
       eyebrow="COMMUNICATION"
-      title="Messages"
-      description="Reply to tenants from one inbox. Messages are shared with Telegram and the tenant Mini App."
+      title="General Chat"
+      description="Chat with tenants about general matters. Maintenance issues belong in Maintenance."
     />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
@@ -341,7 +341,7 @@ onUnmounted(() => {
         <div class="chat-inbox__conversation-list">
           <p v-if="!conversations.length" class="chat-inbox__empty">
             No linked Telegram accounts yet. Link a tenant from the Tenants
-            page to start chatting.
+            page to start general chat.
           </p>
           <p
             v-else-if="!filteredConversations.length"
@@ -413,12 +413,7 @@ onUnmounted(() => {
             <span v-else>Telegram tenant</span>
             <small>
               <span class="chat-inbox__online-dot"></span>
-              Connected with Telegram
-              <span class="chat-inbox__telegram-mark" aria-label="Telegram">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m21.4 4.2-3.1 15c-.2 1.1-.8 1.4-1.6.9l-4.4-3.2-2.1 2c-.2.2-.4.4-.8.4l.3-4.5 8.2-7.4c.4-.4-.1-.5-.6-.2L7.2 13.6 2.8 12.2c-1-.3-1-1 .2-1.5L20 4.1c.8-.3 1.6.2 1.4.1Z" />
-                </svg>
-              </span>
+              General chat via tenant Mini App
             </small>
           </div>
           <div class="chat-inbox__thread-actions">

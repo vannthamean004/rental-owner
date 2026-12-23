@@ -301,6 +301,17 @@ Error:
 4. Owner assigns responsibility និង updates status.
 5. Backend sends status update.
 
+### 6.7 General chat separation
+
+1. General chat is owned by the `chat_messages` data model.
+2. Tenant general chat is available only through the tenant Mini App.
+3. Plain text sent directly to the Telegram bot is redirected to the Mini App's
+   General Chat or Maintenance tab; it is not stored as a general chat message.
+4. Maintenance descriptions are stored only in `maintenance_requests` and do
+   not appear in general chat history.
+5. The owner views general chat in Messages/General Chat and maintenance
+   requests in the separate Maintenance page.
+
 ## 7. Security and Authorization
 
 - Passwords: Argon2id or bcrypt

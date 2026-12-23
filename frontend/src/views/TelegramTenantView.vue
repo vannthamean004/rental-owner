@@ -19,8 +19,8 @@ const tabs = [
   { id: 'home', label: 'ទំព័រដើម', icon: '⌂' },
   { id: 'invoices', label: 'វិក្កយបត្រ', icon: '▤' },
   { id: 'payments', label: 'បង់ប្រាក់', icon: '◉' },
-  { id: 'chat', label: 'សារ', icon: '✉' },
-  { id: 'repairs', label: 'ជួសជុល', icon: '⚒' }
+  { id: 'chat', label: 'ជជែកទូទៅ', icon: '✉' },
+  { id: 'repairs', label: 'សំណើជួសជុល', icon: '⚒' }
 ];
 const activeTab = ref('home');
 const tenantData = ref(null);
@@ -621,8 +621,8 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'chat'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">MESSAGE YOUR LANDLORD</p>
-              <h2>ជជែកជាមួយម្ចាស់ផ្ទះ</h2>
+              <p class="tenant-eyebrow">GENERAL CHAT</p>
+              <h2>ជជែកទូទៅជាមួយម្ចាស់ផ្ទះ</h2>
             </div>
             <button
               type="button"
@@ -698,8 +698,8 @@ onUnmounted(() => {
         <section v-else class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">HOME CARE</p>
-              <h2>សំណើជួសជុល</h2>
+              <p class="tenant-eyebrow">MAINTENANCE REQUEST</p>
+              <h2>ដាក់សំណើជួសជុល</h2>
             </div>
             <span class="tenant-count">{{ tenantData?.maintenanceRequests?.length || 0 }}</span>
           </div>
