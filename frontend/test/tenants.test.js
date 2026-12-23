@@ -51,6 +51,18 @@ describe('tenants view', () => {
     expect(host.textContent).toContain('active');
     expect(host.textContent).toContain('Unit A-101');
     expect(host.textContent).toContain('Connected');
+    expect(host.querySelector('#tenant-status').textContent).toContain('Active');
+    expect(host.querySelector('#tenant-status-filter').textContent)
+      .toContain('Status: All');
+
+    host.querySelector('#tenant-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.styled-select__option')).toHaveLength(2);
+    });
+    const activeOption = [...host.querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Active'));
+    expect(activeOption.classList.contains('is-selected')).toBe(true);
+    expect(activeOption.querySelector('.styled-select__dot')).not.toBeNull();
 
     app.unmount();
     host.remove();
@@ -95,10 +107,17 @@ describe('tenants view', () => {
       expect(host.textContent).not.toContain('Tenant A');
     });
 
-    host.querySelector('[aria-label="Filter tenants by status"]').value = 'inactive';
-    host.querySelector('[aria-label="Filter tenants by status"]').dispatchEvent(
-      new Event('change')
-    );
+    host.querySelector('#tenant-status-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.styled-select__option')).toHaveLength(3);
+    });
+    const allOption = [...host.querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('All'));
+    expect(allOption.classList.contains('is-selected')).toBe(true);
+    expect(allOption.querySelector('.tenant-filter__dot')).not.toBeNull();
+    [...host.querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Tenant B');
       expect(host.textContent).not.toContain('Tenant A');
@@ -201,8 +220,13 @@ describe('tenants view', () => {
     host.querySelector('#tenant-full-name').dispatchEvent(new Event('input'));
     host.querySelector('#tenant-phone').value = '098765432';
     host.querySelector('#tenant-phone').dispatchEvent(new Event('input'));
-    host.querySelector('#tenant-status').value = 'inactive';
-    host.querySelector('#tenant-status').dispatchEvent(new Event('change'));
+    host.querySelector('#tenant-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.styled-select__option')).toHaveLength(2);
+    });
+    [...host.querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   createTenant,
   generateTelegramLinkCode,
@@ -19,6 +20,15 @@ const isGeneratingLink = ref(false);
 const copyMessage = ref('');
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const statusOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  { value: 'active', label: 'Active', color: '#20ad82' },
+  { value: 'inactive', label: 'Inactive', color: '#98a3b3' }
+];
+const tenantStatusOptions = [
+  { value: 'active', label: 'Active', color: '#20ad82' },
+  { value: 'inactive', label: 'Inactive', color: '#e45459' }
+];
 const form = ref({
   fullName: '',
   phone: '',
@@ -208,10 +218,14 @@ onMounted(loadTenants);
         </div>
         <div class="tenant-field">
           <label class="form-label" for="tenant-status">Status</label>
-          <select id="tenant-status" v-model="form.status" class="form-select">
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <StyledSelect
+            id="tenant-status"
+            v-model="form.status"
+            class="tenant-form-select"
+            label="Tenant status"
+            :options="tenantStatusOptions"
+            dots
+          />
         </div>
         <div class="tenant-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -248,14 +262,25 @@ onMounted(loadTenants);
           >
         </label>
         <div class="tenant-list-filters">
-          <label class="tenant-filter">
-            <span class="visually-hidden">Filter tenants by status</span>
-            <select v-model="statusFilter" aria-label="Filter tenants by status">
-              <option value="all">Status: All</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </label>
+          <StyledSelect
+            id="tenant-status-filter"
+            v-model="statusFilter"
+            class="tenant-filter"
+            label="Filter tenants by status"
+            prefix="Status: "
+            :options="statusOptions"
+          >
+            <template #option="{ option }">
+              <span class="tenant-filter__option">
+                <span
+                  class="tenant-filter__dot"
+                  :style="{ backgroundColor: option.color }"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
       </div>
       <div v-if="filteredTenants.length" class="tenant-table-wrap">
@@ -385,6 +410,25 @@ onMounted(loadTenants);
   font-size: 0.78rem;
 }
 
+.tenant-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.tenant-form-select :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.tenant-form-select :deep(.styled-select__option.is-selected) {
+  background: #eef0ff;
+  color: #5646b8;
+}
+
 .tenant-form-actions {
   display: flex;
   gap: 0.5rem;
@@ -427,8 +471,7 @@ onMounted(loadTenants);
   padding: 0.85rem var(--workspace-card-inset);
 }
 
-.tenant-search,
-.tenant-filter {
+.tenant-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -455,9 +498,10 @@ onMounted(loadTenants);
 }
 
 .tenant-search input,
-.tenant-filter select {
+.tenant-filter :deep(.styled-select__trigger) {
   width: 100%;
   min-width: 0;
+  min-height: 36px;
   border: 0;
   outline: 0;
   color: #354056;
@@ -466,7 +510,26 @@ onMounted(loadTenants);
 }
 
 .tenant-filter {
-  width: 120px;
+  width: 150px;
+}
+
+.tenant-filter :deep(.styled-select__trigger) {
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+}
+
+.tenant-filter__option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.tenant-filter__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .tenant-table-wrap {

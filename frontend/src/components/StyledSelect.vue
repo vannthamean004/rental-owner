@@ -14,6 +14,10 @@ const props = defineProps({
     type: String,
     default: 'Select'
   },
+  emptyMessage: {
+    type: String,
+    default: 'No options available'
+  },
   label: {
     type: String,
     default: ''
@@ -126,6 +130,14 @@ onBeforeUnmount(() => {
       role="listbox"
       :aria-label="label || placeholder"
     >
+      <div
+        v-if="!normalizedOptions.length"
+        class="styled-select__empty"
+        role="option"
+        aria-disabled="true"
+      >
+        {{ emptyMessage }}
+      </div>
       <button
         v-for="option in normalizedOptions"
         :key="String(option.value)"
@@ -261,10 +273,17 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 40px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.75rem;
   padding: 0.55rem 0.65rem;
   border-radius: 7px;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.styled-select__empty {
+  padding: 0.65rem;
+  color: #858da0;
   font-size: 0.78rem;
   text-align: left;
 }
@@ -283,6 +302,7 @@ onBeforeUnmount(() => {
 .styled-select__option > svg {
   width: 15px;
   height: 15px;
+  margin-left: auto;
   flex: 0 0 15px;
   fill: none;
   stroke: #7256df;

@@ -10,12 +10,14 @@ import {
   terminateLease,
   updateLease
 } from '../services/lease-api.js';
+import { listBuildings } from '../services/building-api.js';
 import { listTenants } from '../services/tenant-api.js';
 import { listUnits } from '../services/unit-api.js';
 
 const leases = ref([]);
 const tenants = ref([]);
 const units = ref([]);
+const buildings = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
@@ -29,6 +31,28 @@ const statusOptions = [
   { value: 'terminated', label: 'Terminated', color: '#e45459' },
   { value: 'expired', label: 'Expired', color: '#e9a11b' }
 ];
+const leaseStatusOptions = statusOptions.filter(
+  (option) => option.value !== 'all'
+);
+const tenantOptions = computed(() =>
+  tenants.value.map((tenant) => ({
+    value: tenant.id,
+    label: tenant.fullName
+  }))
+);
+const unitOptions = computed(() =>
+  units.value.map((unit) => {
+    const building = buildings.value.find(
+      (item) => String(item.id) === String(unit.buildingId)
+    );
+    return {
+      value: unit.id,
+      label: building
+        ? `${unit.unitNumber} - ${building.name}`
+        : unit.unitNumber
+    };
+  })
+);
 const form = ref({
   tenantId: '',
   unitId: '',
@@ -59,14 +83,16 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [leaseList, tenantList, unitList] = await Promise.all([
+    const [leaseList, tenantList, unitList, buildingList] = await Promise.all([
       listLeases(),
       listTenants(),
-      listUnits()
+      listUnits(),
+      listBuildings()
     ]);
     leases.value = leaseList;
     tenants.value = tenantList;
     units.value = unitList;
+    buildings.value = buildingList;
 
     if (!form.value.tenantId && tenantList.length) {
       form.value.tenantId = tenantList[0].id;
@@ -76,7 +102,7 @@ async function loadData() {
     }
   } catch (error) {
     errorMessage.value =
-      error.message || 'Unable to load leases, tenants or units';
+      error.message || 'Unable to load leases, tenants, units or buildings';
   } finally {
     isLoading.value = false;
   }
@@ -212,39 +238,27 @@ onMounted(loadData);
       <div class="lease-form-grid">
         <div class="lease-field">
           <label class="form-label" for="lease-tenant">Tenant</label>
-          <select
+          <StyledSelect
             id="lease-tenant"
             v-model="form.tenantId"
-            class="form-select"
-            required
-          >
-            <option value="" disabled>Select tenant</option>
-            <option
-              v-for="tenant in tenants"
-              :key="tenant.id"
-              :value="tenant.id"
-            >
-              {{ tenant.fullName }}
-            </option>
-          </select>
+            class="lease-form-select"
+            label="Tenant"
+            placeholder="Select tenant"
+            empty-message="No tenants found. Add a tenant first."
+            :options="tenantOptions"
+          />
         </div>
         <div class="lease-field">
           <label class="form-label" for="lease-unit">Unit</label>
-          <select
+          <StyledSelect
             id="lease-unit"
             v-model="form.unitId"
-            class="form-select"
-            required
-          >
-            <option value="" disabled>Select unit</option>
-            <option
-              v-for="unit in units"
-              :key="unit.id"
-              :value="unit.id"
-            >
-              {{ unit.unitNumber }}
-            </option>
-          </select>
+            class="lease-form-select"
+            label="Unit"
+            placeholder="Select unit"
+            empty-message="No units found. Add a unit first."
+            :options="unitOptions"
+          />
         </div>
         <div class="lease-field">
           <label class="form-label" for="lease-start-date">Start date</label>
@@ -297,12 +311,14 @@ onMounted(loadData);
         </div>
         <div class="lease-field">
           <label class="form-label" for="lease-status">Status</label>
-          <select id="lease-status" v-model="form.status" class="form-select">
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="terminated">Terminated</option>
-            <option value="expired">Expired</option>
-          </select>
+          <StyledSelect
+            id="lease-status"
+            v-model="form.status"
+            class="lease-form-select"
+            label="Status"
+            :options="leaseStatusOptions"
+            dots
+          />
         </div>
         <div class="lease-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -489,6 +505,25 @@ onMounted(loadData);
   border-color: #dce1e9;
   border-radius: 7px;
   font-size: 0.78rem;
+}
+
+.lease-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.lease-form-select :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.lease-form-select :deep(.styled-select__option.is-selected) {
+  background: #eef0ff;
+  color: #5646b8;
 }
 
 .lease-field-help {

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import LeasesView from '../src/views/LeasesView.vue';
+import * as buildingApi from '../src/services/building-api.js';
 import * as leaseApi from '../src/services/lease-api.js';
 import * as tenantApi from '../src/services/tenant-api.js';
 import * as unitApi from '../src/services/unit-api.js';
@@ -57,6 +58,12 @@ async function chooseDate(host, fieldId, dateValue) {
 }
 
 describe('leases view', () => {
+  beforeEach(() => {
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
+      { id: 1, name: 'Building A' }
+    ]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -78,7 +85,7 @@ describe('leases view', () => {
       { id: 1, fullName: 'Tenant A' }
     ]);
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
-      { id: 1, unitNumber: 'A-101' }
+      { id: 1, buildingId: 1, unitNumber: 'A-101' }
     ]);
 
     const host = document.createElement('div');
@@ -95,7 +102,49 @@ describe('leases view', () => {
     expect(host.textContent).toContain('A-101');
     expect(host.textContent).toContain('$2,500.00');
     expect(host.textContent).toContain('$5,000.00');
+    expect(host.querySelector('#lease-tenant').textContent)
+      .toContain('Tenant A');
+    expect(host.querySelector('#lease-unit').textContent)
+      .toContain('A-101 - Building A');
+    expect(host.querySelector('#lease-status').textContent)
+      .toContain('Draft');
     expect(host.querySelector('#lease-status')).not.toBeNull();
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('explains when there are no tenants or units to select', async () => {
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([]);
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createLeasesApp();
+    app.mount(host);
+    await router.push('/leases');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('No leases found.');
+    });
+
+    host.querySelector('#lease-tenant').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#lease-tenant')
+        .closest('.styled-select')
+        .querySelector('.styled-select__empty').textContent)
+        .toContain('No tenants found. Add a tenant first.');
+    });
+
+    host.querySelector('#lease-unit').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#lease-unit')
+        .closest('.styled-select')
+        .querySelector('.styled-select__empty').textContent)
+        .toContain('No units found. Add a unit first.');
+    });
 
     app.unmount();
     host.remove();
