@@ -124,6 +124,8 @@ function statusLabel(status) {
     pending: 'មិនទាន់បង់',
     overdue: 'ហួសកាលកំណត់',
     paid: 'បានបង់រួច',
+    processing: 'កំពុងដំណើរការ',
+    refunded: 'បានសងប្រាក់ត្រឡប់',
     failed: 'បរាជ័យ',
     open: 'កំពុងរង់ចាំ',
     assigned: 'បានចាត់តាំង',
@@ -237,11 +239,11 @@ async function confirmDemoPayment() {
     tenantData.value = refreshed;
     qrPayment.value = null;
     successMessage.value =
-      'Demo payment confirmed. Owner dashboard will show it as paid.';
+      'បញ្ជាក់ការបង់សាកល្បងរួចរាល់។ Dashboard ម្ចាស់ផ្ទះនឹងបង្ហាញថាបានបង់។';
     webApp?.HapticFeedback?.notificationOccurred?.('success');
   } catch (error) {
     errorMessage.value =
-      error.message || 'Unable to confirm demo payment.';
+      error.message || 'មិនអាចបញ្ជាក់ការបង់សាកល្បងបានទេ។';
     webApp?.HapticFeedback?.notificationOccurred?.('error');
   } finally {
     confirmingDemoPayment.value = false;
@@ -335,8 +337,8 @@ onUnmounted(() => {
     </section>
 
     <template v-else>
-      <div class="tenant-app-bar" aria-label="Rental Owner Assistant">
-        <strong>Rental Owner Assistant</strong>
+      <div class="tenant-app-bar" aria-label="ជំនួយការ Rental Owner">
+        <strong>ជំនួយការ Rental Owner</strong>
         <div class="tenant-app-bar__actions" aria-hidden="true">
           <span>•••</span>
           <button type="button" tabindex="-1">×</button>
@@ -345,8 +347,8 @@ onUnmounted(() => {
       <header class="tenant-header">
         <div class="tenant-brand">
           <span class="tenant-brand__mark" aria-hidden="true">R</span>
-          <span>RENTAL <strong>OWNER</strong></span>
-          <span class="tenant-brand__tag">TENANT</span>
+          <span>អង្គភាព <strong>គ្រប់គ្រងការជួល</strong></span>
+          <span class="tenant-brand__tag">អ្នកជួល</span>
         </div>
         <div class="tenant-welcome">
           <div>
@@ -407,7 +409,7 @@ onUnmounted(() => {
 
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">OVERVIEW</p>
+              <p class="tenant-eyebrow">ទិដ្ឋភាពទូទៅ</p>
               <h2>ព័ត៌មានសំខាន់ៗ</h2>
             </div>
             <span class="tenant-section-heading__date">{{ formatDate(new Date()) }}</span>
@@ -455,7 +457,7 @@ onUnmounted(() => {
 
           <div class="tenant-section-heading tenant-section-heading--compact">
             <div>
-              <p class="tenant-eyebrow">QUICK ACCESS</p>
+              <p class="tenant-eyebrow">ចូលប្រើរហ័ស</p>
               <h2>សេវាកម្មរហ័ស</h2>
             </div>
           </div>
@@ -476,7 +478,7 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'invoices'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">YOUR BILLING</p>
+              <p class="tenant-eyebrow">វិក្កយបត្ររបស់អ្នក</p>
               <h2>វិក្កយបត្រ</h2>
             </div>
             <div class="tenant-section-heading__actions">
@@ -561,7 +563,7 @@ onUnmounted(() => {
                 <img
                   class="tenant-invoice__qr"
                   :src="activeQrForInvoice(invoice.id).qrImage"
-                  alt="Payment QR sent by owner"
+                  alt="QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះផ្ញើ"
                 >
                 <a
                   v-if="activeQrForInvoice(invoice.id).deeplink"
@@ -591,7 +593,7 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'payments'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">PAYMENT HISTORY</p>
+              <p class="tenant-eyebrow">ប្រវត្តិបង់ប្រាក់</p>
               <h2>ប្រវត្តិបង់ប្រាក់</h2>
             </div>
             <span class="tenant-count">{{ tenantData?.payments?.length || 0 }}</span>
@@ -648,7 +650,7 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'chat'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">GENERAL CHAT</p>
+              <p class="tenant-eyebrow">ជជែកទូទៅ</p>
               <h2>ជជែកទូទៅជាមួយម្ចាស់ផ្ទះ</h2>
             </div>
             <button
@@ -796,7 +798,7 @@ onUnmounted(() => {
 
         <footer class="tenant-footer">
           <span class="tenant-footer__mark" aria-hidden="true">R</span>
-          <span>Rental Owner · សេវាកម្មអ្នកជួល</span>
+          <span>សេវាកម្មគ្រប់គ្រងការជួល</span>
         </footer>
       </div>
     </template>

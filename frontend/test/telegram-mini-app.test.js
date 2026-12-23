@@ -198,7 +198,7 @@ describe('Telegram tenant Mini App', () => {
 
     await vi.waitFor(() => {
       expect(
-        host.querySelector('img[alt="Payment QR sent by owner"]')
+        host.querySelector('img[alt="QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះផ្ញើ"]')
       ).not.toBeNull();
     });
     expect(host.textContent).toContain('QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះបានផ្ញើ');
@@ -257,6 +257,55 @@ describe('Telegram tenant Mini App', () => {
       'ម៉ាស៊ីនត្រជាក់មិនដំណើរការ'
     );
     expect(host.textContent).toContain('ម៉ាស៊ីនត្រជាក់មិនដំណើរការ');
+    unmount();
+  });
+
+  it('renders refund and processing statuses in Khmer', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn()
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue({
+        ...tenantData,
+        payments: [
+          {
+            id: 1,
+            invoiceId: 8,
+            amount: 258000,
+            currency: 'USD',
+            status: 'processing',
+            receiptNumber: null,
+            confirmedAt: null,
+            createdAt: '2026-12-23'
+          },
+          {
+            id: 2,
+            invoiceId: 8,
+            amount: 258000,
+            currency: 'USD',
+            status: 'refunded',
+            receiptNumber: 'RCT-2026-002',
+            confirmedAt: null,
+            createdAt: '2026-12-23'
+          }
+        ]
+      });
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    host.querySelectorAll('.tenant-tabs button')[2].click();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('កំពុងដំណើរការ');
+      expect(host.textContent).toContain('បានសងប្រាក់ត្រឡប់');
+    });
     unmount();
   });
 
