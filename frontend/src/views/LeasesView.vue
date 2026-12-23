@@ -433,6 +433,7 @@ onMounted(loadData);
 .lease-form-card {
   gap: 0;
   margin-bottom: 1rem;
+  overflow: visible;
   padding: var(--workspace-card-inset) !important;
 }
 
