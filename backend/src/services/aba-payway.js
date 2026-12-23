@@ -420,7 +420,54 @@ export function createAbaPayWayClient({
         'transaction check'
       );
     }
-  };
+  }
+}
+
+export async function reconcilePendingAbaPayments({
+  payments,
+  abaPayWayClient,
+  paymentTransitionService
+}) {
+  if (
+    !Array.isArray(payments) ||
+    !abaPayWayClient ||
+    typeof abaPayWayClient.checkTransaction !== 'function' ||
+    !paymentTransitionService
+  ) {
+    return payments || [];
+  }
+
+  const reconciled = [...payments];
+  for (let index = 0; index < reconciled.length; index += 1) {
+    const payment = reconciled[index];
+    if (
+      payment.provider !== 'aba-payway' ||
+      !['pending', 'processing'].includes(payment.status) ||
+      typeof payment.providerReference !== 'string' ||
+      !payment.providerReference
+    ) {
+      continue;
+    }
+
+    try {
+      const response =
+        await abaPayWayClient.checkTransaction(
+          payment.providerReference
+        );
+      const status = getVerifiedAbaPaymentStatus(response);
+      if (status === 'paid') {
+        reconciled[index] =
+          await paymentTransitionService.applyVerifiedWebhook({
+            status: 'paid',
+            providerReference: payment.providerReference,
+            amount: payment.amount
+          });
+      }
+    } catch {
+      // A provider outage or pending transaction must not block payment display.
+    }
+  }
+  return reconciled;
 }
 
 export function getVerifiedAbaPaymentStatus(response) {

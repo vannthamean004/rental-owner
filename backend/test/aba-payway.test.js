@@ -8,6 +8,7 @@ import {
   createAbaPayWayRequest,
   formatAbaPayWayAmount,
   getVerifiedAbaPaymentStatus,
+  reconcilePendingAbaPayments,
   resolveAbaPayWayCallbackUrl
 } from '../src/services/aba-payway.js';
 
@@ -176,6 +177,44 @@ test('ABA transaction response maps only recognized payment states', () => {
     }),
     null
   );
+});
+
+test('pending ABA payment reconciles with approved Check Transaction', async () => {
+  let checkedReference = null;
+  let transitionPayload = null;
+  const payments = [{
+    id: 1,
+    provider: 'aba-payway',
+    providerReference: 'ABCDEF0123456789ABCD',
+    amount: 6750,
+    status: 'pending'
+  }];
+
+  const reconciled = await reconcilePendingAbaPayments({
+    payments,
+    abaPayWayClient: {
+      async checkTransaction(reference) {
+        checkedReference = reference;
+        return {
+          data: { payment_status: 'APPROVED' }
+        };
+      }
+    },
+    paymentTransitionService: {
+      async applyVerifiedWebhook(payload) {
+        transitionPayload = payload;
+        return { ...payments[0], status: 'paid' };
+      }
+    }
+  });
+
+  assert.equal(checkedReference, 'ABCDEF0123456789ABCD');
+  assert.deepEqual(transitionPayload, {
+    status: 'paid',
+    providerReference: 'ABCDEF0123456789ABCD',
+    amount: 6750
+  });
+  assert.equal(reconciled[0].status, 'paid');
 });
 
 test('ABA callback signature is stable regardless of JSON property order', () => {

@@ -24,6 +24,9 @@ import {
   TelegramMiniAppAuthError,
   verifyTelegramMiniAppInitData
 } from '../services/telegram-mini-app-auth.js';
+import {
+  reconcilePendingAbaPayments
+} from '../services/aba-payway.js';
 
 const UNLINKED_ACCOUNT = 'UNLINKED_TELEGRAM_ACCOUNT';
 
@@ -101,7 +104,7 @@ export function createTelegramMiniAppRouter({
     }
 
     try {
-      const [lease, bills, payments, maintenance] = await Promise.all([
+      const [lease, bills, initialPayments, maintenance] = await Promise.all([
         findTelegramLease(pool, identity.userId).catch((error) => {
           if (
             error instanceof TelegramLeaseError &&
@@ -115,6 +118,23 @@ export function createTelegramMiniAppRouter({
         findTelegramPayments(pool, identity.userId),
         findTelegramMaintenanceRequests(pool, identity.userId)
       ]);
+      let payments = initialPayments;
+      const reconciledPayments =
+        await reconcilePendingAbaPayments({
+          payments: payments.payments,
+          abaPayWayClient,
+          paymentTransitionService
+        });
+      if (
+        reconciledPayments.some((payment) => payment.status === 'paid')
+      ) {
+        payments = await findTelegramPayments(pool, identity.userId);
+      } else {
+        payments = {
+          ...payments,
+          payments: reconciledPayments
+        };
+      }
       const telegramDisplayName = [
         identity.user.first_name,
         identity.user.last_name
