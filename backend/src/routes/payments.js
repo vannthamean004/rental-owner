@@ -395,7 +395,9 @@ export function createPaymentRouter({
           data: null,
           error: {
             code: error.code || 'PAYMENT_STATUS_CHECK_FAILED',
-            message: error.message || 'Unable to check PayWay transaction'
+            message: error.message || 'Unable to check PayWay transaction',
+            providerCode: error.providerCode || null,
+            providerMessage: error.providerMessage || null
           }
         });
       }

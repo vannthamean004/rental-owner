@@ -179,6 +179,35 @@ test('ABA transaction response maps only recognized payment states', () => {
   );
 });
 
+test('ABA Check Transaction rejection exposes provider code and message', async () => {
+  const client = createAbaPayWayClient({
+    merchantId: 'merchant-123',
+    apiKey: 'sandbox-secret',
+    callbackUrl: 'https://example.com/payments/callback',
+    fetchImplementation: async () => ({
+      ok: false,
+      status: 400,
+      async json() {
+        return {
+          status: {
+            code: '6',
+            message: 'wrong domain'
+          }
+        };
+      }
+    })
+  });
+
+  await assert.rejects(
+    client.checkTransaction('ABCDEF0123456789ABCD'),
+    (error) =>
+      error instanceof AbaPayWayError &&
+      error.code === 'PAYWAY_REQUEST_FAILED' &&
+      error.providerCode === '6' &&
+      error.providerMessage === 'wrong domain'
+  );
+});
+
 test('pending ABA payment reconciles with approved Check Transaction', async () => {
   let checkedReference = null;
   let transitionPayload = null;

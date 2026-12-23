@@ -307,10 +307,21 @@ async function postJson(url, payload, fetchImplementation, operation) {
     );
   }
   if (!response.ok || result?.status?.code !== '0') {
-    throw new AbaPayWayError(
+    const providerCode =
+      result?.status?.code ??
+      result?.code ??
+      response.status;
+    const providerMessage =
+      result?.status?.message ??
+      result?.message ??
+      'PayWay rejected the transaction check';
+    const error = new AbaPayWayError(
       'PAYWAY_REQUEST_FAILED',
-      `ABA PayWay ${operation} was rejected`
+      `ABA PayWay ${operation} was rejected: ${providerMessage}`,
     );
+    error.providerCode = String(providerCode);
+    error.providerMessage = String(providerMessage);
+    throw error;
   }
   return result;
 }
@@ -478,6 +489,9 @@ export function getVerifiedAbaPaymentStatus(response) {
     typeof status === 'string' ? status.toUpperCase() : status;
   if (
     normalizedStatus === 'APPROVED' ||
+    normalizedStatus === 'PAID' ||
+    normalizedStatus === 'SUCCESS' ||
+    normalizedStatus === 'SUCCEEDED' ||
     normalizedStatus === '0' ||
     normalizedStatus === 0
   ) {
