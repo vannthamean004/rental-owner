@@ -457,26 +457,26 @@ onUnmounted(() => {
           </label>
 
           <div class="maintenance-filter maintenance-status-filter">
-            <span>Status:</span>
             <StyledSelect
               id="maintenance-status-filter"
               v-model="statusFilter"
               label="Filter by status"
               placeholder="All"
               :options="maintenanceStatusOptions"
-              :dots="true"
+              :dots="false"
+              :prefix="`Status: `"
               compact
             />
           </div>
 
           <div class="maintenance-date-filter">
-            <span>Date:</span>
             <StyledSelect
               id="maintenance-date-filter"
               v-model="dateFilter"
               label="Filter by date"
               placeholder="All time"
               :options="maintenanceDateOptions"
+              :prefix="`Date: `"
               compact
             />
           </div>
@@ -1026,7 +1026,7 @@ onUnmounted(() => {
 }
 
 .maintenance-date-filter .styled-select {
-  width: 145px;
+  width: 168px;
 }
 
 .maintenance-status-filter .styled-select__menu {
@@ -1038,13 +1038,21 @@ onUnmounted(() => {
 
 .maintenance-status-filter .styled-select__trigger,
 .maintenance-date-filter .styled-select__trigger {
-  min-height: 34px;
-  height: 34px;
-  padding: 0 0.62rem;
-  border: 1px solid #d9dee7;
+  min-height: 36px;
+  height: 36px;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  padding: 0 0.72rem;
+  border: 1px solid #dfe4eb;
   border-radius: 7px;
   background: #fff;
-  font-size: 0.76rem;
+  color: #30394a;
+  font-size: 0.82rem;
+}
+
+.maintenance-status-filter .styled-select__trigger > svg,
+.maintenance-date-filter .styled-select__trigger > svg {
+  margin-left: auto;
 }
 
 .maintenance-status-filter .styled-select__option,
