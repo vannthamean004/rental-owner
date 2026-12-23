@@ -51,6 +51,19 @@ describe('owner account view', () => {
       expect(host.querySelector('#owner-bank-account-number').value)
         .toBe('000 387 094');
     });
+    expect(
+      host.querySelector('.owner-currency-flag[aria-label="United States flag"]')
+    ).not.toBeNull();
+    const currencySelect = host.querySelector('#owner-bank-currency');
+    currencySelect.value = 'KHR';
+    currencySelect.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('.owner-currency-flag[aria-label="Cambodia flag"]')
+      ).not.toBeNull();
+    });
+    currencySelect.value = 'USD';
+    currencySelect.dispatchEvent(new Event('change'));
     host.querySelector('#owner-bank-account-number').value = '000 987 654';
     host.querySelector('#owner-bank-account-number').dispatchEvent(
       new Event('input')
