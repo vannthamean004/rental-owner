@@ -96,7 +96,12 @@ function createFakePaymentPool() {
       }
 
       if (sql.includes('SET status = ?')) {
-        const [status, , , paymentId] = values;
+        const [status, confirmedBy, , paymentId] = values;
+        if (status === 'paid' && confirmedBy === 0) {
+          throw new Error(
+            'Cannot add or update a child row: fk_payments_confirmed_by'
+          );
+        }
         const payment = payments.find((item) =>
           item.id === Number(paymentId)
         );
@@ -228,6 +233,27 @@ test('payment repository creates owner-owned payment', async () => {
   assert.equal(payment.invoiceId, 1);
   assert.equal(payment.amount, 300000);
   assert.equal(payment.status, 'pending');
+});
+
+test('system-confirmed paid payment does not write owner ID zero', async () => {
+  const repository =
+    createPaymentRepository(createFakePaymentPool());
+  const payment = await repository.create(1, {
+    invoiceId: 1,
+    amount: 300000,
+    method: 'aba-payway',
+    provider: 'aba-payway',
+    providerReference: 'ABA-001'
+  });
+
+  const updated = await repository.updateStatus(
+    payment.id,
+    'paid',
+    { confirmedBy: null }
+  );
+
+  assert.equal(updated.status, 'paid');
+  assert.equal(updated.confirmedBy, null);
 });
 
 test('payment repository persists QR data and finds provider transactions', async () => {

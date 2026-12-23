@@ -199,7 +199,8 @@ export function createPaymentRepository(pool) {
       }
       const confirmedBy =
         status === 'paid' &&
-        Number.isInteger(Number(options.confirmedBy))
+        Number.isInteger(Number(options.confirmedBy)) &&
+        Number(options.confirmedBy) > 0
           ? Number(options.confirmedBy)
           : null;
       await pool.query(
