@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import {
+  checkPaymentStatus,
   createPayment,
   confirmPayment,
   listPayments,
@@ -17,6 +18,7 @@ const invoices = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const confirmingPaymentId = ref(null);
+const checkingPaymentId = ref(null);
 const sendingQrPaymentId = ref(null);
 const errorMessage = ref('');
 const successMessage = ref('');
@@ -293,6 +295,32 @@ async function confirm(payment) {
     errorMessage.value = error.message || 'Unable to confirm payment';
   } finally {
     confirmingPaymentId.value = null;
+  }
+}
+
+async function checkStatus(payment) {
+  checkingPaymentId.value = payment.id;
+  errorMessage.value = '';
+  successMessage.value = '';
+  try {
+    const result = await checkPaymentStatus(payment.id);
+    await loadData({ quiet: true });
+    const providerStatus = result.providerStatus;
+    if (providerStatus === 'APPROVED') {
+      successMessage.value =
+        'PayWay confirmed this payment. The invoice is now paid.';
+    } else if (providerStatus === 'PENDING') {
+      successMessage.value =
+        'PayWay returned Pending. The payment is not confirmed yet.';
+    } else {
+      successMessage.value =
+        `PayWay returned ${providerStatus}.`;
+    }
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to check PayWay transaction';
+  } finally {
+    checkingPaymentId.value = null;
   }
 }
 
@@ -607,19 +635,30 @@ onUnmounted(() => {
                 <span v-else class="payments-muted">—</span>
               </td>
               <td>
-                <button
-                  v-if="payment.status !== 'paid'"
-                  class="payments-confirm-button"
-                  type="button"
-                  :disabled="confirmingPaymentId === payment.id"
-                  @click="confirm(payment)"
-                >
-                  {{
-                    confirmingPaymentId === payment.id
-                      ? 'Confirming...'
-                      : 'Confirm manually'
-                  }}
-                </button>
+                <div v-if="payment.status !== 'paid'" class="payments-actions">
+                  <button
+                    class="payments-confirm-button"
+                    type="button"
+                    :disabled="checkingPaymentId === payment.id"
+                    @click="checkStatus(payment)"
+                  >
+                    {{ checkingPaymentId === payment.id
+                      ? 'Checking...'
+                      : 'Check PayWay' }}
+                  </button>
+                  <button
+                    class="payments-confirm-button"
+                    type="button"
+                    :disabled="confirmingPaymentId === payment.id"
+                    @click="confirm(payment)"
+                  >
+                    {{
+                      confirmingPaymentId === payment.id
+                        ? 'Confirming...'
+                        : 'Confirm manually'
+                    }}
+                  </button>
+                </div>
                 <span v-else class="payments-confirmed-label">Confirmed</span>
               </td>
             </tr>
@@ -1264,6 +1303,12 @@ onUnmounted(() => {
 .payments-confirm-button {
   border-color: #d5dbe5;
   font-weight: 600;
+}
+
+.payments-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .payments-confirm-button:disabled {

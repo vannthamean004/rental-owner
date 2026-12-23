@@ -5,6 +5,7 @@ import {
   createAbaPayWayClient,
   createAbaPayWayProviderReference,
   createAbaPayWayRequest,
+  getVerifiedAbaPaymentStatus,
   reconcilePendingAbaPayments,
   resolveAbaPayWayCallbackUrl
 } from '../services/aba-payway.js';
@@ -292,6 +293,115 @@ export function createPaymentRouter({
         error: null
       });
     } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:id/check-status', async (req, res, next) => {
+    try {
+      if (
+        !paymentTransitionService ||
+        !abaPayWayClient ||
+        typeof abaPayWayClient.checkTransaction !== 'function'
+      ) {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_STATUS_CHECK_UNAVAILABLE',
+            message: 'ABA PayWay status checking is unavailable'
+          }
+        });
+      }
+
+      const payment =
+        await paymentRepository.findByOwner(
+          req.ownerId,
+          req.params.id
+        );
+      if (!payment) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Payment not found'
+          }
+        });
+      }
+      if (payment.status === 'paid') {
+        return res.status(200).json({
+          success: true,
+          data: { payment, providerStatus: 'APPROVED' },
+          error: null
+        });
+      }
+      if (
+        payment.provider !== 'aba-payway' ||
+        typeof payment.providerReference !== 'string' ||
+        !payment.providerReference
+      ) {
+        return res.status(409).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_PROVIDER_REFERENCE_MISSING',
+            message: 'This payment does not have a PayWay reference'
+          }
+        });
+      }
+
+      try {
+        const response =
+          await abaPayWayClient.checkTransaction(
+            payment.providerReference
+          );
+        const status = getVerifiedAbaPaymentStatus(response);
+        if (status === 'paid') {
+          const updated =
+            await paymentTransitionService.applyVerifiedWebhook({
+              status: 'paid',
+              providerReference: payment.providerReference,
+              amount: payment.amount
+            });
+          return res.status(200).json({
+            success: true,
+            data: { payment: updated, providerStatus: 'APPROVED' },
+            error: null
+          });
+        }
+        if (status === 'failed') {
+          return res.status(200).json({
+            success: true,
+            data: { payment, providerStatus: 'FAILED' },
+            error: null
+          });
+        }
+        if (status === 'cancelled') {
+          return res.status(200).json({
+            success: true,
+            data: { payment, providerStatus: 'CANCELLED' },
+            error: null
+          });
+        }
+        return res.status(200).json({
+          success: true,
+          data: { payment, providerStatus: 'PENDING' },
+          error: null
+        });
+      } catch (error) {
+        return res.status(502).json({
+          success: false,
+          data: null,
+          error: {
+            code: error.code || 'PAYMENT_STATUS_CHECK_FAILED',
+            message: error.message || 'Unable to check PayWay transaction'
+          }
+        });
+      }
+    } catch (error) {
+      const response = paymentErrorResponse(res, error);
+      if (response) return response;
       next(error);
     }
   });

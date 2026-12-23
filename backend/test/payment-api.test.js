@@ -264,6 +264,25 @@ test('owner can create PayWay payment request', async () => {
   assert.equal(response.body.data.qrString, '000201');
 });
 
+test('owner can check a pending PayWay payment status', async () => {
+  const app = createAppForTest();
+  await request(app)
+    .post('/api/payments/create')
+    .set('Cookie', authCookie(1))
+    .send({
+      invoiceId: 1,
+      amount: 300000
+    });
+
+  const response = await request(app)
+    .post('/api/payments/1/check-status')
+    .set('Cookie', authCookie(1));
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.providerStatus, 'PENDING');
+  assert.equal(response.body.data.payment.status, 'pending');
+});
+
 test('payment amount mismatch returns 400', async () => {
   const response = await request(createAppForTest())
     .post('/api/payments/create')
