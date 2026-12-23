@@ -165,7 +165,7 @@ export function createTelegramWebhookRouter({
               await messageSender({
                 token: botToken,
                 chatId,
-                text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
+                text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើក Mini App អង្គភាពគ្រប់គ្រងការជួល។',
                 replyMarkup: miniAppKeyboard
               });
             }

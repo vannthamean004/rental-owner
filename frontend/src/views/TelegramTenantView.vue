@@ -293,7 +293,7 @@ function openPaymentLink(event, url) {
 }
 
 onMounted(() => {
-  document.title = 'Rental Owner | អ្នកជួល';
+  document.title = 'អង្គភាពគ្រប់គ្រងការជួល | អ្នកជួល';
   webApp?.ready?.();
   webApp?.expand?.();
   webApp?.setHeaderColor?.('#f4f6fb');
@@ -337,13 +337,6 @@ onUnmounted(() => {
     </section>
 
     <template v-else>
-      <div class="tenant-app-bar" aria-label="ជំនួយការ Rental Owner">
-        <strong>ជំនួយការ Rental Owner</strong>
-        <div class="tenant-app-bar__actions" aria-hidden="true">
-          <span>•••</span>
-          <button type="button" tabindex="-1">×</button>
-        </div>
-      </div>
       <header class="tenant-header">
         <div class="tenant-brand">
           <span class="tenant-brand__mark" aria-hidden="true">R</span>
@@ -876,44 +869,6 @@ onUnmounted(() => {
   background:
     radial-gradient(ellipse at 86% 0, rgba(210, 224, 255, 0.48), transparent 25rem),
     #f4f6fb;
-}
-
-.tenant-app-bar {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  height: 58px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0.95rem;
-  border-bottom: 1px solid #edf0f5;
-  background: rgba(255, 255, 255, 0.98);
-  color: #1d2940;
-}
-
-.tenant-app-bar strong {
-  font-size: 1.12rem;
-  font-weight: 790;
-  letter-spacing: -0.025em;
-}
-
-.tenant-app-bar__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  color: #7a8497;
-  font-size: 1rem;
-  letter-spacing: 0.05em;
-}
-
-.tenant-app-bar__actions button {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: transparent;
-  color: #7a8497;
-  font-size: 1.55rem;
-  line-height: 1;
 }
 
 .tenant-header {

@@ -59,7 +59,7 @@ test('Telegram Mini App uses an inline launch button and keeps the command keybo
     telegramMiniAppInlineKeyboard('https://rental.example/telegram'),
     {
       inline_keyboard: [[{
-        text: '📱 បើកកម្មវិធី Rental Owner',
+        text: '📱 បើក Mini App អង្គភាពគ្រប់គ្រងការជួល',
         web_app: { url: 'https://rental.example/telegram' }
       }]]
     }
@@ -188,7 +188,7 @@ test('bot sends a tenant menu to the Telegram private chat on /start', async () 
     {
       token: '123456:test-token',
       chatId: 123456,
-      text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
+      text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើក Mini App អង្គភាពគ្រប់គ្រងការជួល។',
       replyMarkup: telegramMiniAppInlineKeyboard(
         'https://rental.example/telegram'
       )

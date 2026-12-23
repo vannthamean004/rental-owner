@@ -61,7 +61,7 @@ export function telegramMiniAppInlineKeyboard(webAppUrl) {
 
   return {
     inline_keyboard: [[{
-      text: '📱 បើកកម្មវិធី Rental Owner',
+      text: '📱 បើក Mini App អង្គភាពគ្រប់គ្រងការជួល',
       web_app: { url: url.toString() }
     }]]
   };
