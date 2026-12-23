@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   TelegramLeaseError,
   findTelegramLease,
+  findTelegramTenantName,
   formatTelegramLeaseDetail,
   normalizeTelegramLeaseDetail
 } from '../src/services/telegram-lease.js';
@@ -11,13 +12,17 @@ function createLinkedPool({ linked = true, lease = true } = {}) {
   return {
     async query(sql) {
       if (sql.includes('FROM telegram_links tl')) {
-        return [linked ? [{ tenant_id: 1 }] : []];
+        return [linked ? [{
+          tenant_id: 1,
+          full_name: 'Registered Tenant'
+        }] : []];
       }
       if (sql.includes('FROM leases l')) {
         return [
           lease
             ? [{
                 tenant_id: 1,
+                tenant_name: 'Registered Tenant',
                 unit_id: 1,
                 unit_number: 'A-101',
                 start_date: '2026-01-01',
@@ -39,6 +44,7 @@ test('findTelegramLease returns only linked tenant lease and unit', async () => 
 
   assert.deepEqual(detail, {
     tenantId: 1,
+    tenantName: 'Registered Tenant',
     unitId: 1,
     unitNumber: 'A-101',
     startDate: '2026-01-01',
@@ -64,6 +70,13 @@ test('linked Telegram account with no lease is rejected', async () => {
     (error) =>
       error instanceof TelegramLeaseError &&
       error.code === 'LEASE_NOT_FOUND'
+  );
+});
+
+test('findTelegramTenantName returns the registered tenant name', async () => {
+  assert.equal(
+    await findTelegramTenantName(createLinkedPool(), 123456),
+    'Registered Tenant'
   );
 });
 

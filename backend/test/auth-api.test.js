@@ -39,6 +39,9 @@ function createOwnerRepository(initialOwner = null) {
     },
     async findById(id) {
       return owners.find((owner) => owner.id === Number(id)) ?? null;
+    },
+    async findByIdWithSignature(id) {
+      return owners.find((owner) => owner.id === Number(id)) ?? null;
     }
   };
 }

@@ -33,15 +33,24 @@ function createInitData({
   return new URLSearchParams({ ...fields, hash }).toString();
 }
 
-function miniAppPool({ linked = true, payment = {} } = {}) {
+function miniAppPool({
+  linked = true,
+  leaseAvailable = true,
+  payment = {}
+} = {}) {
   return {
     async query(sql) {
       if (sql.includes('FROM telegram_links')) {
-        return [linked ? [{ tenant_id: 7, owner_id: 2 }] : []];
+        return [linked ? [{
+          tenant_id: 7,
+          owner_id: 2,
+          full_name: 'Correct Tenant Name'
+        }] : []];
       }
       if (sql.includes('FROM leases l')) {
-        return [[{
+        return [leaseAvailable ? [{
           tenant_id: 7,
+          tenant_name: 'Correct Tenant Name',
           unit_id: 5,
           unit_number: 'B-05',
           start_date: '2026-01-01',
@@ -49,7 +58,7 @@ function miniAppPool({ linked = true, payment = {} } = {}) {
           monthly_rent: 250000,
           deposit_amount: 500000,
           status: 'active'
-        }]];
+        }] : []];
       }
       if (sql.includes('FROM invoices i')) {
         return [[{
@@ -165,6 +174,10 @@ test('Mini App data is scoped to the signed Telegram user and omits payment secr
     });
 
   assert.equal(response.status, 200);
+  assert.equal(
+    response.body.data.user.displayName,
+    'Correct Tenant Name'
+  );
   assert.equal(response.body.data.lease.unitNumber, 'B-05');
   assert.equal(response.body.data.invoices[0].invoiceNumber, 'INV-10');
   assert.equal(response.body.data.payments[0].receiptNumber, 'RCT-30');
@@ -176,6 +189,25 @@ test('Mini App data is scoped to the signed Telegram user and omits payment secr
     Object.hasOwn(response.body.data.payments[0], 'qrImage'),
     false
   );
+});
+
+test('Mini App uses the linked tenant name even when there is no lease', async () => {
+  const app = createApp({
+    telegramLinkRepository: {},
+    telegramBotToken: botToken,
+    pool: miniAppPool({ leaseAvailable: false })
+  });
+  const response = await request(app)
+    .post('/api/telegram/mini-app/session')
+    .send({
+      initData: createInitData({
+        user: { id: 123456, first_name: 'Telegram Profile Name' }
+      })
+    });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.lease, null);
+  assert.equal(response.body.data.user.displayName, 'Correct Tenant Name');
 });
 
 test('Mini App chat reads and sends messages for the signed Telegram user', async () => {

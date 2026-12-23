@@ -26,10 +26,33 @@ export function createOwnerRepository(pool) {
       bankAccountName: row.bank_account_name || '',
       bankAccountNumber: row.bank_account_number || '',
       bankCurrency: row.bank_currency || 'USD',
+      signatureDataUrl: row.signature_data_url || '',
       status: row.status,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
+  }
+
+  async function findOwnerById(id, includeSignature = false) {
+    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+      return null;
+    }
+
+    const signatureColumn = includeSignature
+      ? ', signature_data_url'
+      : '';
+    const [rows] = await pool.query(
+      `SELECT id, name, email, password_hash, phone,
+              bank_name, bank_account_name, bank_account_number,
+              bank_currency${signatureColumn}, status,
+              created_at, updated_at
+       FROM owners
+       WHERE id = ? AND deleted_at IS NULL
+       LIMIT 1`,
+      [Number(id)]
+    );
+
+    return normalizeOwner(rows[0]);
   }
 
   return {
@@ -83,22 +106,11 @@ export function createOwnerRepository(pool) {
     },
 
     async findById(id) {
-      if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
-        return null;
-      }
+      return findOwnerById(id);
+    },
 
-      const [rows] = await pool.query(
-        `SELECT id, name, email, password_hash, phone,
-                bank_name, bank_account_name, bank_account_number,
-                bank_currency, status,
-                created_at, updated_at
-         FROM owners
-         WHERE id = ? AND deleted_at IS NULL
-         LIMIT 1`,
-        [Number(id)]
-      );
-
-      return normalizeOwner(rows[0]);
+    async findByIdWithSignature(id) {
+      return findOwnerById(id, true);
     },
 
     async updateBankDetails(id, details) {
@@ -123,6 +135,21 @@ export function createOwnerRepository(pool) {
       );
 
       return this.findById(id);
+    },
+
+    async updateSignatureDataUrl(id, signatureDataUrl) {
+      if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        return null;
+      }
+
+      await pool.query(
+        `UPDATE owners
+         SET signature_data_url = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        [signatureDataUrl, Number(id)]
+      );
+
+      return this.findByIdWithSignature(id);
     }
   };
 }

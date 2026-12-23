@@ -27,6 +27,7 @@ function publicOwner(owner) {
     bankAccountName: owner.bankAccountName || '',
     bankAccountNumber: owner.bankAccountNumber || '',
     bankCurrency: owner.bankCurrency || 'USD',
+    signatureDataUrl: owner.signatureDataUrl || '',
     status: owner.status
   };
 }
@@ -216,7 +217,9 @@ export function createAuthRouter({ ownerRepository, sessionSecret }) {
         });
       }
 
-      const owner = await ownerRepository.findById(payload.ownerId);
+      const owner = await ownerRepository.findByIdWithSignature(
+        payload.ownerId
+      );
       if (!owner || owner.status !== 'active') {
         return res.status(401).json({
           success: false,

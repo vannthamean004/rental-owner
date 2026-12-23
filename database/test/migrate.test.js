@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 22);
+  assert.equal(connection.migrationQueries.length, 23);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -64,7 +64,8 @@ test('applies each migration once across repeated runs', async () => {
     '019_open_ended_leases',
     '020_payment_qr_delivery',
     '021_chat_messages',
-    '022_owner_bank_details'
+    '022_owner_bank_details',
+    '023_owner_signature'
   ]);
 });
 
@@ -79,6 +80,18 @@ test('owner bank details migration adds invoice payout fields', async () => {
   assert.match(migration, /ADD COLUMN bank_account_name VARCHAR\(120\) NULL/);
   assert.match(migration, /ADD COLUMN bank_account_number VARCHAR\(50\) NULL/);
   assert.match(migration, /bank_currency CHAR\(3\) NOT NULL DEFAULT 'USD'/);
+});
+
+test('owner signature migration adds a private invoice signature field', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  assert.match(
+    connection.migrationQueries.find((sql) =>
+      sql.includes('signature_data_url')
+    ),
+    /ADD COLUMN signature_data_url TEXT NULL/
+  );
 });
 
 test('open-ended lease migration allows a missing lease end date', async () => {

@@ -17,6 +17,7 @@ const owner = {
   bankAccountName: '',
   bankAccountNumber: '',
   bankCurrency: 'USD',
+  signatureDataUrl: '',
   status: 'active'
 };
 
@@ -25,12 +26,20 @@ function createOwnerAccountApp() {
     async findById(id) {
       return Number(id) === owner.id ? owner : null;
     },
+    async findByIdWithSignature(id) {
+      return Number(id) === owner.id ? owner : null;
+    },
     async findByEmail() {
       return owner;
     },
     async updateBankDetails(id, details) {
       if (Number(id) !== owner.id) return null;
       Object.assign(owner, details);
+      return owner;
+    },
+    async updateSignatureDataUrl(id, signatureDataUrl) {
+      if (Number(id) !== owner.id) return null;
+      owner.signatureDataUrl = signatureDataUrl || '';
       return owner;
     }
   };
@@ -104,4 +113,49 @@ test('owner bank details reject unsupported currencies', async () => {
 
   assert.equal(response.status, 400);
   assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+});
+
+test('owner can save a private signature for printed invoices', async () => {
+  const app = createOwnerAccountApp();
+  const signatureDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+  const response = await request(app)
+    .patch('/api/owner-account/signature')
+    .set('Cookie', ownerCookie())
+    .send({ signatureDataUrl });
+
+  assert.equal(response.status, 200);
+  assert.equal(
+    response.body.data.owner.signatureDataUrl,
+    signatureDataUrl
+  );
+
+  const profile = await request(app)
+    .get('/api/auth/me')
+    .set('Cookie', ownerCookie());
+  assert.equal(
+    profile.body.data.owner.signatureDataUrl,
+    signatureDataUrl
+  );
+
+  const cleared = await request(app)
+    .patch('/api/owner-account/signature')
+    .set('Cookie', ownerCookie())
+    .send({ signatureDataUrl: null });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.data.owner.signatureDataUrl, '');
+});
+
+test('owner signature requires authentication and valid raster image data', async () => {
+  const app = createOwnerAccountApp();
+  const unauthorized = await request(app)
+    .patch('/api/owner-account/signature')
+    .send({ signatureDataUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+  assert.equal(unauthorized.status, 401);
+
+  const invalid = await request(app)
+    .patch('/api/owner-account/signature')
+    .set('Cookie', ownerCookie())
+    .send({ signatureDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
 });

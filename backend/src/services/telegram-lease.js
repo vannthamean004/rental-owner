@@ -20,6 +20,7 @@ export function normalizeTelegramLeaseDetail(row) {
 
   return {
     tenantId: Number(row.tenant_id),
+    tenantName: String(row.tenant_name || '').trim(),
     unitId: Number(row.unit_id),
     unitNumber: row.unit_number,
     startDate: row.start_date,
@@ -55,6 +56,7 @@ export async function findTelegramLease(pool, telegramUserId) {
   const tenantId = Number(linkRows[0].tenant_id);
   const [leaseRows] = await pool.query(
     `SELECT l.tenant_id, l.unit_id, u.unit_number,
+           t.full_name AS tenant_name,
             l.start_date, l.end_date, l.monthly_rent,
             l.deposit_amount, l.status
      FROM leases l
@@ -76,6 +78,30 @@ export async function findTelegramLease(pool, telegramUserId) {
   }
 
   return normalizeTelegramLeaseDetail(leaseRows[0]);
+}
+
+export async function findTelegramTenantName(pool, telegramUserId) {
+  if (!Number.isInteger(Number(telegramUserId)) || Number(telegramUserId) <= 0) {
+    throw new TelegramLeaseError(
+      'UNLINKED_TELEGRAM_ACCOUNT',
+      'Telegram account is not linked'
+    );
+  }
+
+  const [rows] = await pool.query(
+    `SELECT t.full_name
+     FROM telegram_links tl
+     INNER JOIN tenants t ON t.id = tl.tenant_id
+     WHERE tl.telegram_user_id = ? AND tl.status = 'used'
+       AND t.deleted_at IS NULL
+     ORDER BY tl.id DESC
+     LIMIT 1`,
+    [Number(telegramUserId)]
+  );
+
+  return rows[0]?.full_name
+    ? String(rows[0].full_name).trim()
+    : null;
 }
 
 export function formatTelegramLeaseDetail(detail) {

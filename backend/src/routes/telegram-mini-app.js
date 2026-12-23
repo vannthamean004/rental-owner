@@ -7,7 +7,8 @@ import {
 } from '../services/telegram-bills.js';
 import {
   TelegramLeaseError,
-  findTelegramLease
+  findTelegramLease,
+  findTelegramTenantName
 } from '../services/telegram-lease.js';
 import {
   TelegramMaintenanceError,
@@ -102,16 +103,20 @@ export function createTelegramMiniAppRouter({
         findTelegramPayments(pool, identity.userId),
         findTelegramMaintenanceRequests(pool, identity.userId)
       ]);
-      const displayName = [
+      const telegramDisplayName = [
         identity.user.first_name,
         identity.user.last_name
       ].filter((part) => typeof part === 'string').join(' ').trim();
+      const displayName = lease?.tenantName ||
+        await findTelegramTenantName(pool, identity.userId) ||
+        telegramDisplayName ||
+        'អ្នកជួល';
 
       return res.status(200).json({
         success: true,
         data: {
           user: {
-            displayName: displayName || 'អ្នកជួល',
+            displayName,
             username: identity.user.username || null
           },
           lease: lease && {
