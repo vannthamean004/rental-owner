@@ -975,13 +975,19 @@ onUnmounted(() => {
 }
 
 .maintenance-search {
-  width: min(230px, 24%);
-  color: #7d8798;
+  width: min(330px, 36%);
+  height: 36px;
+  gap: 0.55rem;
+  padding: 0 0.72rem;
+  border: 1px solid #dfe4eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #8790a0;
 }
 
 .maintenance-search svg {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
@@ -996,7 +1002,7 @@ onUnmounted(() => {
   border: 0;
   outline: 0;
   color: #30394c;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
 }
 
 .maintenance-search input::placeholder {

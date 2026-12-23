@@ -122,6 +122,8 @@ describe('maintenance view', () => {
     expect(host.querySelector('#maintenance-date-filter'))
       .not.toBeNull();
     expect(host.querySelector('.maintenance-toolbar select')).toBeNull();
+    expect(host.querySelector('.maintenance-search input')
+      .placeholder).toBe('Search requests...');
     app.unmount();
     host.remove();
   });
