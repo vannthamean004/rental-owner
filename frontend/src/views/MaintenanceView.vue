@@ -238,6 +238,17 @@ function statusClass(status) {
   return `is-${status.replace('_', '-')}`;
 }
 
+function statusSelectColor(status) {
+  const colors = {
+    open: '#d18a16',
+    assigned: '#4f78c9',
+    in_progress: '#ef8054',
+    resolved: '#269b78',
+    cancelled: '#87909f'
+  };
+  return colors[status] || '#87909f';
+}
+
 function isDraftChanged(request) {
   const draft = drafts.value[request.id];
   if (!draft) return false;
@@ -562,24 +573,29 @@ onUnmounted(() => {
                 </td>
                 <td>
                   <div class="maintenance-row-actions">
-                    <select
+                    <StyledSelect
                       v-model="drafts[request.id].status"
                       @change="lockDraft(request.id)"
-                      :aria-label="`Update status for request ${request.id}`"
+                      :id="`maintenance-status-${request.id}`"
+                      :label="`Update status for request ${request.id}`"
                       :disabled="savingRequestId === request.id"
                       class="maintenance-status-select"
-                    >
-                      <option :value="request.status" disabled>
-                        {{ statusLabel(request.status) }}
-                      </option>
-                      <option
-                        v-for="status in transitions[request.status]"
-                        :key="status"
-                        :value="status"
-                      >
-                        {{ statusLabel(status) }}
-                      </option>
-                    </select>
+                      :options="[
+                        {
+                          value: request.status,
+                          label: statusLabel(request.status),
+                          color: statusSelectColor(request.status),
+                          disabled: true
+                        },
+                        ...transitions[request.status].map((status) => ({
+                          value: status,
+                          label: statusLabel(status),
+                          color: statusSelectColor(status)
+                        }))
+                      ]"
+                      :dots="true"
+                      compact
+                    />
                     <button
                       class="maintenance-save-button"
                       type="button"
@@ -1278,41 +1294,71 @@ onUnmounted(() => {
 .maintenance-row-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  min-width: 360px;
   white-space: nowrap;
 }
 
 .maintenance-status-select {
-  width: 94px;
-  height: 30px;
-  padding: 0 0.3rem;
+  width: 238px;
+}
+
+.maintenance-status-select .styled-select__trigger {
+  min-height: 44px;
+  height: 44px;
+  justify-content: flex-start;
+  gap: 0.55rem;
   border: 1px solid #d9dee7;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fff;
   color: #465164;
-  font-size: 0.63rem;
+  font-size: 0.78rem;
+}
+
+.maintenance-status-select .styled-select__trigger > svg {
+  margin-left: auto;
+}
+
+.maintenance-status-select .styled-select__menu {
+  width: 310px;
+  right: auto;
+  left: 0;
+}
+
+.maintenance-status-select .styled-select__option {
+  min-height: 48px;
+  font-size: 0.82rem;
 }
 
 .maintenance-save-button,
 .maintenance-view-button {
   display: inline-flex;
-  min-height: 29px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 0.28rem;
-  padding: 0.3rem 0.5rem;
+  gap: 0.35rem;
+  padding: 0 0.85rem;
   border: 1px solid #d9dee7;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fff;
   color: #354052;
-  font-size: 0.64rem;
+  font-size: 0.78rem;
 }
 
 .maintenance-save-button {
+  min-width: 92px;
   border-color: #5b5fe8;
   background: #5b5fe8;
   color: #fff;
   font-weight: 650;
+}
+
+.maintenance-view-button {
+  min-width: 94px;
+  border-color: #d4dae4;
+  background: #fff;
+  color: #4a5568;
 }
 
 .maintenance-save-button:hover:not(:disabled) {
