@@ -232,6 +232,20 @@ function unlockDraftIfUnchanged(request) {
   }
 }
 
+async function editSelectedRequest() {
+  const request = selectedRequest.value;
+  if (!request) return;
+  selectedRequest.value = null;
+  lockDraft(request.id);
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  const resolution =
+    document.querySelector(
+      `[aria-label="Resolution for request ${request.id}"]`
+    );
+  resolution?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  resolution?.focus();
+}
+
 async function save(request) {
   const draft = drafts.value[request.id];
   if (!draft || !isDraftChanged(request)) return;
@@ -747,10 +761,20 @@ onUnmounted(() => {
         aria-labelledby="maintenance-view-title"
       >
         <header class="maintenance-modal__header">
-          <div>
-            <p class="page-heading__eyebrow">REQUEST #{{ selectedRequest.id }}</p>
-            <h2 id="maintenance-view-title">Maintenance details</h2>
+          <div class="maintenance-modal__identity">
+            <span class="maintenance-modal__brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 21V9l9-6 9 6v12M7 21v-7h10v7M9 11h6" />
+              </svg>
+            </span>
+            <div>
+              <strong>Rental Owner</strong>
+              <h2 id="maintenance-view-title">Maintenance details</h2>
+            </div>
           </div>
+          <span class="maintenance-detail-modal__request-badge">
+            REQUEST #{{ selectedRequest.id }}
+          </span>
           <button
             type="button"
             aria-label="Close"
@@ -772,6 +796,13 @@ onUnmounted(() => {
           <div><dt>Expense</dt><dd>{{ formatCurrency(selectedRequest.expense) }}</dd></div>
         </dl>
         <div class="maintenance-modal__footer">
+          <button
+            class="maintenance-cancel-button"
+            type="button"
+            @click="editSelectedRequest"
+          >
+            Edit
+          </button>
           <button
             class="maintenance-create-button"
             type="button"
@@ -1493,21 +1524,38 @@ onUnmounted(() => {
 
 .maintenance-detail-modal {
   width: min(100%, 600px);
+  padding: 1.35rem;
+}
+
+.maintenance-detail-modal__request-badge {
+  margin-left: auto;
+  align-self: flex-start;
+  padding: 0.28rem 0.48rem;
+  border-radius: 999px;
+  background: #edf0fb;
+  color: #6470a8;
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .maintenance-detail-modal dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem;
+  gap: 0.72rem;
   margin: 0;
 }
 
 .maintenance-detail-modal dl > div {
   display: grid;
   gap: 0.28rem;
-  padding: 0.7rem;
+  min-height: 68px;
+  align-content: center;
+  padding: 0.72rem;
   border-radius: 8px;
-  background: #f7f8fa;
+  border: 1px solid #edf0f5;
+  background: #fafbfc;
 }
 
 .maintenance-detail-modal dt {

@@ -121,6 +121,42 @@ describe('maintenance view', () => {
     host.remove();
   });
 
+  it('shows a branded maintenance detail modal and opens edit mode', async () => {
+    vi.spyOn(maintenanceApi, 'listMaintenanceRequests')
+      .mockResolvedValue(requestFixtures);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMaintenanceApp();
+    app.mount(host);
+    await router.push('/maintenance');
+    await router.isReady();
+    await vi.waitFor(() => {
+      expect(host.querySelectorAll('.maintenance-table tbody tr'))
+        .toHaveLength(2);
+    });
+
+    host.querySelector('button[aria-label="View request 1"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.maintenance-detail-modal'))
+        .not.toBeNull();
+      expect(host.querySelector('.maintenance-detail-modal')
+        .textContent).toContain('Rental Owner');
+      expect(host.querySelector('.maintenance-detail-modal')
+        .textContent).toContain('REQUEST #1');
+    });
+
+    const footerButtons = host.querySelectorAll(
+      '.maintenance-detail-modal .maintenance-modal__footer button'
+    );
+    expect([...footerButtons].some((button) =>
+      button.textContent.trim() === 'Edit'
+    )).toBe(true);
+
+    app.unmount();
+    host.remove();
+  });
+
   it('filters requests and saves expense and resolution without changing status', async () => {
     vi.spyOn(maintenanceApi, 'listMaintenanceRequests')
       .mockResolvedValue(requestFixtures);
