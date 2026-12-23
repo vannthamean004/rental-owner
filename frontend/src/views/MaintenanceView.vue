@@ -966,9 +966,9 @@ onUnmounted(() => {
   flex: 0 0 auto;
   align-items: center;
   gap: 0.45rem;
-  padding: 0 0.65rem;
-  border: 1px solid #d9dee7;
-  border-radius: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   color: #394253;
   background: #fff;
   font-size: 0.7rem;
@@ -1021,6 +1021,14 @@ onUnmounted(() => {
   min-width: 118px;
 }
 
+.maintenance-status-filter .styled-select {
+  width: 160px;
+}
+
+.maintenance-date-filter .styled-select {
+  width: 145px;
+}
+
 .maintenance-status-filter .styled-select__menu {
   width: 310px;
   min-width: 310px;
@@ -1030,11 +1038,13 @@ onUnmounted(() => {
 
 .maintenance-status-filter .styled-select__trigger,
 .maintenance-date-filter .styled-select__trigger {
-  min-height: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  font-size: 0.69rem;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 0.62rem;
+  border: 1px solid #d9dee7;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.76rem;
 }
 
 .maintenance-status-filter .styled-select__option,
