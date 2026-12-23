@@ -211,7 +211,8 @@ describe('maintenance view', () => {
     });
     host.querySelector('.maintenance-create-button').click();
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('Thida Mean · Unit 101');
+      expect(host.textContent).toContain('Thida Mean');
+      expect(host.querySelector('#maintenance-unit').value).toBe('101');
     });
 
     const description = host.querySelector('#maintenance-description');

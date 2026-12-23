@@ -638,23 +638,61 @@ onUnmounted(() => {
           Loading active tenants...
         </p>
         <form v-else @submit.prevent="submitCreateRequest">
-          <label for="maintenance-tenant">Tenant and unit</label>
-          <select
-            id="maintenance-tenant"
-            v-model="createForm.tenantId"
-            class="form-select"
-            required
-            :disabled="!activeLeaseOptions.length"
-          >
-            <option value="" disabled>Select an active tenant</option>
-            <option
-              v-for="option in activeLeaseOptions"
-              :key="option.tenantId"
-              :value="option.tenantId"
-            >
-              {{ option.tenantName }} · Unit {{ option.unitNumber }}
-            </option>
-          </select>
+          <div class="maintenance-create-grid">
+            <div class="maintenance-create-field">
+              <label for="maintenance-tenant">Tenant</label>
+              <select
+                id="maintenance-tenant"
+                v-model="createForm.tenantId"
+                class="form-select"
+                required
+                :disabled="!activeLeaseOptions.length"
+              >
+                <option value="" disabled>Select an active tenant</option>
+                <option
+                  v-for="option in activeLeaseOptions"
+                  :key="option.tenantId"
+                  :value="option.tenantId"
+                >
+                  {{ option.tenantName }}
+                </option>
+              </select>
+            </div>
+            <div class="maintenance-create-field">
+              <label for="maintenance-unit">Unit</label>
+              <input
+                id="maintenance-unit"
+                class="form-control"
+                type="text"
+                :value="activeLeaseOptions.find(
+                  (option) => option.tenantId === Number(createForm.tenantId)
+                )?.unitNumber || '—'"
+                readonly
+              >
+            </div>
+          </div>
+          <div class="maintenance-create-grid">
+            <div class="maintenance-create-field">
+              <label for="maintenance-date">Date</label>
+              <input
+                id="maintenance-date"
+                class="form-control"
+                type="text"
+                :value="formatDate(new Date())"
+                readonly
+              >
+            </div>
+            <div class="maintenance-create-field">
+              <label for="maintenance-status">Status</label>
+              <input
+                id="maintenance-status"
+                class="form-control maintenance-create-status"
+                type="text"
+                value="Open"
+                readonly
+              >
+            </div>
+          </div>
           <label for="maintenance-description">Description</label>
           <textarea
             id="maintenance-description"
@@ -1321,6 +1359,63 @@ onUnmounted(() => {
 .maintenance-modal form {
   display: grid;
   gap: 0.6rem;
+}
+
+.maintenance-modal__header {
+  min-height: 58px;
+  align-items: center;
+  margin: -1.35rem -1.35rem 1.15rem;
+  padding: 0.75rem 1.35rem;
+  border-bottom: 1px solid #e5e9f1;
+  background: #162d67;
+  border-radius: 14px 14px 0 0;
+}
+
+.maintenance-modal__header .page-heading__eyebrow {
+  color: #bdc9ef;
+}
+
+.maintenance-modal__header h2 {
+  color: #fff;
+}
+
+.maintenance-modal__header > button {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.maintenance-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.maintenance-create-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.maintenance-create-field label,
+.maintenance-modal form > label {
+  margin: 0;
+  color: #4c5668;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.maintenance-create-field .form-select,
+.maintenance-create-field .form-control {
+  min-height: 43px;
+  border-color: #e1e5ed;
+  border-radius: 8px;
+  background: #f8f9fb;
+  color: #30394a;
+  font-size: 0.78rem;
+}
+
+.maintenance-create-status {
+  color: #23866d !important;
+  background: #effaf6 !important;
 }
 
 .maintenance-modal form > label {
