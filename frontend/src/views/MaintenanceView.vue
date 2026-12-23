@@ -1409,7 +1409,12 @@ onUnmounted(() => {
 
 .maintenance-row-actions :deep(.maintenance-status-select .styled-select__option) {
   min-height: 48px;
+  justify-content: flex-start;
   font-size: 0.82rem;
+}
+
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__option > svg) {
+  margin-left: auto;
 }
 
 .maintenance-save-button,
