@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   parseTelegramCommand,
   TELEGRAM_MAINTENANCE_PROMPT,
+  telegramMaintenanceForceReplyKeyboard,
   telegramMiniAppInlineKeyboard,
   telegramReplyKeyboard,
   telegramLinkPromptResponse,
@@ -128,7 +129,7 @@ export function createTelegramWebhookRouter({
 
       const chatId = chat?.id;
       const jsonResponse = res.json.bind(res);
-      res.json = (body) => {
+      res.json = async (body) => {
         const replyText =
           body?.data?.replyText ||
           body?.error?.message;
@@ -141,43 +142,41 @@ export function createTelegramWebhookRouter({
           : null;
         if (botToken && chatId && replyText) {
           res.status(200);
-          void Promise.resolve()
-            .then(async () => {
-              if (photoData) {
-                await photoSender({
-                  token: botToken,
-                  chatId,
-                  photoData,
-                  caption: replyText,
-                  ...(replyMarkup ? { replyMarkup } : {}),
-                  ...(parseMode ? { parseMode } : {})
-                });
-              } else {
-                await messageSender({
-                  token: botToken,
-                  chatId,
-                  text: replyText,
-                  ...(replyMarkup ? { replyMarkup } : {}),
-                  ...(parseMode ? { parseMode } : {})
-                });
-              }
-              if (miniAppKeyboard) {
-                await messageSender({
-                  token: botToken,
-                  chatId,
-                  text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
-                  replyMarkup: miniAppKeyboard
-                });
-              }
-            })
-            .catch((error) => {
-              logger?.error('telegram_message_send_failed', {
-                requestId: req.requestId,
-                code: error.code || 'TELEGRAM_BOT_API_ERROR',
-                method: error.method,
-                status: error.status
+          try {
+            if (photoData) {
+              await photoSender({
+                token: botToken,
+                chatId,
+                photoData,
+                caption: replyText,
+                ...(replyMarkup ? { replyMarkup } : {}),
+                ...(parseMode ? { parseMode } : {})
               });
+            } else {
+              await messageSender({
+                token: botToken,
+                chatId,
+                text: replyText,
+                ...(replyMarkup ? { replyMarkup } : {}),
+                ...(parseMode ? { parseMode } : {})
+              });
+            }
+            if (miniAppKeyboard) {
+              await messageSender({
+                token: botToken,
+                chatId,
+                text: '📱 ចុចប៊ូតុងខាងក្រោមដើម្បីបើកកម្មវិធី Rental Owner។',
+                replyMarkup: miniAppKeyboard
+              });
+            }
+          } catch (error) {
+            logger?.error('telegram_message_send_failed', {
+              requestId: req.requestId,
+              code: error.code || 'TELEGRAM_BOT_API_ERROR',
+              method: error.method,
+              status: error.status
             });
+          }
         }
         return jsonResponse(body);
       };
@@ -270,7 +269,7 @@ export function createTelegramWebhookRouter({
           data: {
             telegramUserId: parsed.telegramUserId,
             replyText: TELEGRAM_MAINTENANCE_PROMPT,
-            replyMarkup: defaultReplyKeyboard()
+            replyMarkup: telegramMaintenanceForceReplyKeyboard()
           },
           error: null
         });

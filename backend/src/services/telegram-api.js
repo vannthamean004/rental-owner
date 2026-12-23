@@ -47,6 +47,13 @@ export function telegramReplyKeyboard() {
   };
 }
 
+export function telegramMaintenanceForceReplyKeyboard() {
+  return {
+    force_reply: true,
+    input_field_placeholder: 'ពិពណ៌នាបញ្ហាដែលត្រូវជួសជុល'
+  };
+}
+
 export function telegramMiniAppInlineKeyboard(webAppUrl) {
   if (typeof webAppUrl !== 'string') return null;
 

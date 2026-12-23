@@ -7,6 +7,7 @@ import {
   parseTelegramCommand,
   TELEGRAM_MAINTENANCE_PROMPT,
   TELEGRAM_MENU_BUTTONS,
+  telegramMaintenanceForceReplyKeyboard,
   telegramMiniAppInlineKeyboard,
   telegramReplyKeyboard,
   verifyTelegramWebhookSecret
@@ -239,7 +240,10 @@ test('tenant can request maintenance with a button and reply with a description'
     });
 
   assert.equal(prompt.status, 200);
-  assert.deepEqual(sentMessages[0].replyMarkup, telegramReplyKeyboard());
+  assert.deepEqual(
+    sentMessages[0].replyMarkup,
+    telegramMaintenanceForceReplyKeyboard()
+  );
 
   const result = await request(app)
     .post('/api/telegram/webhook')
