@@ -335,6 +335,13 @@ onUnmounted(() => {
     </section>
 
     <template v-else>
+      <div class="tenant-app-bar" aria-label="Rental Owner Assistant">
+        <strong>Rental Owner Assistant</strong>
+        <div class="tenant-app-bar__actions" aria-hidden="true">
+          <span>•••</span>
+          <button type="button" tabindex="-1">×</button>
+        </div>
+      </div>
       <header class="tenant-header">
         <div class="tenant-brand">
           <span class="tenant-brand__mark" aria-hidden="true">R</span>
@@ -595,11 +602,31 @@ onUnmounted(() => {
               :key="payment.id"
               class="tenant-card tenant-payment"
             >
-              <span class="tenant-payment__icon" aria-hidden="true">↗</span>
+              <span
+                class="tenant-payment__icon"
+                :class="`tenant-payment__icon--${payment.status}`"
+                aria-hidden="true"
+              >
+                {{
+                  payment.status === 'paid'
+                    ? '↗'
+                    : payment.status === 'refunded'
+                      ? '↶'
+                      : payment.status === 'failed'
+                        ? '!'
+                        : '↻'
+                }}
+              </span>
               <div class="tenant-payment__main">
                 <strong>{{ formatAmount(payment.amount, payment.currency) }}</strong>
                 <span>{{ payment.receiptNumber || `ការបង់ប្រាក់ #${payment.id}` }}</span>
-                <small>{{ formatDate(payment.confirmedAt) }}</small>
+                <small>
+                  {{ formatDate(
+                    payment.confirmedAt ||
+                    payment.createdAt ||
+                    payment.qrSentAt
+                  ) }}
+                </small>
               </div>
               <span
                 class="tenant-status"
@@ -849,6 +876,44 @@ onUnmounted(() => {
     #f4f6fb;
 }
 
+.tenant-app-bar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.95rem;
+  border-bottom: 1px solid #edf0f5;
+  background: rgba(255, 255, 255, 0.98);
+  color: #1d2940;
+}
+
+.tenant-app-bar strong {
+  font-size: 1.12rem;
+  font-weight: 790;
+  letter-spacing: -0.025em;
+}
+
+.tenant-app-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: #7a8497;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+}
+
+.tenant-app-bar__actions button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: #7a8497;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
 .tenant-header {
   position: relative;
   overflow: hidden;
@@ -1048,12 +1113,12 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.25rem;
-  margin: 1rem 0 1.65rem;
-  padding: 0.35rem;
+  margin: 0 0 1.65rem;
+  padding: 0.45rem;
   border: 1px solid #e8ecf3;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 4px 12px rgba(35, 51, 79, 0.035);
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 13px 30px rgba(35, 51, 79, 0.12);
 }
 
 .tenant-tabs button {
@@ -1420,19 +1485,38 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.8rem;
+  min-height: 82px;
+  padding: 0.72rem 0.85rem;
+  border-radius: 18px;
 }
 
 .tenant-payment__icon {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 13px;
   background: #e7f7f1;
   color: #169878;
   font-size: 1.25rem;
+}
+
+.tenant-payment__icon--pending,
+.tenant-payment__icon--processing {
+  background: #fff5df;
+  color: #d48b32;
+}
+
+.tenant-payment__icon--failed,
+.tenant-payment__icon--cancelled {
+  background: #ffefed;
+  color: #c95b51;
+}
+
+.tenant-payment__icon--refunded {
+  background: #f1ecff;
+  color: #755ed4;
 }
 
 .tenant-payment__main {

@@ -208,7 +208,7 @@ export async function findTelegramPayments(pool, telegramUserId) {
     `SELECT p.id, p.invoice_id, p.amount, p.currency, p.status,
             p.provider, p.provider_reference, p.qr_image,
             p.payment_deeplink, p.qr_expires_at, p.qr_sent_at,
-            p.confirmed_at,
+            p.confirmed_at, p.created_at,
             r.receipt_number, r.total_amount AS receipt_total
      FROM payments p
      INNER JOIN invoices i ON i.id = p.invoice_id
@@ -235,6 +235,7 @@ export async function findTelegramPayments(pool, telegramUserId) {
       qrExpiresAt: row.qr_expires_at || null,
       qrSentAt: row.qr_sent_at || null,
       confirmedAt: row.confirmed_at,
+      createdAt: row.created_at,
       receiptNumber: row.receipt_number,
       receiptTotal: row.receipt_total === null
         ? null

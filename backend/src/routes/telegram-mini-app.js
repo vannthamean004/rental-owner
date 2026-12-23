@@ -187,6 +187,7 @@ export function createTelegramMiniAppRouter({
               status: payment.status,
               receiptNumber: payment.receiptNumber,
               confirmedAt: payment.confirmedAt,
+              createdAt: payment.createdAt,
               ...(qrIsAvailable
                 ? {
                     qrImage: payment.qrImage,
