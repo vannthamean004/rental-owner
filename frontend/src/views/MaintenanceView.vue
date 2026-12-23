@@ -621,9 +621,16 @@ onUnmounted(() => {
         aria-labelledby="maintenance-create-title"
       >
         <header class="maintenance-modal__header">
-          <div>
-            <p class="page-heading__eyebrow">OPERATIONS</p>
-            <h2 id="maintenance-create-title">New maintenance request</h2>
+          <div class="maintenance-modal__identity">
+            <span class="maintenance-modal__brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 21V9l9-6 9 6v12M7 21v-7h10v7M9 11h6" />
+              </svg>
+            </span>
+            <div>
+              <strong>Rental Owner</strong>
+              <h2 id="maintenance-create-title">New maintenance request</h2>
+            </div>
           </div>
           <button
             type="button"
@@ -1344,6 +1351,47 @@ onUnmounted(() => {
   margin: 0;
   color: #20283a;
   font-size: 1.05rem;
+}
+
+.maintenance-modal__identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.maintenance-modal__identity strong {
+  display: block;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 790;
+}
+
+.maintenance-modal__identity h2 {
+  margin: 0.18rem 0 0;
+  color: #c7d1ec;
+  font-size: 0.62rem;
+  letter-spacing: 0.02em;
+}
+
+.maintenance-modal__brand-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.maintenance-modal__brand-mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 .maintenance-modal__header > button {
