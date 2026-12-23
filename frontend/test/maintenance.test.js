@@ -117,6 +117,11 @@ describe('maintenance view', () => {
     expect(host.querySelectorAll('.maintenance-summary__card'))
       .toHaveLength(4);
     expect(host.querySelector('.maintenance-table')).not.toBeNull();
+    expect(host.querySelector('#maintenance-status-filter'))
+      .not.toBeNull();
+    expect(host.querySelector('#maintenance-date-filter'))
+      .not.toBeNull();
+    expect(host.querySelector('.maintenance-toolbar select')).toBeNull();
     app.unmount();
     host.remove();
   });

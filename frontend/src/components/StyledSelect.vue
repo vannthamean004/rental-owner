@@ -25,6 +25,14 @@ const props = defineProps({
   id: {
     type: String,
     default: ''
+  },
+  dots: {
+    type: Boolean,
+    default: false
+  },
+  compact: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -81,7 +89,7 @@ onBeforeUnmount(() => {
   <div
     ref="root"
     class="styled-select"
-    :class="{ 'is-open': open, 'is-disabled': disabled }"
+    :class="{ 'is-open': open, 'is-disabled': disabled, 'is-compact': compact }"
   >
     <button
       :id="id"
@@ -92,6 +100,12 @@ onBeforeUnmount(() => {
       :disabled="disabled"
       @click="toggle"
     >
+      <span
+        v-if="dots && selectedOption?.color"
+        class="styled-select__dot"
+        :style="{ backgroundColor: selectedOption.color }"
+        aria-hidden="true"
+      ></span>
       <span :class="{ 'is-placeholder': !selectedOption }">
         {{ selectedOption?.label || placeholder }}
       </span>
@@ -120,6 +134,12 @@ onBeforeUnmount(() => {
         :aria-selected="String(option.value) === String(modelValue)"
         @click="choose(option)"
       >
+        <span
+          v-if="dots && option.color"
+          class="styled-select__dot"
+          :style="{ backgroundColor: option.color }"
+          aria-hidden="true"
+        ></span>
         <span>{{ option.label }}</span>
         <svg
           v-if="String(option.value) === String(modelValue)"
@@ -138,6 +158,10 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   min-width: 0;
+}
+
+.styled-select.is-compact {
+  min-width: 118px;
 }
 
 .styled-select__trigger,
@@ -178,6 +202,14 @@ onBeforeUnmount(() => {
 
 .styled-select__trigger .is-placeholder {
   color: #8b94a3;
+}
+
+.styled-select__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .styled-select__trigger > svg {

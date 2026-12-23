@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   createMaintenanceRequest,
   listMaintenanceRequests,
@@ -31,6 +32,23 @@ const activeLeases = ref([]);
 const createForm = ref({ tenantId: '', description: '' });
 let refreshTimer = null;
 const lockedDraftIds = ref(new Set());
+
+const maintenanceStatusOptions = [
+  { value: 'all', label: 'All', color: '#7256df' },
+  { value: 'open', label: 'Open', color: '#d18a16' },
+  { value: 'assigned', label: 'Assigned', color: '#4f78c9' },
+  { value: 'in_progress', label: 'In Progress', color: '#ef8054' },
+  { value: 'resolved', label: 'Resolved', color: '#269b78' },
+  { value: 'cancelled', label: 'Cancelled', color: '#87909f' }
+];
+
+const maintenanceDateOptions = [
+  { value: 'all', label: 'All time' },
+  { value: '7-days', label: 'Last 7 days' },
+  { value: '30-days', label: 'Last 30 days' },
+  { value: '90-days', label: 'Last 90 days' },
+  { value: 'this-month', label: 'This month' }
+];
 
 const transitions = {
   open: ['assigned', 'in_progress', 'cancelled'],
@@ -74,14 +92,16 @@ const activeLeaseOptions = computed(() =>
 const filteredRequests = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   const now = new Date();
-  const days = dateFilter.value === '30-days'
-    ? 30
-    : dateFilter.value === '90-days'
-      ? 90
-      : null;
-  const cutoff = days
-    ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)
-    : null;
+  let cutoff = null;
+  if (dateFilter.value === '7-days') {
+    cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+  } else if (dateFilter.value === '30-days') {
+    cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+  } else if (dateFilter.value === '90-days') {
+    cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 90);
+  } else if (dateFilter.value === 'this-month') {
+    cutoff = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
 
   return requests.value.filter((request) => {
     if (
@@ -436,32 +456,30 @@ onUnmounted(() => {
             >
           </label>
 
-          <label class="maintenance-filter">
+          <div class="maintenance-filter maintenance-status-filter">
             <span>Status:</span>
-            <select v-model="statusFilter" aria-label="Filter by status">
-              <option value="all">All</option>
-              <option value="open">Open</option>
-              <option value="assigned">Assigned</option>
-              <option value="in_progress">In Progress</option>
-              <option value="resolved">Resolved</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </label>
+            <StyledSelect
+              id="maintenance-status-filter"
+              v-model="statusFilter"
+              label="Filter by status"
+              placeholder="All"
+              :options="maintenanceStatusOptions"
+              :dots="true"
+              compact
+            />
+          </div>
 
-          <label class="maintenance-date-filter">
-            <span class="visually-hidden">Filter by date</span>
-            <select v-model="dateFilter">
-              <option value="all">Date: All time</option>
-              <option value="30-days">Last 30 days</option>
-              <option value="90-days">Last 90 days</option>
-            </select>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </label>
+          <div class="maintenance-date-filter">
+            <span>Date:</span>
+            <StyledSelect
+              id="maintenance-date-filter"
+              v-model="dateFilter"
+              label="Filter by date"
+              placeholder="All time"
+              :options="maintenanceDateOptions"
+              compact
+            />
+          </div>
 
           <button
             class="maintenance-create-button"
@@ -987,43 +1005,48 @@ onUnmounted(() => {
 
 .maintenance-filter select,
 .maintenance-date-filter select {
-  min-width: 0;
-  appearance: none;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #30394c;
-  font-size: 0.69rem;
+  display: none;
 }
 
 .maintenance-filter > span {
   white-space: nowrap;
 }
 
-.maintenance-filter > svg,
-.maintenance-date-filter > svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: #667185;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-  pointer-events: none;
-}
-
 .maintenance-date-filter {
   position: relative;
 }
 
-.maintenance-date-filter select {
-  padding-right: 1rem;
+.maintenance-status-filter .styled-select,
+.maintenance-date-filter .styled-select {
+  min-width: 118px;
 }
 
-.maintenance-date-filter > svg {
-  position: absolute;
-  right: 0.55rem;
+.maintenance-status-filter .styled-select__menu {
+  width: 310px;
+  min-width: 310px;
+  right: auto;
+  left: 0;
+}
+
+.maintenance-status-filter .styled-select__trigger,
+.maintenance-date-filter .styled-select__trigger {
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  font-size: 0.69rem;
+}
+
+.maintenance-status-filter .styled-select__option,
+.maintenance-date-filter .styled-select__option {
+  min-height: 48px;
+  font-size: 0.82rem;
+}
+
+.maintenance-date-filter .styled-select__menu {
+  width: 220px;
+  right: 0;
+  left: auto;
 }
 
 .maintenance-create-button,
