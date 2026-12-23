@@ -5,6 +5,7 @@ import {
   checkPaymentStatus,
   createPayment,
   confirmPayment,
+  refundPayment,
   listPayments,
   sendPaymentQrToTenant
 } from '../services/payment-api.js';
@@ -19,6 +20,7 @@ const isLoading = ref(true);
 const isSubmitting = ref(false);
 const confirmingPaymentId = ref(null);
 const checkingPaymentId = ref(null);
+const refundingPaymentId = ref(null);
 const sendingQrPaymentId = ref(null);
 const errorMessage = ref('');
 const successMessage = ref('');
@@ -321,6 +323,27 @@ async function checkStatus(payment) {
       error.message || 'Unable to check PayWay transaction';
   } finally {
     checkingPaymentId.value = null;
+  }
+}
+
+async function refund(payment) {
+  const evidence = window.prompt(
+    `Enter refund/reversal evidence for payment ${payment.id}:`
+  );
+  if (!evidence || !evidence.trim()) return;
+  refundingPaymentId.value = payment.id;
+  errorMessage.value = '';
+  successMessage.value = '';
+  try {
+    await refundPayment(payment.id, evidence.trim());
+    successMessage.value =
+      'Payment reversed as Refunded. It will no longer count as collected.';
+    await loadData({ quiet: true });
+  } catch (error) {
+    errorMessage.value =
+      error.message || 'Unable to reverse payment';
+  } finally {
+    refundingPaymentId.value = null;
   }
 }
 
@@ -659,7 +682,19 @@ onUnmounted(() => {
                     }}
                   </button>
                 </div>
-                <span v-else class="payments-confirmed-label">Confirmed</span>
+                <button
+                  v-else
+                  class="payments-confirm-button"
+                  type="button"
+                  :disabled="refundingPaymentId === payment.id"
+                  @click="refund(payment)"
+                >
+                  {{
+                    refundingPaymentId === payment.id
+                      ? 'Reversing...'
+                      : 'Refund / Reversal'
+                  }}
+                </button>
               </td>
             </tr>
           </tbody>

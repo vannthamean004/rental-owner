@@ -151,6 +151,27 @@ export function createPaymentRepository(pool) {
   }
 
   return {
+    async hasPaidPaymentForInvoice(invoiceId, excludePaymentId = null) {
+      const params = [Number(invoiceId)];
+      let excludeSql = '';
+      if (
+        Number.isInteger(Number(excludePaymentId)) &&
+        Number(excludePaymentId) > 0
+      ) {
+        excludeSql = ' AND id != ?';
+        params.push(Number(excludePaymentId));
+      }
+      const [rows] = await pool.query(
+        `SELECT id
+         FROM payments
+         WHERE invoice_id = ? AND status = 'paid'
+           AND deleted_at IS NULL${excludeSql}
+         LIMIT 1`,
+        params
+      );
+      return Boolean(rows[0]);
+    },
+
     async findByTenant(tenantId, paymentId) {
       if (
         !Number.isInteger(Number(tenantId)) ||

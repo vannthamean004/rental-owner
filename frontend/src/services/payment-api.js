@@ -65,6 +65,17 @@ export async function confirmPayment(paymentId, evidence) {
   return data.payment;
 }
 
+export async function refundPayment(paymentId, evidence) {
+  const data = await paymentRequest(
+    `/api/payments/${paymentId}/refund`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ evidence })
+    }
+  );
+  return data.payment;
+}
+
 export async function checkPaymentStatus(paymentId) {
   const data = await paymentRequest(
     `/api/payments/${paymentId}/check-status`,

@@ -285,6 +285,27 @@ export function createInvoiceRepository(pool) {
         [Number(invoiceId)]
       );
       return normalizeInvoice(rows[0]);
+    },
+
+    async markUnpaid(invoiceId) {
+      await pool.query(
+        `UPDATE invoices
+         SET status = 'pending'
+         WHERE id = ? AND status = 'paid'
+           AND deleted_at IS NULL`,
+        [Number(invoiceId)]
+      );
+      const [rows] = await pool.query(
+        `SELECT i.id, i.lease_id, i.billing_period_id,
+                i.invoice_number, i.rent_amount, i.water_amount,
+                i.electricity_amount, i.other_amount, i.total_amount,
+                i.currency, i.status, i.due_date, i.created_at, i.updated_at
+         FROM invoices i
+         WHERE i.id = ? AND i.deleted_at IS NULL
+         LIMIT 1`,
+        [Number(invoiceId)]
+      );
+      return normalizeInvoice(rows[0]);
     }
   };
 }

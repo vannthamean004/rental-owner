@@ -29,6 +29,21 @@ export function createPaymentTransitionService({
         'Payment not found'
       );
     }
+    if (nextStatus === 'paid' &&
+      typeof paymentRepository.hasPaidPaymentForInvoice === 'function'
+    ) {
+      const duplicatePaid =
+        await paymentRepository.hasPaidPaymentForInvoice(
+          payment.invoiceId,
+          payment.id
+        );
+      if (duplicatePaid) {
+        throw new PaymentTransitionError(
+          'OVERPAYMENT_DETECTED',
+          'This invoice already has another paid payment'
+        );
+      }
+    }
     validatePaymentTransition(payment.status, nextStatus);
     const updated =
       await paymentRepository.updateStatus(
@@ -47,7 +62,40 @@ export function createPaymentTransitionService({
     if (nextStatus === 'paid' && receiptService) {
       await receiptService.issue(updated.id);
     }
+    if (
+      nextStatus === 'refunded' &&
+      invoiceRepository &&
+      typeof invoiceRepository.markUnpaid === 'function' &&
+      typeof paymentRepository.hasPaidPaymentForInvoice === 'function'
+    ) {
+      const hasPaid =
+        await paymentRepository.hasPaidPaymentForInvoice(
+          payment.invoiceId
+        );
+      if (!hasPaid) {
+        await invoiceRepository.markUnpaid(payment.invoiceId);
+      }
+    }
     return updated;
+  }
+
+  async function rejectDuplicatePaidPayment(payment) {
+    if (
+      typeof paymentRepository.hasPaidPaymentForInvoice !== 'function'
+    ) {
+      return;
+    }
+    const duplicatePaid =
+      await paymentRepository.hasPaidPaymentForInvoice(
+        payment.invoiceId,
+        payment.id
+      );
+    if (duplicatePaid) {
+      throw new PaymentTransitionError(
+        'OVERPAYMENT_DETECTED',
+        'This invoice already has another paid payment'
+      );
+    }
   }
 
   return {
@@ -80,6 +128,7 @@ export function createPaymentTransitionService({
           'Payment not found'
         );
       }
+      await rejectDuplicatePaidPayment(payment);
       if (payment.status === 'paid') {
         return payment;
       }
@@ -149,6 +198,7 @@ export function createPaymentTransitionService({
         );
       }
       if (status === 'paid') {
+        await rejectDuplicatePaidPayment(payment);
         if (payment.status === 'paid') {
           return payment;
         }
@@ -210,6 +260,7 @@ export function createPaymentTransitionService({
           'Payment not found'
         );
       }
+      await rejectDuplicatePaidPayment(payment);
       if (payment.status === 'paid') {
         return payment;
       }
@@ -234,6 +285,41 @@ export function createPaymentTransitionService({
       return applyStatus({
         payment,
         nextStatus: 'paid',
+        confirmedBy: Number(ownerId),
+        evidence: evidence.trim()
+      });
+    },
+
+    async refund(ownerId, paymentId, evidence) {
+      if (
+        typeof evidence !== 'string' ||
+        evidence.trim().length === 0
+      ) {
+        throw new PaymentTransitionError(
+          'VALIDATION_ERROR',
+          'Refund evidence is required'
+        );
+      }
+      const payment =
+        await paymentRepository.findByOwner(
+          ownerId,
+          paymentId
+        );
+      if (!payment) {
+        throw new PaymentTransitionError(
+          'NOT_FOUND',
+          'Payment not found'
+        );
+      }
+      if (payment.status !== 'paid') {
+        throw new PaymentTransitionError(
+          'INVALID_PAYMENT_TRANSITION',
+          'Only a paid payment can be reversed'
+        );
+      }
+      return applyStatus({
+        payment,
+        nextStatus: 'refunded',
         confirmedBy: Number(ownerId),
         evidence: evidence.trim()
       });

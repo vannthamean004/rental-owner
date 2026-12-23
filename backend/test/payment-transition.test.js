@@ -23,7 +23,16 @@ function createRepositories(initialStatus = 'pending') {
         ) || null;
       },
       async findByOwner(ownerId, paymentId) {
-        return Number(paymentId) === 1 ? payments[0] : null;
+        return payments.find((payment) =>
+          payment.id === Number(paymentId)
+        ) || null;
+      },
+      async hasPaidPaymentForInvoice(invoiceId, excludePaymentId = null) {
+        return payments.some((payment) =>
+          payment.invoiceId === invoiceId &&
+          payment.status === 'paid' &&
+          (!excludePaymentId || payment.id !== excludePaymentId)
+        );
       },
       async findByTenant(tenantId, paymentId) {
         return Number(tenantId) === 3 &&
@@ -53,6 +62,13 @@ function createRepositories(initialStatus = 'pending') {
         if (invoice && invoice.status !== 'paid') {
           invoice.status = 'paid';
         }
+        return invoice;
+      },
+      async markUnpaid(invoiceId) {
+        const invoice = invoices.find((item) =>
+          item.id === invoiceId
+        );
+        if (invoice) invoice.status = 'pending';
         return invoice;
       }
     }
@@ -121,6 +137,39 @@ test('manual confirmation requires evidence', async () => {
     service.confirmManually(7, 1, ''),
     (error) => error.code === 'VALIDATION_ERROR'
   );
+});
+
+test('second paid payment cannot overpay the same invoice', async () => {
+  const context = createRepositories();
+  context.payments[0].status = 'paid';
+  context.invoices[0].status = 'paid';
+  context.payments.push({
+    id: 2,
+    invoiceId: 10,
+    amount: 300000,
+    status: 'pending',
+    providerReference: 'ABA-10-002'
+  });
+  const service = createPaymentTransitionService(context);
+
+  await assert.rejects(
+    service.confirmManually(7, 2, 'Duplicate payment evidence'),
+    (error) => error.code === 'OVERPAYMENT_DETECTED'
+  );
+  assert.equal(context.payments[1].status, 'pending');
+  assert.equal(context.invoices[0].status, 'paid');
+});
+
+test('paid payment can be reversed and invoice reopened', async () => {
+  const context = createRepositories();
+  context.payments[0].status = 'paid';
+  const service = createPaymentTransitionService(context);
+
+  const refunded = await service.refund(7, 1, 'ABA refund reference RF-123');
+
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(context.payments[0].status, 'refunded');
+  assert.equal(context.invoices[0].status, 'pending');
 });
 
 test('demo tenant confirmation transitions pending payment and invoice once', async () => {

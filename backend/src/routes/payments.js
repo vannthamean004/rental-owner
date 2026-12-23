@@ -52,7 +52,8 @@ function paymentErrorResponse(res, error) {
   if (
     error.code === 'FORBIDDEN' ||
     error.code === 'INVOICE_ALREADY_PAID' ||
-    error.code === 'INVALID_PAYMENT_TRANSITION'
+    error.code === 'INVALID_PAYMENT_TRANSITION' ||
+    error.code === 'OVERPAYMENT_DETECTED'
   ) {
     return res.status(409).json({
       success: false,
@@ -401,6 +402,36 @@ export function createPaymentRouter({
           }
         });
       }
+    } catch (error) {
+      const response = paymentErrorResponse(res, error);
+      if (response) return response;
+      next(error);
+    }
+  });
+
+  router.post('/:id/refund', async (req, res, next) => {
+    try {
+      if (!paymentTransitionService) {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'PAYMENT_TRANSITION_UNAVAILABLE',
+            message: 'Payment reversal is unavailable'
+          }
+        });
+      }
+      const payment =
+        await paymentTransitionService.refund(
+          req.ownerId,
+          req.params.id,
+          req.body?.evidence
+        );
+      res.status(200).json({
+        success: true,
+        data: { payment },
+        error: null
+      });
     } catch (error) {
       const response = paymentErrorResponse(res, error);
       if (response) return response;
