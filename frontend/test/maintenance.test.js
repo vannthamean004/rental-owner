@@ -112,7 +112,12 @@ describe('maintenance view', () => {
       );
       expect(host.textContent).toContain('Thida Mean');
     });
-    expect(host.querySelector('.maintenance-summary')).toBeNull();
+    expect(host.querySelectorAll('.maintenance-summary__card'))
+      .toHaveLength(4);
+    expect(host.querySelector('.maintenance-summary').textContent)
+      .toContain('Open Requests');
+    expect(host.querySelector('.maintenance-summary').textContent)
+      .toContain('Total Cost');
     expect(host.querySelector('.maintenance-list-header h2')
       .textContent).toContain('Maintenance Requests');
     expect(host.querySelector('.maintenance-table')).not.toBeNull();

@@ -397,6 +397,60 @@ onUnmounted(() => {
     </p>
 
     <template v-else>
+      <section class="maintenance-summary" aria-label="Maintenance summary">
+        <article class="maintenance-summary__card is-open">
+          <div class="maintenance-summary__copy">
+            <span>Open Requests</span>
+            <strong>{{ summary.open }}</strong>
+            <small>{{ summary.open }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M14.7 6.3a5 5 0 0 0-6.5 6.5L3.5 17.5a2.1 2.1 0 1 0 3 3l4.7-4.7a5 5 0 0 0 6.5-6.5l-3.5 3.5-3-3 3.5-3.5Z" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-progress">
+          <div class="maintenance-summary__copy">
+            <span>In Progress</span>
+            <strong>{{ summary.inProgress }}</strong>
+            <small>{{ summary.inProgress }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7" />
+              <path d="M10.5 6.5v4l2.7 1.8M16 16l2 2 3.5-4" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-resolved">
+          <div class="maintenance-summary__copy">
+            <span>Resolved</span>
+            <strong>{{ summary.resolved }}</strong>
+            <small>{{ summary.resolved }} Requests</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m8 12 2.5 2.5L16.5 8" />
+            </svg>
+          </span>
+        </article>
+        <article class="maintenance-summary__card is-cost">
+          <div class="maintenance-summary__copy">
+            <span>Total Cost</span>
+            <strong>{{ formatCurrency(summary.totalCost) }}</strong>
+            <small>Total maintenance expenses</small>
+          </div>
+          <span class="maintenance-summary__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="6" width="18" height="14" rx="2" />
+              <path d="M3 9h18M16 14h2M7 6V4h12v2" />
+            </svg>
+          </span>
+        </article>
+      </section>
+
       <section class="maintenance-table-card">
         <header class="maintenance-list-header">
           <h2>
