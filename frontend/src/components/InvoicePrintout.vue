@@ -292,9 +292,11 @@ const invoiceDate = computed(() =>
     inset: 0;
     display: block;
     width: 100%;
+    box-sizing: border-box;
     color: #161616;
     font-family: Arial, "Noto Sans Khmer", sans-serif;
     font-size: 10pt;
+    line-height: 1.35;
   }
 
   .invoice-printout__header {
@@ -304,6 +306,7 @@ const invoiceDate = computed(() =>
     justify-content: space-between;
     gap: 28px;
     margin-bottom: 12px;
+    break-inside: avoid;
   }
 
   .invoice-printout__header h1 {
@@ -311,6 +314,7 @@ const invoiceDate = computed(() =>
     color: #278457;
     font-size: 19pt;
     font-weight: 700;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
 
@@ -320,13 +324,13 @@ const invoiceDate = computed(() =>
   }
 
   .invoice-printout__identity {
-    width: 47%;
+    width: 44%;
     margin: 0;
   }
 
   .invoice-printout__identity div {
     display: grid;
-    grid-template-columns: 28% 1fr;
+    grid-template-columns: 31% minmax(0, 1fr);
     min-height: 52px;
     margin-bottom: 8px;
   }
@@ -339,8 +343,12 @@ const invoiceDate = computed(() =>
   }
 
   .invoice-printout__identity dd {
+    display: flex;
+    min-width: 0;
+    align-items: center;
     background: #dce8ca;
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
   .invoice-printout__identity div:last-child dd {
@@ -352,6 +360,7 @@ const invoiceDate = computed(() =>
     width: 51%;
     flex-direction: column;
     margin-bottom: 22px;
+    break-inside: avoid;
   }
 
   .invoice-printout__summary-row {
@@ -385,10 +394,12 @@ const invoiceDate = computed(() =>
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
+    break-inside: avoid;
   }
 
   .invoice-printout__table th,
   .invoice-printout__table td {
+    box-sizing: border-box;
     height: 42px;
     padding: 7px;
     border: 1px solid #222;
@@ -397,6 +408,7 @@ const invoiceDate = computed(() =>
 
   .invoice-printout__table th {
     height: 50px;
+    background: #f5f6f4;
     text-align: center;
   }
 
@@ -440,9 +452,10 @@ const invoiceDate = computed(() =>
   .invoice-printout__post-table {
     display: grid;
     min-height: 180px;
-    grid-template-columns: minmax(0, 1fr) 150px;
+    grid-template-columns: minmax(0, 1fr) 130px;
     gap: 12px;
     padding-top: 10px;
+    break-inside: avoid;
   }
 
   .invoice-printout__post-table-left {
@@ -471,7 +484,7 @@ const invoiceDate = computed(() =>
 
   .invoice-printout__qr {
     display: flex;
-    width: 145px;
+    width: 125px;
     align-items: center;
     flex-direction: column;
     gap: 4px;
@@ -481,8 +494,8 @@ const invoiceDate = computed(() =>
 
   .invoice-printout__qr img {
     display: block;
-    width: 132px;
-    height: 132px;
+    width: 100px;
+    height: 100px;
     object-fit: contain;
   }
 
@@ -501,6 +514,7 @@ const invoiceDate = computed(() =>
     padding-top: 8px;
     border-top: 1px solid #777;
     font-size: 8pt;
+    break-inside: avoid;
   }
 
   .invoice-printout__signature {
