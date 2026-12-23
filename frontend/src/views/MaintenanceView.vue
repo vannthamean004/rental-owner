@@ -506,6 +506,17 @@ onUnmounted(() => {
 
         <div v-if="filteredRequests.length" class="maintenance-table-wrap">
           <table class="maintenance-table">
+            <colgroup>
+              <col class="maintenance-col-id">
+              <col class="maintenance-col-tenant">
+              <col class="maintenance-col-unit">
+              <col class="maintenance-col-description">
+              <col class="maintenance-col-date">
+              <col class="maintenance-col-status">
+              <col class="maintenance-col-expense">
+              <col class="maintenance-col-resolution">
+              <col class="maintenance-col-action">
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">ID</th>
@@ -1150,10 +1161,47 @@ onUnmounted(() => {
 .maintenance-table {
   width: 100%;
   min-width: 1120px;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   color: #30394a;
   font-size: 0.7rem;
+}
+
+.maintenance-col-id {
+  width: 4%;
+}
+
+.maintenance-col-tenant {
+  width: 15%;
+}
+
+.maintenance-col-unit {
+  width: 5%;
+}
+
+.maintenance-col-description {
+  width: 13%;
+}
+
+.maintenance-col-date {
+  width: 9%;
+}
+
+.maintenance-col-status {
+  width: 9%;
+}
+
+.maintenance-col-expense {
+  width: 11%;
+}
+
+.maintenance-col-resolution {
+  width: 14%;
+}
+
+.maintenance-col-action {
+  width: 20%;
 }
 
 .maintenance-table th {
@@ -1290,7 +1338,9 @@ onUnmounted(() => {
 }
 
 .maintenance-resolution-input {
-  width: 135px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 135px;
   height: 30px;
   padding: 0 0.45rem;
   border: 1px solid transparent;
@@ -1311,46 +1361,53 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.32rem;
-  min-width: 270px;
+  gap: 0.18rem;
+  min-width: 0;
   white-space: nowrap;
 }
 
-.maintenance-status-select {
-  width: 130px;
+.maintenance-row-actions :deep(.maintenance-status-select) {
+  width: 96px;
+  min-width: 0;
+  flex: 0 0 96px;
 }
 
-.maintenance-status-select .styled-select__trigger {
+.maintenance-row-actions :deep(.maintenance-status-select.styled-select.is-compact) {
+  min-width: 0;
+}
+
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__trigger) {
   display: grid;
-  grid-template-columns: 10px 1fr 14px;
-  min-height: 34px;
-  height: 34px;
+  grid-template-columns: 8px minmax(0, 1fr) 12px;
+  min-height: 32px;
+  height: 32px;
   justify-content: initial;
-  gap: 0.45rem;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
   border: 1px solid #d9dee7;
-  border-radius: 8px;
+  border-radius: 7px;
   background: #fff;
   color: #465164;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
 }
 
-.maintenance-status-select .styled-select__trigger > svg {
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__trigger > svg) {
   margin-left: auto;
 }
 
-.maintenance-status-select .styled-select__trigger > span:not(.styled-select__dot) {
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__trigger > span:not(.styled-select__dot)) {
   min-width: 0;
   text-align: left;
   white-space: nowrap;
 }
 
-.maintenance-status-select .styled-select__menu {
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__menu) {
   width: 210px;
   right: auto;
   left: 0;
 }
 
-.maintenance-status-select .styled-select__option {
+.maintenance-row-actions :deep(.maintenance-status-select .styled-select__option) {
   min-height: 48px;
   font-size: 0.82rem;
 }
@@ -1358,20 +1415,20 @@ onUnmounted(() => {
 .maintenance-save-button,
 .maintenance-view-button {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 32px;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0 0.55rem;
+  gap: 0.25rem;
+  padding: 0 0.35rem;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #fff;
   color: #354052;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
 }
 
 .maintenance-save-button {
-  min-width: 64px;
+  min-width: 46px;
   border-color: #5b5fe8;
   background: #5b5fe8;
   color: #fff;
@@ -1379,7 +1436,7 @@ onUnmounted(() => {
 }
 
 .maintenance-view-button {
-  min-width: 68px;
+  min-width: 54px;
   border-color: #d4dae4;
   background: #fff;
   color: #4a5568;

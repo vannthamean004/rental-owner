@@ -119,7 +119,10 @@ describe('maintenance view', () => {
     expect(host.querySelector('.maintenance-summary').textContent)
       .toContain('Total Cost');
     expect(host.querySelector('.maintenance-list-header')).toBeNull();
-    expect(host.querySelector('.maintenance-table')).not.toBeNull();
+    const table = host.querySelector('.maintenance-table');
+    expect(table).not.toBeNull();
+    expect(table.querySelectorAll('colgroup col')).toHaveLength(9);
+    expect(table.querySelector('col.maintenance-col-action')).not.toBeNull();
     expect(host.querySelector('#maintenance-status-filter'))
       .not.toBeNull();
     expect(host.querySelector('#maintenance-date-filter'))
