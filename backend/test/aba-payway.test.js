@@ -219,7 +219,7 @@ test('ABA Check Transaction accepts a Success status message', async () => {
       async json() {
         return {
           status: {
-            code: 'Success!',
+            code: '6',
             message: 'Success!'
           },
           data: {
@@ -232,7 +232,7 @@ test('ABA Check Transaction accepts a Success status message', async () => {
 
   const response =
     await client.checkTransaction('ABCDEF0123456789ABCD');
-  assert.equal(response.status.code, 'Success!');
+  assert.equal(response.status.code, '6');
   assert.equal(getVerifiedAbaPaymentStatus(response), null);
 });
 

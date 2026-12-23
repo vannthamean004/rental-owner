@@ -310,10 +310,18 @@ async function postJson(url, payload, fetchImplementation, operation) {
     result?.status?.code ??
     result?.code ??
     null;
+  const providerMessage =
+    result?.status?.message ??
+    result?.message ??
+    '';
   const normalizedProviderCode =
     typeof providerCode === 'string'
       ? providerCode.trim().toUpperCase()
       : providerCode;
+  const normalizedProviderMessage =
+    typeof providerMessage === 'string'
+      ? providerMessage.trim().toUpperCase()
+      : '';
   const providerSucceeded =
     normalizedProviderCode === '0' ||
     normalizedProviderCode === 0 ||
@@ -321,12 +329,11 @@ async function postJson(url, payload, fetchImplementation, operation) {
     normalizedProviderCode === 'SUCCESS!' ||
     normalizedProviderCode === 'SUCCEEDED' ||
     normalizedProviderCode === 'APPROVED' ||
-    normalizedProviderCode === 'PAID';
+    normalizedProviderCode === 'PAID' ||
+    normalizedProviderMessage === 'SUCCESS' ||
+    normalizedProviderMessage === 'SUCCESS!' ||
+    normalizedProviderMessage === 'SUCCEEDED';
   if (!response.ok || (providerCode !== null && !providerSucceeded)) {
-    const providerMessage =
-      result?.status?.message ??
-      result?.message ??
-      'PayWay rejected the transaction check';
     const error = new AbaPayWayError(
       'PAYWAY_REQUEST_FAILED',
       `ABA PayWay ${operation} was rejected: ${providerMessage}`,
