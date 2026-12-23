@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import DatePicker from '../components/DatePicker.vue';
 import {
   createLease,
   listLeases,
@@ -147,6 +148,11 @@ function formatMoney(amountInCents) {
 }
 
 async function submit() {
+  if (!form.value.startDate) {
+    errorMessage.value = 'Start date is required';
+    return;
+  }
+
   isSubmitting.value = true;
   errorMessage.value = '';
 
@@ -234,22 +240,19 @@ onMounted(loadData);
         </div>
         <div class="lease-field">
           <label class="form-label" for="lease-start-date">Start date</label>
-          <input
+          <DatePicker
             id="lease-start-date"
             v-model="form.startDate"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Start date"
+          />
         </div>
         <div class="lease-field">
           <label class="form-label" for="lease-end-date">End date (optional)</label>
-          <input
+          <DatePicker
             id="lease-end-date"
             v-model="form.endDate"
-            type="date"
-            class="form-control"
-          >
+            label="End date"
+          />
           <div class="lease-field-help">
             Leave blank if unknown.
           </div>

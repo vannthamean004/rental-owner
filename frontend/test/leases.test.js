@@ -19,6 +19,43 @@ function createLeasesApp() {
   return { app, router };
 }
 
+async function chooseDate(host, fieldId, dateValue) {
+  host.querySelector(`#${fieldId}`).click();
+  await vi.waitFor(() => {
+    expect(host.querySelector('.date-picker__grid')).not.toBeNull();
+  });
+
+  const [targetYear, targetMonth] = dateValue.slice(0, 7).split('-').map(Number);
+  const targetMonthIndex = targetYear * 12 + targetMonth - 1;
+  while (true) {
+    const calendar = host.querySelector('.date-picker__grid');
+    const [year, month] = calendar.dataset.calendarMonth.split('-').map(Number);
+    const monthIndex = year * 12 + month - 1;
+    if (monthIndex === targetMonthIndex) break;
+
+    const direction = targetMonthIndex < monthIndex ? -1 : 1;
+    const nextMonth = new Date(year, month - 1 + direction, 1);
+    const nextMonthValue = [
+      nextMonth.getFullYear(),
+      String(nextMonth.getMonth() + 1).padStart(2, '0')
+    ].join('-');
+    host.querySelector(
+      direction < 0
+        ? '[aria-label="Previous month"]'
+        : '[aria-label="Next month"]'
+    ).click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.date-picker__grid').dataset.calendarMonth)
+        .toBe(nextMonthValue);
+    });
+  }
+
+  await vi.waitFor(() => {
+    expect(host.querySelector(`[data-date="${dateValue}"]`)).not.toBeNull();
+  });
+  host.querySelector(`[data-date="${dateValue}"]`).click();
+}
+
 describe('leases view', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -146,10 +183,8 @@ describe('leases view', () => {
     await router.push('/leases');
     await router.isReady();
 
-    host.querySelector('#lease-start-date').value = '2026-05-01';
-    host.querySelector('#lease-start-date').dispatchEvent(new Event('input'));
-    host.querySelector('#lease-end-date').value = '2026-12-31';
-    host.querySelector('#lease-end-date').dispatchEvent(new Event('input'));
+    await chooseDate(host, 'lease-start-date', '2026-05-01');
+    await chooseDate(host, 'lease-end-date', '2026-12-31');
 
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
@@ -158,6 +193,39 @@ describe('leases view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Lease overlaps');
     });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('requires a start date before saving a lease', async () => {
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([]);
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([
+      { id: 1, fullName: 'Tenant A' }
+    ]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 1, unitNumber: 'A-101' }
+    ]);
+    const createSpy = vi.spyOn(leaseApi, 'createLease');
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createLeasesApp();
+    app.mount(host);
+    await router.push('/leases');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#lease-start-date')).not.toBeNull();
+    });
+    host.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Start date is required');
+    });
+    expect(createSpy).not.toHaveBeenCalled();
 
     app.unmount();
     host.remove();
@@ -192,10 +260,8 @@ describe('leases view', () => {
     await vi.waitFor(() => {
       expect(host.querySelector('#lease-tenant')).not.toBeNull();
     });
-    host.querySelector('#lease-start-date').value = '2026-01-01';
-    host.querySelector('#lease-start-date').dispatchEvent(new Event('input'));
-    host.querySelector('#lease-end-date').value = '2026-12-31';
-    host.querySelector('#lease-end-date').dispatchEvent(new Event('input'));
+    await chooseDate(host, 'lease-start-date', '2026-01-01');
+    await chooseDate(host, 'lease-end-date', '2026-12-31');
     host.querySelector('#lease-monthly-rent').value = '2500.00';
     host.querySelector('#lease-monthly-rent').dispatchEvent(new Event('input'));
     host.querySelector('#lease-deposit').value = '5000.00';
