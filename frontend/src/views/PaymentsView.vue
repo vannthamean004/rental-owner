@@ -28,6 +28,7 @@ const createdPayment = ref(null);
 const selectedQrPayment = ref(null);
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const statusMenuOpen = ref(false);
 const currentPage = ref(1);
 const pageSize = 10;
 let refreshTimer = null;
@@ -120,6 +121,26 @@ const pageEnd = computed(() =>
 watch([searchQuery, statusFilter], () => {
   currentPage.value = 1;
 });
+
+const statusOptions = [
+  { value: 'all', label: 'All', color: '#7256df' },
+  { value: 'pending', label: 'Pending', color: '#d18a16' },
+  { value: 'processing', label: 'Processing', color: '#4f78c9' },
+  { value: 'paid', label: 'Confirmed', color: '#269b78' },
+  { value: 'failed', label: 'Failed', color: '#df5b67' },
+  { value: 'cancelled', label: 'Cancelled', color: '#87909f' },
+  { value: 'refunded', label: 'Refunded', color: '#7256df' }
+];
+
+const selectedStatusOption = computed(() =>
+  statusOptions.find((option) => option.value === statusFilter.value)
+    || statusOptions[0]
+);
+
+function selectStatus(value) {
+  statusFilter.value = value;
+  statusMenuOpen.value = false;
+}
 
 watch(pageCount, (count) => {
   if (currentPage.value > count) currentPage.value = count;
@@ -580,21 +601,64 @@ onUnmounted(() => {
               placeholder="Search reference or invoice..."
             >
           </label>
-          <label class="payments-status-filter">
+          <div class="payments-status-filter">
             <span>Status:</span>
-            <select v-model="statusFilter" aria-label="Filter payments by status">
-              <option value="all">All</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="paid">Confirmed</option>
-              <option value="failed">Failed</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="refunded">Refunded</option>
-            </select>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </label>
+            <div class="payments-status-select">
+              <button
+                type="button"
+                class="payments-status-select__trigger"
+                aria-label="Filter payments by status"
+                aria-haspopup="listbox"
+                :aria-expanded="statusMenuOpen"
+                @click="statusMenuOpen = !statusMenuOpen"
+              >
+                <span
+                  class="payments-status-select__dot"
+                  :style="{ backgroundColor: selectedStatusOption.color }"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ selectedStatusOption.label }}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  :class="{ 'is-open': statusMenuOpen }"
+                >
+                  <path d="m7 10 5 5 5-5" />
+                </svg>
+              </button>
+              <div
+                v-if="statusMenuOpen"
+                class="payments-status-select__menu"
+                role="listbox"
+                aria-label="Payment status"
+              >
+                <button
+                  v-for="option in statusOptions"
+                  :key="option.value"
+                  type="button"
+                  role="option"
+                  :aria-selected="statusFilter === option.value"
+                  class="payments-status-select__option"
+                  :class="{ 'is-selected': statusFilter === option.value }"
+                  @click="selectStatus(option.value)"
+                >
+                  <span
+                    class="payments-status-select__dot"
+                    :style="{ backgroundColor: option.color }"
+                    aria-hidden="true"
+                  ></span>
+                  <span>{{ option.label }}</span>
+                  <svg
+                    v-if="statusFilter === option.value"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 12 4 4 10-10" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1170,24 +1234,96 @@ onUnmounted(() => {
 }
 
 .payments-status-filter select {
-  min-width: 0;
-  appearance: none;
+  display: none;
+}
+
+.payments-status-select {
+  position: relative;
+  min-width: 118px;
+}
+
+.payments-status-select__trigger {
+  display: flex;
+  width: 100%;
+  height: 31px;
+  align-items: center;
+  gap: 0.42rem;
   border: 0;
   outline: 0;
   background: transparent;
   color: #30394a;
   font-size: 0.68rem;
+  text-align: left;
+  cursor: pointer;
 }
 
-.payments-status-filter > svg {
+.payments-status-select__trigger > svg {
   width: 13px;
   height: 13px;
+  margin-left: auto;
   fill: none;
   stroke: #667185;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
-  pointer-events: none;
+  transition: transform 0.16s ease;
+}
+
+.payments-status-select__trigger > svg.is-open {
+  transform: rotate(180deg);
+}
+
+.payments-status-select__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+}
+
+.payments-status-select__menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 9px);
+  right: 0;
+  width: 210px;
+  overflow: hidden;
+  padding: 0.35rem;
+  border: 1px solid #e2e5ec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(55, 64, 85, 0.18);
+}
+
+.payments-status-select__option {
+  display: grid;
+  width: 100%;
+  min-height: 42px;
+  grid-template-columns: 10px 1fr 16px;
+  align-items: center;
+  gap: 0.72rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #30394a;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.payments-status-select__option:hover,
+.payments-status-select__option.is-selected {
+  background: #f6f7fb;
+}
+
+.payments-status-select__option > svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: #7256df;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
 }
 
 .payments-table-wrap {
