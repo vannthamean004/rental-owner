@@ -52,18 +52,30 @@ describe('owner account view', () => {
         .toBe('000 387 094');
     });
     expect(
-      host.querySelector('.owner-currency-flag[aria-label="United States flag"]')
+      host.querySelector('.currency-flag[aria-label="United States flag"]')
     ).not.toBeNull();
-    const currencySelect = host.querySelector('#owner-bank-currency');
-    currencySelect.value = 'KHR';
-    currencySelect.dispatchEvent(new Event('change'));
+    const currencyTrigger = host.querySelector('#owner-bank-currency');
+    currencyTrigger.click();
+    let khrOption;
+    await vi.waitFor(() => {
+      khrOption = [...host.querySelectorAll('.styled-select__option')]
+        .find((option) => option.textContent.includes('KHR (៛)'));
+      expect(khrOption).toBeTruthy();
+    });
+    khrOption.click();
     await vi.waitFor(() => {
       expect(
-        host.querySelector('.owner-currency-flag[aria-label="Cambodia flag"]')
+        host.querySelector('.currency-flag[aria-label="Cambodia flag"]')
       ).not.toBeNull();
     });
-    currencySelect.value = 'USD';
-    currencySelect.dispatchEvent(new Event('change'));
+    currencyTrigger.click();
+    let usdOption;
+    await vi.waitFor(() => {
+      usdOption = [...host.querySelectorAll('.styled-select__option')]
+        .find((option) => option.textContent.includes('USD ($)'));
+      expect(usdOption).toBeTruthy();
+    });
+    usdOption.click();
     host.querySelector('#owner-bank-account-number').value = '000 987 654';
     host.querySelector('#owner-bank-account-number').dispatchEvent(
       new Event('input')

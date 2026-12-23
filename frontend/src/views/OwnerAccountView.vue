@@ -1,6 +1,8 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
+import CurrencyFlag from '../components/CurrencyFlag.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import { getCurrentOwner } from '../services/auth-api.js';
 import {
   updateOwnerBankDetails,
@@ -13,6 +15,10 @@ const form = ref({
   bankAccountNumber: '',
   bankCurrency: 'USD'
 });
+const currencyOptions = [
+  { value: 'USD', label: 'USD ($)' },
+  { value: 'KHR', label: 'KHR (៛)' }
+];
 const isLoading = ref(true);
 const isSaving = ref(false);
 const errorMessage = ref('');
@@ -228,49 +234,26 @@ onMounted(loadAccount);
             </div>
             <div class="owner-account-field">
               <label class="form-label" for="owner-bank-currency">Account currency</label>
-              <div class="owner-currency-select">
-                <svg
-                  v-if="form.bankCurrency === 'KHR'"
-                  class="owner-currency-flag"
-                  viewBox="0 0 24 16"
-                  role="img"
-                  aria-label="Cambodia flag"
-                >
-                  <rect width="24" height="3.5" fill="#032ea1" />
-                  <rect y="3.5" width="24" height="9" fill="#e00025" />
-                  <rect y="12.5" width="24" height="3.5" fill="#032ea1" />
-                  <path
-                    d="M8.2 10.1h7.6l-.8-1.2v-1h-1.2L12 5.2l-1.8 2.7H9v1l-.8 1.2Zm1.1 1.1v.8h5.4v-.8M7.4 12.8h9.2"
-                    fill="#fff"
-                  />
-                </svg>
-                <svg
-                  v-else
-                  class="owner-currency-flag"
-                  viewBox="0 0 24 16"
-                  role="img"
-                  aria-label="United States flag"
-                >
-                  <rect width="24" height="16" fill="#fff" />
-                  <path
-                    fill="#b22234"
-                    d="M0 0h24v1.23H0zm0 2.46h24v1.23H0zm0 2.46h24v1.23H0zm0 2.46h24v1.23H0zm0 2.46h24v1.23H0zm0 2.46h24v1.23H0zm0 2.46h24V16H0z"
-                  />
-                  <rect width="10.4" height="8.62" fill="#3c3b6e" />
-                  <path
-                    fill="#fff"
-                    d="M1 1h.65v.65H1zm2 0h.65v.65H3zm2 0h.65v.65H5zm2 0h.65v.65H7zm-5 1.7h.65v.65H2zm2 0h.65v.65H4zm2 0h.65v.65H6zm2 0h.65v.65H8zM1 4.4h.65v.65H1zm2 0h.65v.65H3zm2 0h.65v.65H5zm2 0h.65v.65H7zM2 6.1h.65v.65H2zm2 0h.65v.65H4zm2 0h.65v.65H6zm2 0h.65v.65H8z"
-                  />
-                </svg>
-                <select
-                  id="owner-bank-currency"
-                  v-model="form.bankCurrency"
-                  class="form-select owner-currency-select__control"
-                >
-                  <option value="USD">USD</option>
-                  <option value="KHR">KHR</option>
-                </select>
-              </div>
+              <StyledSelect
+                id="owner-bank-currency"
+                v-model="form.bankCurrency"
+                class="owner-account-currency"
+                label="Account currency"
+                :options="currencyOptions"
+              >
+                <template #selected="{ option }">
+                  <span class="owner-account-currency__value">
+                    <CurrencyFlag :currency="option?.value || 'USD'" />
+                    <span>{{ option?.label }}</span>
+                  </span>
+                </template>
+                <template #option="{ option }">
+                  <span class="owner-account-currency__value">
+                    <CurrencyFlag :currency="option.value" />
+                    <span>{{ option.label }}</span>
+                  </span>
+                </template>
+              </StyledSelect>
             </div>
             <div class="owner-account-field">
               <label class="form-label" for="owner-bank-account-name">Account name</label>
@@ -516,26 +499,44 @@ onMounted(loadAccount);
   gap: 0.5rem;
 }
 
-.owner-currency-select {
-  position: relative;
+.owner-account-currency__value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  color: #252e43;
+  font-size: 0.95rem;
+  font-weight: 500;
 }
 
-.owner-currency-flag {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  z-index: 1;
-  width: 21px;
-  height: 14px;
-  overflow: hidden;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(32, 40, 58, 0.12);
-  transform: translateY(-50%);
-  pointer-events: none;
+.owner-account-currency :deep(.styled-select__trigger) {
+  min-height: 48px;
+  padding: 0.65rem 0.8rem;
+  border-color: #dce1e9;
+  border-radius: 9px;
+  font-size: 0.95rem;
 }
 
-.owner-currency-select__control {
-  padding-left: 2.4rem;
+.owner-account-currency :deep(.styled-select.is-open .styled-select__trigger),
+.owner-account-currency :deep(.styled-select__trigger:focus-visible) {
+  border-color: #7256df;
+}
+
+.owner-account-currency :deep(.styled-select__menu) {
+  top: calc(100% + 8px);
+  padding: 0.45rem;
+  border-radius: 13px;
+}
+
+.owner-account-currency :deep(.styled-select__option) {
+  min-height: 48px;
+  padding: 0.6rem 0.7rem;
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+
+.owner-account-currency :deep(.styled-select__option.is-selected) {
+  background: #f3f0ff;
 }
 
 .owner-upload-tile {
@@ -657,6 +658,5 @@ onMounted(loadAccount);
     align-items: stretch;
     flex-direction: column;
   }
-
 }
 </style>

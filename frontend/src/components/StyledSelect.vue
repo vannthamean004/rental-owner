@@ -101,6 +101,7 @@ onBeforeUnmount(() => {
       class="styled-select__trigger"
       aria-haspopup="listbox"
       :aria-expanded="open"
+      :aria-label="label || placeholder"
       :disabled="disabled"
       @click="toggle"
     >
@@ -110,9 +111,11 @@ onBeforeUnmount(() => {
         :style="{ backgroundColor: selectedOption.color }"
         aria-hidden="true"
       ></span>
-      <span :class="{ 'is-placeholder': !selectedOption }">
-        {{ prefix }}{{ selectedOption?.label || placeholder }}
-      </span>
+      <slot name="selected" :option="selectedOption">
+        <span :class="{ 'is-placeholder': !selectedOption }">
+          {{ prefix }}{{ selectedOption?.label || placeholder }}
+        </span>
+      </slot>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="m7 10 5 5 5-5" />
       </svg>
@@ -144,7 +147,13 @@ onBeforeUnmount(() => {
           :style="{ backgroundColor: option.color }"
           aria-hidden="true"
         ></span>
-        <span>{{ option.label }}</span>
+        <slot
+          name="option"
+          :option="option"
+          :selected="String(option.value) === String(modelValue)"
+        >
+          <span>{{ option.label }}</span>
+        </slot>
         <svg
           v-if="String(option.value) === String(modelValue)"
           viewBox="0 0 24 24"
