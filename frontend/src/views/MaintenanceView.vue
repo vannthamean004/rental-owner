@@ -1295,25 +1295,25 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.45rem;
-  min-width: 360px;
+  gap: 0.32rem;
+  min-width: 270px;
   white-space: nowrap;
 }
 
 .maintenance-status-select {
-  width: 238px;
+  width: 130px;
 }
 
 .maintenance-status-select .styled-select__trigger {
-  min-height: 44px;
-  height: 44px;
+  min-height: 34px;
+  height: 34px;
   justify-content: flex-start;
   gap: 0.55rem;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #fff;
   color: #465164;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
 }
 
 .maintenance-status-select .styled-select__trigger > svg {
@@ -1321,7 +1321,7 @@ onUnmounted(() => {
 }
 
 .maintenance-status-select .styled-select__menu {
-  width: 310px;
+  width: 210px;
   right: auto;
   left: 0;
 }
@@ -1334,20 +1334,20 @@ onUnmounted(() => {
 .maintenance-save-button,
 .maintenance-view-button {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 34px;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0 0.85rem;
+  padding: 0 0.55rem;
   border: 1px solid #d9dee7;
   border-radius: 8px;
   background: #fff;
   color: #354052;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
 }
 
 .maintenance-save-button {
-  min-width: 92px;
+  min-width: 64px;
   border-color: #5b5fe8;
   background: #5b5fe8;
   color: #fff;
@@ -1355,7 +1355,7 @@ onUnmounted(() => {
 }
 
 .maintenance-view-button {
-  min-width: 94px;
+  min-width: 68px;
   border-color: #d4dae4;
   background: #fff;
   color: #4a5568;
