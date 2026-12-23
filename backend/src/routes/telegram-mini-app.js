@@ -57,6 +57,7 @@ export function createTelegramMiniAppRouter({
   pool,
   chatMessageRepository,
   maintenanceRequestRepository,
+  maintenanceNotificationRepository,
   paymentRepository,
   abaPayWayClient,
   paymentTransitionService,
@@ -536,6 +537,13 @@ export function createTelegramMiniAppRouter({
         tenantId,
         { description: req.body.description }
       );
+      if (maintenanceNotificationRepository) {
+        await maintenanceNotificationRepository.queue({
+          maintenanceRequestId: request.id,
+          tenantId,
+          payload: `Maintenance request ${request.id} created by tenant`
+        });
+      }
       return res.status(201).json({
         success: true,
         data: {

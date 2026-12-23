@@ -333,6 +333,7 @@ test('Mini App rejects invalid authorization and unlinked Telegram users', async
 test('Mini App can create maintenance requests for the linked tenant only', async () => {
   const pool = miniAppPool();
   let createdTenantId;
+  let queuedNotification;
   const app = createApp({
     telegramLinkRepository: {},
     telegramBotToken: botToken,
@@ -348,6 +349,12 @@ test('Mini App can create maintenance requests for the linked tenant only', asyn
           createdAt: '2026-12-16'
         };
       }
+    },
+    maintenanceNotificationRepository: {
+      async queue(input) {
+        queuedNotification = input;
+        return input;
+      }
     }
   });
   const response = await request(app)
@@ -360,6 +367,8 @@ test('Mini App can create maintenance requests for the linked tenant only', asyn
   assert.equal(response.status, 201);
   assert.equal(createdTenantId, 7);
   assert.equal(response.body.data.request.id, 41);
+  assert.equal(queuedNotification.maintenanceRequestId, 41);
+  assert.equal(queuedNotification.tenantId, 7);
 });
 
 test('Mini App creates a QR only for an unpaid invoice belonging to the linked tenant', async (t) => {

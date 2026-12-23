@@ -200,6 +200,7 @@ export function createApp({
         pool,
         chatMessageRepository,
         maintenanceRequestRepository,
+        maintenanceNotificationRepository,
         paymentRepository,
         abaPayWayClient: resolvedAbaPayWayClient,
         paymentTransitionService
@@ -226,6 +227,7 @@ export function createApp({
         pool,
         webhookSecret: telegramWebhookSecret,
         maintenanceRequestRepository,
+        maintenanceNotificationRepository,
         paymentRepository,
         abaPayWayClient: resolvedAbaPayWayClient,
         botToken: telegramBotToken,

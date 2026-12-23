@@ -47,6 +47,7 @@ export function createTelegramWebhookRouter({
   pool,
   webhookSecret,
   maintenanceRequestRepository,
+  maintenanceNotificationRepository,
   paymentRepository,
   abaPayWayClient,
   botToken,
@@ -383,6 +384,13 @@ export function createTelegramWebhookRouter({
                 imageUrl
               }
             );
+          if (maintenanceNotificationRepository) {
+            await maintenanceNotificationRepository.queue({
+              maintenanceRequestId: request.id,
+              tenantId: Number(linkRows[0].tenant_id),
+              payload: `Maintenance request ${request.id} created by tenant`
+            });
+          }
           return res.status(201).json({
             success: true,
             data: {

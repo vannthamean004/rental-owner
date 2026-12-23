@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import {
   createMaintenanceRequest,
@@ -29,6 +29,7 @@ const tenants = ref([]);
 const units = ref([]);
 const activeLeases = ref([]);
 const createForm = ref({ tenantId: '', description: '' });
+let refreshTimer = null;
 
 const transitions = {
   open: ['assigned', 'in_progress', 'cancelled'],
@@ -287,7 +288,20 @@ function closeCreateModal() {
   if (!isSubmitting.value) showCreateModal.value = false;
 }
 
-onMounted(() => loadData());
+onMounted(() => {
+  void loadData();
+  refreshTimer = window.setInterval(
+    () => void loadData({ quiet: true }),
+    5000
+  );
+});
+
+onUnmounted(() => {
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+});
 </script>
 
 <template>
