@@ -208,6 +208,34 @@ test('ABA Check Transaction rejection exposes provider code and message', async 
   );
 });
 
+test('ABA Check Transaction accepts a Success status message', async () => {
+  const client = createAbaPayWayClient({
+    merchantId: 'merchant-123',
+    apiKey: 'sandbox-secret',
+    callbackUrl: 'https://example.com/payments/callback',
+    fetchImplementation: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          status: {
+            code: 'Success!',
+            message: 'Success!'
+          },
+          data: {
+            payment_status: 'PENDING'
+          }
+        };
+      }
+    })
+  });
+
+  const response =
+    await client.checkTransaction('ABCDEF0123456789ABCD');
+  assert.equal(response.status.code, 'Success!');
+  assert.equal(getVerifiedAbaPaymentStatus(response), null);
+});
+
 test('pending ABA payment reconciles with approved Check Transaction', async () => {
   let checkedReference = null;
   let transitionPayload = null;

@@ -306,11 +306,23 @@ async function postJson(url, payload, fetchImplementation, operation) {
       error
     );
   }
-  if (!response.ok || result?.status?.code !== '0') {
-    const providerCode =
-      result?.status?.code ??
-      result?.code ??
-      response.status;
+  const providerCode =
+    result?.status?.code ??
+    result?.code ??
+    null;
+  const normalizedProviderCode =
+    typeof providerCode === 'string'
+      ? providerCode.trim().toUpperCase()
+      : providerCode;
+  const providerSucceeded =
+    normalizedProviderCode === '0' ||
+    normalizedProviderCode === 0 ||
+    normalizedProviderCode === 'SUCCESS' ||
+    normalizedProviderCode === 'SUCCESS!' ||
+    normalizedProviderCode === 'SUCCEEDED' ||
+    normalizedProviderCode === 'APPROVED' ||
+    normalizedProviderCode === 'PAID';
+  if (!response.ok || (providerCode !== null && !providerSucceeded)) {
     const providerMessage =
       result?.status?.message ??
       result?.message ??
@@ -484,7 +496,11 @@ export async function reconcilePendingAbaPayments({
 export function getVerifiedAbaPaymentStatus(response) {
   const status =
     response?.data?.payment_status ??
-    response?.data?.payment_status_code;
+    response?.data?.payment_status_code ??
+    response?.payment_status ??
+    response?.payment_status_code ??
+    response?.status?.payment_status ??
+    response?.status?.payment_status_code;
   const normalizedStatus =
     typeof status === 'string' ? status.toUpperCase() : status;
   if (
