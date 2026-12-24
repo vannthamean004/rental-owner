@@ -105,6 +105,26 @@ describe('properties view', () => {
       expect(host.textContent).not.toContain('Family House');
     });
 
+    host.querySelector('.property-search input').value = '';
+    host.querySelector('.property-search input').dispatchEvent(
+      new Event('input')
+    );
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('2 properties found');
+    });
+    host.querySelector('[aria-label="Filter properties by status"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('1 property found');
+      expect(host.textContent).toContain('Riverside');
+      expect(host.textContent).not.toContain('Family House');
+    });
+
     app.unmount();
     host.remove();
   });
@@ -194,8 +214,13 @@ describe('properties view', () => {
     host.querySelector('button.btn-outline-primary').click();
     host.querySelector('#property-name').value = 'Updated House';
     host.querySelector('#property-name').dispatchEvent(new Event('input'));
-    host.querySelector('#property-status').value = 'inactive';
-    host.querySelector('#property-status').dispatchEvent(new Event('change'));
+    host.querySelector('#property-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );

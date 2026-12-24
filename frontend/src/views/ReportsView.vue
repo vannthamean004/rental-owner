@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
+import DatePicker from '../components/DatePicker.vue';
 import {
   getDashboard,
   getIncomeReport,
@@ -371,23 +372,21 @@ onMounted(loadOverview);
       <div class="row g-3 align-items-end">
         <div class="col-md-5">
           <label class="form-label" for="income-start">Start date</label>
-          <input
+          <DatePicker
             id="income-start"
             v-model="startDate"
-            type="date"
-            class="form-control"
-            @input="clearGeneratedReport"
-          >
+            label="Start date"
+            @update:model-value="clearGeneratedReport"
+          />
         </div>
         <div class="col-md-5">
           <label class="form-label" for="income-end">End date</label>
-          <input
+          <DatePicker
             id="income-end"
             v-model="endDate"
-            type="date"
-            class="form-control"
-            @input="clearGeneratedReport"
-          >
+            label="End date"
+            @update:model-value="clearGeneratedReport"
+          />
         </div>
         <div class="col-md-2">
           <button
@@ -737,7 +736,18 @@ onMounted(loadOverview);
 }
 
 .income-report-card {
+  overflow: visible;
   margin-top: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.income-report-card :deep(.date-picker__trigger) {
+  min-height: 48px;
+}
+
+.income-report-card :deep(.date-picker__popover) {
+  z-index: 80;
 }
 
 .report-date-presets {

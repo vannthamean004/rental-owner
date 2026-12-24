@@ -3,6 +3,9 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import InvoicePrintout from '../components/InvoicePrintout.vue';
+import StyledSelect from '../components/StyledSelect.vue';
+import DatePicker from '../components/DatePicker.vue';
+import CurrencyFlag from '../components/CurrencyFlag.vue';
 import {
   createInvoice,
   listInvoices
@@ -29,6 +32,40 @@ const errorMessage = ref('');
 const printout = ref(null);
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const invoiceStatusFilterOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  { value: 'pending', label: 'Pending', color: '#e9a11b' },
+  { value: 'paid', label: 'Paid', color: '#20ad82' },
+  { value: 'overdue', label: 'Overdue', color: '#e45459' },
+  { value: 'cancelled', label: 'Cancelled', color: '#98a3b3' }
+];
+const invoiceStatusOptions = invoiceStatusFilterOptions.filter(
+  (option) => option.value !== 'all'
+);
+const leaseOptions = computed(() =>
+  leases.value.map((lease) => ({
+    value: lease.id,
+    label: `Lease ${lease.id} - Unit ${lease.unitId}`
+  }))
+);
+const billingPeriodOptions = computed(() =>
+  billingPeriods.value.map((period) => ({
+    value: period.id,
+    label: formatBillingPeriod(period.id)
+  }))
+);
+const currencyOptions = [
+  {
+    value: 'USD',
+    label: 'USD ($)',
+    description: 'United States Dollar'
+  },
+  {
+    value: 'KHR',
+    label: 'KHR (៛)',
+    description: 'Cambodian Riel'
+  }
+];
 const form = ref({
   leaseId: '',
   billingPeriodId: '',
@@ -300,51 +337,51 @@ async function printInvoice(invoice) {
       <div class="invoice-form-grid">
         <div class="invoice-field">
           <label class="form-label" for="invoice-lease">Lease</label>
-          <select
+          <StyledSelect
             id="invoice-lease"
             v-model="form.leaseId"
-            class="form-select"
-            required
-          >
-            <option value="" disabled>Select lease</option>
-            <option
-              v-for="lease in leases"
-              :key="lease.id"
-              :value="lease.id"
-            >
-              Lease {{ lease.id }} - Unit {{ lease.unitId }}
-            </option>
-          </select>
+            class="invoice-form-select"
+            label="Lease"
+            placeholder="Select lease"
+            :options="leaseOptions"
+          />
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-period">Billing period</label>
-          <select
+          <StyledSelect
             id="invoice-period"
             v-model="form.billingPeriodId"
-            class="form-select"
-            required
-          >
-            <option value="" disabled>Select period</option>
-            <option
-              v-for="period in billingPeriods"
-              :key="period.id"
-              :value="period.id"
-            >
-              {{ formatBillingPeriod(period.id) }}
-            </option>
-          </select>
+            class="invoice-form-select"
+            label="Billing period"
+            placeholder="Select period"
+            :options="billingPeriodOptions"
+          />
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-currency">Currency</label>
-          <select
+          <StyledSelect
             id="invoice-currency"
             v-model="form.currency"
-            class="form-select"
-            required
+            class="invoice-form-select invoice-currency-select"
+            label="Currency"
+            :options="currencyOptions"
           >
-            <option value="USD">USD</option>
-            <option value="KHR">KHR</option>
-          </select>
+            <template #selected="{ option }">
+              <span class="invoice-currency__value">
+                <CurrencyFlag :currency="option?.value || 'USD'" />
+                <span>{{ option?.label || 'USD ($)' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="invoice-currency__option">
+                <CurrencyFlag :currency="option.value" />
+                <span>
+                  <strong>{{ option.label }}</strong>
+                  <small>{{ option.description }}</small>
+                </span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-number">Invoice number</label>
@@ -360,13 +397,11 @@ async function printInvoice(invoice) {
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-due-date">Due date</label>
-          <input
+          <DatePicker
             id="invoice-due-date"
             v-model="form.dueDate"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Due date"
+          />
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-rent">Rent amount ({{ form.currency }})</label>
@@ -430,12 +465,14 @@ async function printInvoice(invoice) {
         </div>
         <div class="invoice-field">
           <label class="form-label" for="invoice-status">Status</label>
-          <select id="invoice-status" v-model="form.status" class="form-select">
-            <option value="pending">Pending</option>
-            <option value="paid">Paid</option>
-            <option value="overdue">Overdue</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          <StyledSelect
+            id="invoice-status"
+            v-model="form.status"
+            class="invoice-form-select"
+            label="Invoice status"
+            :options="invoiceStatusOptions"
+            dots
+          />
         </div>
       </div>
 
@@ -470,19 +507,32 @@ async function printInvoice(invoice) {
               placeholder="Search invoice number..."
             >
           </label>
-          <label class="invoice-status-filter">
-            <svg aria-hidden="true" viewBox="0 0 20 20">
-              <path d="M3 4h14l-5.5 6.3v4.2l-3 1.5v-5.7L3 4Z" />
-            </svg>
-            <span class="visually-hidden">Filter by status</span>
-            <select v-model="statusFilter">
-              <option value="all">Status: All</option>
-              <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
-              <option value="overdue">Overdue</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
+          <StyledSelect
+            id="invoice-status-filter"
+            v-model="statusFilter"
+            class="invoice-status-filter"
+            label="Filter by status"
+            :options="invoiceStatusFilterOptions"
+          >
+            <template #selected="{ option }">
+              <span class="invoice-status-filter__selected">
+                <svg aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M3 4h14l-5.5 6.3v4.2l-3 1.5v-5.7L3 4Z" />
+                </svg>
+                <span>Status: {{ option?.label || 'All' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="invoice-status-filter__option">
+                <span
+                  class="invoice-status-filter__dot"
+                  :style="{ backgroundColor: option.color }"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
       </div>
       <div v-if="filteredInvoices.length" class="table-responsive invoice-table-wrap">
@@ -570,7 +620,10 @@ async function printInvoice(invoice) {
 .invoice-form-card {
   gap: 0;
   margin-bottom: 1rem;
+  overflow: visible;
   padding: var(--workspace-card-inset) !important;
+  position: relative;
+  z-index: 2;
 }
 
 .invoice-section-title {
@@ -606,6 +659,73 @@ async function printInvoice(invoice) {
   border-color: #dce1e9;
   border-radius: 7px;
   font-size: 0.78rem;
+}
+
+.invoice-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.invoice-form-select :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.invoice-form-select :deep(.styled-select__option.is-selected) {
+  background: #eef0ff;
+  color: #5646b8;
+}
+
+.invoice-field :deep(.date-picker__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.invoice-field :deep(.date-picker__trigger > svg) {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+
+.invoice-field :deep(.date-picker__popover) {
+  right: auto;
+  left: 0;
+}
+
+.invoice-currency__value,
+.invoice-currency__option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+}
+
+.invoice-currency__option > span:last-child {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.invoice-currency__option strong {
+  color: #30394a;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.invoice-currency__option small {
+  color: #858da0;
+  font-size: 0.64rem;
+}
+
+.invoice-currency-select :deep(.currency-flag) {
+  width: 24px;
+  height: 16px;
+  flex-basis: 24px;
 }
 
 .invoice-field .input-group-text {
@@ -646,7 +766,9 @@ async function printInvoice(invoice) {
 }
 
 .invoice-list-card {
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 1;
 }
 
 .invoice-list-heading {
@@ -663,8 +785,7 @@ async function printInvoice(invoice) {
   gap: 0.55rem;
 }
 
-.invoice-search,
-.invoice-status-filter {
+.invoice-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -678,7 +799,7 @@ async function printInvoice(invoice) {
 }
 
 .invoice-search svg,
-.invoice-status-filter svg,
+.invoice-status-filter__selected > svg,
 .invoice-print-button svg {
   width: 14px;
   height: 14px;
@@ -691,14 +812,18 @@ async function printInvoice(invoice) {
 }
 
 .invoice-search input,
-.invoice-status-filter select {
+.invoice-status-filter :deep(.styled-select__trigger) {
   width: 100%;
   min-width: 0;
-  border: 0;
+  min-height: 36px;
   outline: 0;
   color: #354056;
   background: transparent;
   font-size: 0.75rem;
+}
+
+.invoice-search input {
+  border: 0;
 }
 
 .invoice-search {
@@ -706,7 +831,39 @@ async function printInvoice(invoice) {
 }
 
 .invoice-status-filter {
-  width: 120px;
+  width: 180px;
+}
+
+.invoice-status-filter :deep(.styled-select__trigger) {
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+}
+
+.invoice-status-filter__selected {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.invoice-status-filter__selected > svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.invoice-status-filter__option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.invoice-status-filter__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .invoice-table-wrap {
@@ -812,6 +969,11 @@ async function printInvoice(invoice) {
   }
 
   .invoice-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .invoice-status-filter {
     flex: 1;
     width: auto;
   }

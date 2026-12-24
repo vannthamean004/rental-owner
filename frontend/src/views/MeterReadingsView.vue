@@ -1,15 +1,19 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
+import StyledSelect from '../components/StyledSelect.vue';
+import DatePicker from '../components/DatePicker.vue';
 import {
   createMeterReading,
   listMeterReadings,
   updateMeterReading
 } from '../services/meter-reading-api.js';
+import { listBuildings } from '../services/building-api.js';
 import { listUnits } from '../services/unit-api.js';
 
 const meterReadings = ref([]);
 const units = ref([]);
+const buildings = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
@@ -17,6 +21,35 @@ const editingId = ref(null);
 const searchQuery = ref('');
 const utilityFilter = ref('all');
 const unitFilter = ref('all');
+const utilityOptions = [
+  { value: 'water', label: 'Water', icon: '💧' },
+  { value: 'electricity', label: 'Electricity', icon: '⚡' }
+];
+const utilityFilterOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...utilityOptions
+];
+const unitOptions = computed(() =>
+  units.value.map((unit) => {
+    const building = buildings.value.find(
+      (item) => String(item.id) === String(unit.buildingId)
+    );
+    return {
+      value: unit.id,
+      label: building
+        ? `${unit.unitNumber} - ${building.name}`
+        : unit.unitNumber,
+      icon: '🏢'
+    };
+  })
+);
+const unitFilterOptions = computed(() => [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...unitOptions.value.map((option) => ({
+    ...option,
+    value: String(option.value)
+  }))
+]);
 const form = ref({
   unitId: '',
   utilityType: 'water',
@@ -72,12 +105,14 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [readingList, unitList] = await Promise.all([
+    const [readingList, unitList, buildingList] = await Promise.all([
       listMeterReadings(),
-      listUnits()
+      listUnits(),
+      listBuildings()
     ]);
     meterReadings.value = readingList;
     units.value = unitList;
+    buildings.value = buildingList;
     if (!form.value.unitId && unitList.length) {
       form.value.unitId = unitList[0].id;
     }
@@ -201,52 +236,66 @@ function utilityLabel(utilityType) {
       <div class="meter-form-grid">
         <div class="meter-field">
           <label class="form-label" for="meter-unit">Unit</label>
-          <select
+          <StyledSelect
             id="meter-unit"
             v-model="form.unitId"
-            class="form-select"
-            required
+            class="meter-form-select"
+            label="Unit"
+            placeholder="Select unit"
+            :options="unitOptions"
           >
-            <option value="" disabled>Select unit</option>
-            <option
-              v-for="unit in units"
-              :key="unit.id"
-              :value="unit.id"
-            >
-              {{ unit.unitNumber }}
-            </option>
-          </select>
+            <template #selected="{ option }">
+              <span class="meter-option-value">
+                <span aria-hidden="true">{{ option?.icon || '🏢' }}</span>
+                <span>{{ option?.label || 'Select unit' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="meter-option-value">
+                <span aria-hidden="true">{{ option.icon }}</span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-utility">Utility</label>
-          <select
+          <StyledSelect
             id="meter-utility"
             v-model="form.utilityType"
-            class="form-select"
+            class="meter-form-select"
+            label="Utility"
+            :options="utilityOptions"
           >
-            <option value="water">Water</option>
-            <option value="electricity">Electricity</option>
-          </select>
+            <template #selected="{ option }">
+              <span class="meter-option-value">
+                <span aria-hidden="true">{{ option?.icon }}</span>
+                <span>{{ option?.label }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="meter-option-value">
+                <span aria-hidden="true">{{ option.icon }}</span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-period-start">Period start</label>
-          <input
+          <DatePicker
             id="meter-period-start"
             v-model="form.periodStart"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Period start"
+          />
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-period-end">Period end</label>
-          <input
+          <DatePicker
             id="meter-period-end"
             v-model="form.periodEnd"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Period end"
+          />
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-previous">Previous reading</label>
@@ -336,27 +385,52 @@ function utilityLabel(utilityType) {
               placeholder="Search unit..."
             >
           </label>
-          <label class="meter-filter">
-            <span class="visually-hidden">Filter by utility</span>
-            <select v-model="utilityFilter">
-              <option value="all">Utility: All</option>
-              <option value="water">Water</option>
-              <option value="electricity">Electricity</option>
-            </select>
-          </label>
-          <label class="meter-filter">
-            <span class="visually-hidden">Filter by unit</span>
-            <select v-model="unitFilter">
-              <option value="all">Unit: All</option>
-              <option
-                v-for="unit in units"
-                :key="unit.id"
-                :value="String(unit.id)"
-              >
-                {{ unitLabel(unit.id) }}
-              </option>
-            </select>
-          </label>
+          <StyledSelect
+            id="meter-utility-filter"
+            v-model="utilityFilter"
+            class="meter-filter meter-utility-filter"
+            label="Filter by utility"
+            :options="utilityFilterOptions"
+          >
+            <template #selected="{ option }">
+              <span>Utility: {{ option?.label || 'All' }}</span>
+            </template>
+            <template #option="{ option }">
+              <span class="meter-filter-option">
+                <span
+                  v-if="option.color"
+                  class="meter-filter-dot"
+                  :style="{ backgroundColor: option.color }"
+                  aria-hidden="true"
+                ></span>
+                <span v-else aria-hidden="true">{{ option.icon }}</span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
+          <StyledSelect
+            id="meter-unit-filter"
+            v-model="unitFilter"
+            class="meter-filter meter-unit-filter"
+            label="Filter by unit"
+            :options="unitFilterOptions"
+          >
+            <template #selected="{ option }">
+              <span>Unit: {{ option?.label || 'All' }}</span>
+            </template>
+            <template #option="{ option }">
+              <span class="meter-filter-option">
+                <span
+                  v-if="option.color"
+                  class="meter-filter-dot"
+                  :style="{ backgroundColor: option.color }"
+                  aria-hidden="true"
+                ></span>
+                <span v-else aria-hidden="true">{{ option.icon }}</span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
       </div>
 
@@ -444,7 +518,10 @@ function utilityLabel(utilityType) {
 .meter-form-card {
   gap: 0;
   margin-bottom: 1rem;
+  overflow: visible;
   padding: var(--workspace-card-inset) !important;
+  position: relative;
+  z-index: 2;
 }
 
 .meter-section-title {
@@ -480,6 +557,50 @@ function utilityLabel(utilityType) {
   border-color: #dce1e9;
   border-radius: 7px;
   font-size: 0.78rem;
+}
+
+.meter-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.meter-form-select :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.meter-form-select :deep(.styled-select__option.is-selected) {
+  background: #eef0ff;
+  color: #5646b8;
+}
+
+.meter-option-value {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+}
+
+.meter-option-value > span:first-child {
+  min-width: 1rem;
+  text-align: center;
+}
+
+.meter-field :deep(.date-picker__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.meter-field :deep(.date-picker__trigger > svg) {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
 }
 
 .meter-field .input-group-text {
@@ -552,7 +673,9 @@ function utilityLabel(utilityType) {
 }
 
 .meter-history-card {
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 1;
 }
 
 .meter-history-heading {
@@ -569,8 +692,7 @@ function utilityLabel(utilityType) {
   gap: 0.55rem;
 }
 
-.meter-search,
-.meter-filter {
+.meter-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -597,18 +719,49 @@ function utilityLabel(utilityType) {
 }
 
 .meter-search input,
-.meter-filter select {
+.meter-filter :deep(.styled-select__trigger) {
   width: 100%;
   min-width: 0;
-  border: 0;
+  min-height: 36px;
   outline: 0;
   color: #354056;
   background: transparent;
   font-size: 0.74rem;
 }
 
+.meter-search input {
+  border: 0;
+}
+
 .meter-filter {
-  width: 116px;
+  min-width: 0;
+}
+
+.meter-utility-filter {
+  width: 160px;
+}
+
+.meter-unit-filter {
+  width: 190px;
+}
+
+.meter-filter :deep(.styled-select__trigger) {
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+}
+
+.meter-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.meter-filter-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .meter-table-wrap {
@@ -722,6 +875,11 @@ function utilityLabel(utilityType) {
 
   .meter-filter {
     flex: 1;
+  }
+
+  .meter-field :deep(.date-picker__popover) {
+    right: auto;
+    left: 0;
   }
 }
 </style>

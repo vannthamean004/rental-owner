@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import MeterReadingsView from '../src/views/MeterReadingsView.vue';
+import * as buildingApi from '../src/services/building-api.js';
 import * as meterApi from '../src/services/meter-reading-api.js';
 import * as unitApi from '../src/services/unit-api.js';
 
@@ -24,7 +25,50 @@ function createMeterReadingsApp() {
   return { app, router };
 }
 
+async function chooseDate(host, fieldId, dateValue) {
+  host.querySelector(`#${fieldId}`).click();
+  await vi.waitFor(() => {
+    expect(host.querySelector('.date-picker__grid')).not.toBeNull();
+  });
+
+  const [targetYear, targetMonth] = dateValue.slice(0, 7).split('-').map(Number);
+  const targetMonthIndex = targetYear * 12 + targetMonth - 1;
+  while (true) {
+    const calendar = host.querySelector('.date-picker__grid');
+    const [year, month] = calendar.dataset.calendarMonth.split('-').map(Number);
+    const monthIndex = year * 12 + month - 1;
+    if (monthIndex === targetMonthIndex) break;
+
+    const direction = targetMonthIndex < monthIndex ? -1 : 1;
+    const nextMonth = new Date(year, month - 1 + direction, 1);
+    const nextMonthValue = [
+      nextMonth.getFullYear(),
+      String(nextMonth.getMonth() + 1).padStart(2, '0')
+    ].join('-');
+    host.querySelector(
+      direction < 0
+        ? '[aria-label="Previous month"]'
+        : '[aria-label="Next month"]'
+    ).click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.date-picker__grid').dataset.calendarMonth)
+        .toBe(nextMonthValue);
+    });
+  }
+
+  await vi.waitFor(() => {
+    expect(host.querySelector(`[data-date="${dateValue}"]`)).not.toBeNull();
+  });
+  host.querySelector(`[data-date="${dateValue}"]`).click();
+}
+
 describe('meter readings view', () => {
+  beforeEach(() => {
+    vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
+      { id: 1, name: 'Building A' }
+    ]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -45,7 +89,7 @@ describe('meter readings view', () => {
       }
     ]);
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
-      { id: 1, unitNumber: 'A-101' }
+      { id: 1, buildingId: 1, unitNumber: 'A-101' }
     ]);
 
     const host = document.createElement('div');
@@ -61,6 +105,43 @@ describe('meter readings view', () => {
     expect(host.textContent).toContain('25');
     expect(host.textContent).toContain('$375.00');
     expect(host.textContent).toContain('1 Jan 2026');
+    expect(host.querySelector('#meter-unit').textContent)
+      .toContain('A-101 - Building A');
+    expect(host.querySelector('#meter-utility').textContent)
+      .toContain('Water');
+    expect(host.querySelector('#meter-utility-filter').textContent)
+      .toContain('Utility: All');
+    expect(host.querySelector('#meter-unit-filter').textContent)
+      .toContain('Unit: All');
+
+    host.querySelector('#meter-utility-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-utility-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(3);
+    });
+    const allUtilityOption = [
+      ...host.querySelector('#meter-utility-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')
+    ].find((option) => option.textContent.includes('All'));
+    expect(allUtilityOption.classList.contains('is-selected')).toBe(true);
+    expect(allUtilityOption.querySelector('.meter-filter-dot')).not.toBeNull();
+    [...host.querySelector('#meter-utility-filter')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Water'))
+      .click();
+
+    host.querySelector('#meter-unit-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-unit-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(2);
+    });
+    expect(host.querySelector('#meter-unit-filter')
+      .closest('.styled-select').textContent)
+      .toContain('A-101 - Building A');
 
     app.unmount();
     host.remove();
@@ -119,14 +200,8 @@ describe('meter readings view', () => {
     await vi.waitFor(() => {
       expect(host.querySelector('#meter-unit')).not.toBeNull();
     });
-    host.querySelector('#meter-period-start').value = '2026-01-01';
-    host.querySelector('#meter-period-start').dispatchEvent(
-      new Event('input')
-    );
-    host.querySelector('#meter-period-end').value = '2026-01-31';
-    host.querySelector('#meter-period-end').dispatchEvent(
-      new Event('input')
-    );
+    await chooseDate(host, 'meter-period-start', '2026-01-01');
+    await chooseDate(host, 'meter-period-end', '2026-01-31');
     host.querySelector('#meter-previous').value = '100';
     host.querySelector('#meter-previous').dispatchEvent(
       new Event('input')

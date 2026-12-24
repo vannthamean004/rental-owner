@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   createBuilding,
   listBuildings,
@@ -20,6 +21,27 @@ const editingId = ref(null);
 const searchQuery = ref('');
 const propertyFilter = ref('all');
 const statusFilter = ref('all');
+const propertyOptions = computed(() =>
+  properties.value.map((property) => ({
+    value: property.id,
+    label: property.name
+  }))
+);
+const propertyFilterOptions = computed(() => [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...propertyOptions.value.map((option) => ({
+    ...option,
+    value: String(option.value)
+  }))
+]);
+const buildingStatusOptions = [
+  { value: 'active', label: 'Active', color: '#35a879' },
+  { value: 'inactive', label: 'Inactive', color: '#c38d95' }
+];
+const statusFilterOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...buildingStatusOptions
+];
 const form = ref({
   propertyId: '',
   name: '',
@@ -107,6 +129,11 @@ function buildPayload() {
 }
 
 async function submit() {
+  if (!form.value.propertyId) {
+    errorMessage.value = 'Select a property before saving the building.';
+    return;
+  }
+
   isSubmitting.value = true;
   errorMessage.value = '';
 
@@ -148,21 +175,31 @@ onMounted(loadData);
       <div class="building-form-grid">
         <div class="building-field">
           <label class="form-label" for="building-property">Property</label>
-          <select
+          <StyledSelect
             id="building-property"
             v-model="form.propertyId"
-            class="form-select"
-            required
+            class="building-form-select"
+            label="Property"
+            placeholder="Select property"
+            :options="propertyOptions"
           >
-            <option value="" disabled>Select property</option>
-            <option
-              v-for="property in properties"
-              :key="property.id"
-              :value="property.id"
-            >
-              {{ property.name }}
-            </option>
-          </select>
+            <template #selected="{ option }">
+              <span class="building-select-value">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M2.5 9 10 3l7.5 6v8.5h-5v-5h-5v5h-5V9Z" />
+                </svg>
+                <span>{{ option?.label || 'Select property' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="building-select-value">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M2.5 9 10 3l7.5 6v8.5h-5v-5h-5v5h-5V9Z" />
+                </svg>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="building-field">
           <label class="form-label" for="building-name">Name</label>
@@ -189,10 +226,14 @@ onMounted(loadData);
         </div>
         <div class="building-field">
           <label class="form-label" for="building-status">Status</label>
-          <select id="building-status" v-model="form.status" class="form-select">
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <StyledSelect
+            id="building-status"
+            v-model="form.status"
+            class="building-form-select"
+            label="Building status"
+            :options="buildingStatusOptions"
+            dots
+          />
         </div>
         <div class="building-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -231,27 +272,53 @@ onMounted(loadData);
             >
           </label>
           <div class="building-filter-group">
-            <label class="building-filter">
+            <div class="building-filter">
               <span class="visually-hidden">Filter buildings by property</span>
-              <select v-model="propertyFilter" aria-label="Filter buildings by property">
-                <option value="all">Property: All</option>
-                <option
-                  v-for="property in properties"
-                  :key="property.id"
-                  :value="String(property.id)"
-                >
-                  {{ property.name }}
-                </option>
-              </select>
-            </label>
-            <label class="building-filter">
+              <StyledSelect
+                id="building-property-filter"
+                v-model="propertyFilter"
+                label="Filter buildings by property"
+                :options="propertyFilterOptions"
+              >
+                <template #selected="{ option }">
+                  <span class="building-select-value">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="m3 4 5.2 6.1V17l3.6-1.8v-5.1L17 4H3Z" />
+                    </svg>
+                    <span>Property: {{ option?.label || 'All' }}</span>
+                  </span>
+                </template>
+                <template #option="{ option }">
+                  <span class="building-select-value">
+                    <span
+                      v-if="option.value === 'all'"
+                      class="building-filter-all-dot"
+                      aria-hidden="true"
+                    ></span>
+                    <svg
+                      v-else
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path d="M2.5 9 10 3l7.5 6v8.5h-5v-5h-5v5h-5V9Z" />
+                    </svg>
+                    <span>{{ option.value === 'all' ? 'All' : option.label }}</span>
+                  </span>
+                </template>
+              </StyledSelect>
+            </div>
+            <div class="building-filter">
               <span class="visually-hidden">Filter buildings by status</span>
-              <select v-model="statusFilter" aria-label="Filter buildings by status">
-                <option value="all">Status: All</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </label>
+              <StyledSelect
+                id="building-status-filter"
+                v-model="statusFilter"
+                label="Filter buildings by status"
+                prefix="Status: "
+                :options="statusFilterOptions"
+                dots
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -264,7 +331,7 @@ onMounted(loadData);
               <th>Floor count</th>
               <th>Units</th>
               <th>Status</th>
-              <th>Action</th>
+              <th class="building-action-heading">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -322,6 +389,9 @@ onMounted(loadData);
 }
 
 .building-form-card {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
   gap: 0;
   margin-bottom: 1rem;
   padding: var(--workspace-card-inset) !important;
@@ -363,6 +433,30 @@ onMounted(loadData);
   font-size: 0.78rem;
 }
 
+.building-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.building-select-value {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.building-select-value > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  stroke: #667185;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
 .building-form-actions {
   display: flex;
   gap: 0.5rem;
@@ -393,7 +487,7 @@ onMounted(loadData);
 }
 
 .building-list-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .building-list-heading {
@@ -414,8 +508,7 @@ onMounted(loadData);
   gap: 0.55rem;
 }
 
-.building-search,
-.building-filter {
+.building-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -441,8 +534,7 @@ onMounted(loadData);
   stroke-width: 1.5;
 }
 
-.building-search input,
-.building-filter select {
+.building-search input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -453,7 +545,34 @@ onMounted(loadData);
 }
 
 .building-filter {
-  width: 120px;
+  width: 170px;
+  min-width: 0;
+}
+
+.building-filter :deep(.styled-select__trigger) {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.74rem;
+}
+
+.building-filter :deep(.styled-select__trigger > span:first-child) {
+  min-width: 0;
+}
+
+.building-filter :deep(.building-select-value) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.building-filter-all-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #6558dc;
 }
 
 .building-table-wrap {
@@ -480,6 +599,10 @@ onMounted(loadData);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.building-table thead .building-action-heading {
+  text-align: right;
 }
 
 .building-table tbody td {

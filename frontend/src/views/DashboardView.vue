@@ -35,7 +35,7 @@ const dashboardLinks = [
     icon: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M3 21h18M9 21v-5h6v5M9 8h.01M15 8h.01M9 12h.01M15 12h.01'
   },
   {
-    title: 'Tenants & leases',
+    title: 'Tenants',
     description: 'Manage tenants, leases, and link their Telegram accounts.',
     to: '/tenants',
     color: 'green',

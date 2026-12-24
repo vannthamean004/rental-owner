@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import StyledSelect from '../components/StyledSelect.vue';
+import DatePicker from '../components/DatePicker.vue';
 import {
   createBillingPeriod,
   listBillingPeriods,
@@ -17,6 +19,23 @@ const errorMessage = ref('');
 const editingId = ref(null);
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const statusFilterOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  { value: 'draft', label: 'Draft', color: '#e9a11b' },
+  { value: 'open', label: 'Open', color: '#20ad82' },
+  { value: 'closed', label: 'Closed', color: '#718096' },
+  { value: 'cancelled', label: 'Cancelled', color: '#e45459' }
+];
+const billingStatusOptions = statusFilterOptions.filter(
+  (option) => option.value !== 'all'
+);
+const leaseOptions = computed(() =>
+  leases.value.map((lease) => ({
+    value: lease.id,
+    label: `Lease ${lease.id} - Unit ${lease.unitId}`,
+    icon: '🏢'
+  }))
+);
 const form = ref({
   leaseId: '',
   periodStart: '',
@@ -158,65 +177,64 @@ function titleCase(value) {
       <div class="billing-form-grid">
         <div class="billing-field">
           <label class="form-label" for="billing-lease">Lease</label>
-          <select
+          <StyledSelect
             id="billing-lease"
             v-model="form.leaseId"
-            class="form-select"
+            class="billing-form-select"
+            label="Lease"
+            placeholder="Select lease"
+            empty-message="No leases available"
+            :options="leaseOptions"
             :disabled="Boolean(editingId)"
-            required
           >
-            <option value="" disabled>Select lease</option>
-            <option
-              v-for="lease in leases"
-              :key="lease.id"
-              :value="lease.id"
-            >
-              Lease {{ lease.id }} - Unit {{ lease.unitId }}
-            </option>
-          </select>
+            <template #selected="{ option }">
+              <span class="billing-lease-option">
+                <span aria-hidden="true">{{ option?.icon || '🏢' }}</span>
+                <span>{{ option?.label || 'Select lease' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="billing-lease-option">
+                <span aria-hidden="true">{{ option.icon }}</span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="billing-field">
           <label class="form-label" for="billing-period-start">Period start</label>
-          <input
+          <DatePicker
             id="billing-period-start"
             v-model="form.periodStart"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Period start"
+          />
         </div>
         <div class="billing-field">
           <label class="form-label" for="billing-period-end">Period end</label>
-          <input
+          <DatePicker
             id="billing-period-end"
             v-model="form.periodEnd"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Period end"
+          />
         </div>
         <div class="billing-field">
           <label class="form-label" for="billing-due-date">Due date</label>
-          <input
+          <DatePicker
             id="billing-due-date"
             v-model="form.dueDate"
-            type="date"
-            class="form-control"
-            required
-          >
+            label="Due date"
+          />
         </div>
         <div class="billing-field">
           <label class="form-label" for="billing-period-status">Status</label>
-          <select
+          <StyledSelect
             id="billing-period-status"
             v-model="form.status"
-            class="form-select"
-          >
-            <option value="draft">Draft</option>
-            <option value="open">Open</option>
-            <option value="closed">Closed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+            class="billing-form-select"
+            label="Billing period status"
+            :options="billingStatusOptions"
+            dots
+          />
         </div>
         <div class="billing-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -253,16 +271,25 @@ function titleCase(value) {
               placeholder="Search lease or unit..."
             >
           </label>
-          <label class="billing-filter">
-            <span class="visually-hidden">Filter by status</span>
-            <select v-model="statusFilter">
-              <option value="all">Status: All</option>
-              <option value="draft">Draft</option>
-              <option value="open">Open</option>
-              <option value="closed">Closed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
+          <StyledSelect
+            id="billing-status-filter"
+            v-model="statusFilter"
+            class="billing-filter"
+            label="Filter by status"
+            prefix="Status: "
+            :options="statusFilterOptions"
+          >
+            <template #option="{ option }">
+              <span class="billing-filter-option">
+                <span
+                  class="billing-filter-dot"
+                  :style="{ backgroundColor: option.color }"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <span class="billing-record-count">
           {{ filteredBillingPeriods.length }}
@@ -338,7 +365,10 @@ function titleCase(value) {
 .billing-form-card {
   gap: 0;
   margin-bottom: 1rem;
+  overflow: visible;
   padding: var(--workspace-card-inset) !important;
+  position: relative;
+  z-index: 2;
 }
 
 .billing-section-title {
@@ -375,6 +405,50 @@ function titleCase(value) {
   font-size: 0.78rem;
 }
 
+.billing-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.billing-form-select :deep(.styled-select__option) {
+  min-height: 40px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.billing-form-select :deep(.styled-select__option.is-selected) {
+  background: #eef0ff;
+  color: #5646b8;
+}
+
+.billing-lease-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+}
+
+.billing-lease-option > span:first-child {
+  min-width: 1rem;
+  text-align: center;
+}
+
+.billing-field :deep(.date-picker__trigger) {
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.billing-field :deep(.date-picker__trigger > svg) {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+
 .billing-form-actions {
   display: flex;
   align-self: end;
@@ -403,7 +477,9 @@ function titleCase(value) {
 }
 
 .billing-list-card {
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 1;
 }
 
 .billing-list-toolbar {
@@ -421,8 +497,7 @@ function titleCase(value) {
   gap: 0.55rem;
 }
 
-.billing-search,
-.billing-filter {
+.billing-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -449,18 +524,41 @@ function titleCase(value) {
 }
 
 .billing-search input,
-.billing-filter select {
+.billing-filter :deep(.styled-select__trigger) {
   width: 100%;
   min-width: 0;
-  border: 0;
+  min-height: 36px;
   outline: 0;
   color: #354056;
   background: transparent;
   font-size: 0.74rem;
 }
 
+.billing-search input {
+  border: 0;
+}
+
 .billing-filter {
-  width: 120px;
+  width: 180px;
+}
+
+.billing-filter :deep(.styled-select__trigger) {
+  padding: 0 0.6rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+}
+
+.billing-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.billing-filter-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .billing-record-count {
@@ -583,6 +681,16 @@ function titleCase(value) {
   .billing-search {
     flex: 1;
     width: auto;
+  }
+
+  .billing-filter {
+    flex: 1;
+    width: auto;
+  }
+
+  .billing-field :deep(.date-picker__popover) {
+    right: auto;
+    left: 0;
   }
 }
 </style>

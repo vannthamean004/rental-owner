@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import {
   createUnit,
   listUnits,
@@ -18,6 +19,28 @@ const editingId = ref(null);
 const searchQuery = ref('');
 const buildingFilter = ref('all');
 const statusFilter = ref('all');
+const buildingOptions = computed(() =>
+  buildings.value.map((building) => ({
+    value: building.id,
+    label: building.name
+  }))
+);
+const buildingFilterOptions = computed(() => [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...buildingOptions.value.map((option) => ({
+    ...option,
+    value: String(option.value)
+  }))
+]);
+const unitStatusOptions = [
+  { value: 'vacant', label: 'Vacant', color: '#35a1dc' },
+  { value: 'occupied', label: 'Occupied', color: '#43ad78' },
+  { value: 'inactive', label: 'Inactive', color: '#9aa3b1' }
+];
+const statusFilterOptions = [
+  { value: 'all', label: 'All', color: '#6558dc' },
+  ...unitStatusOptions
+];
 const form = ref({
   buildingId: '',
   unitNumber: '',
@@ -105,6 +128,11 @@ function formatRentalPrice(priceInCents) {
 }
 
 async function submit() {
+  if (!form.value.buildingId) {
+    errorMessage.value = 'Select a building before saving the unit.';
+    return;
+  }
+
   isSubmitting.value = true;
   errorMessage.value = '';
 
@@ -146,21 +174,31 @@ onMounted(loadData);
       <div class="unit-form-grid">
         <div class="unit-field">
           <label class="form-label" for="unit-building">Building</label>
-          <select
+          <StyledSelect
             id="unit-building"
             v-model="form.buildingId"
-            class="form-select"
-            required
+            class="unit-form-select"
+            label="Building"
+            placeholder="Select building"
+            :options="buildingOptions"
           >
-            <option value="" disabled>Select building</option>
-            <option
-              v-for="building in buildings"
-              :key="building.id"
-              :value="building.id"
-            >
-              {{ building.name }}
-            </option>
-          </select>
+            <template #selected="{ option }">
+              <span class="unit-select-value">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 17V4h9v13M12 9h5v8M6 7h1m2 0h1M6 10h1m2 0h1M6 13h1m2 0h1M2 17h16" />
+                </svg>
+                <span>{{ option?.label || 'Select building' }}</span>
+              </span>
+            </template>
+            <template #option="{ option }">
+              <span class="unit-select-value">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 17V4h9v13M12 9h5v8M6 7h1m2 0h1M6 10h1m2 0h1M6 13h1m2 0h1M2 17h16" />
+                </svg>
+                <span>{{ option.label }}</span>
+              </span>
+            </template>
+          </StyledSelect>
         </div>
         <div class="unit-field">
           <label class="form-label" for="unit-number">Unit number</label>
@@ -191,11 +229,14 @@ onMounted(loadData);
         </div>
         <div class="unit-field">
           <label class="form-label" for="unit-status">Status</label>
-          <select id="unit-status" v-model="form.status" class="form-select">
-            <option value="vacant">Vacant</option>
-            <option value="occupied">Occupied</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <StyledSelect
+            id="unit-status"
+            v-model="form.status"
+            class="unit-form-select"
+            label="Unit status"
+            :options="unitStatusOptions"
+            dots
+          />
         </div>
         <div class="unit-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -232,28 +273,54 @@ onMounted(loadData);
               placeholder="Search unit number..."
             >
           </label>
-          <label class="unit-filter">
+          <div class="unit-filter">
             <span class="visually-hidden">Filter units by building</span>
-            <select v-model="buildingFilter" aria-label="Filter units by building">
-              <option value="all">Building: All</option>
-              <option
-                v-for="building in buildings"
-                :key="building.id"
-                :value="String(building.id)"
-              >
-                {{ building.name }}
-              </option>
-            </select>
-          </label>
-          <label class="unit-filter">
+            <StyledSelect
+              id="unit-building-filter"
+              v-model="buildingFilter"
+              label="Filter units by building"
+              prefix="Building: "
+              :options="buildingFilterOptions"
+            >
+              <template #selected="{ option }">
+                <span class="unit-select-value">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m3 4 5.2 6.1V17l3.6-1.8v-5.1L17 4H3Z" />
+                  </svg>
+                  <span>Building: {{ option?.label || 'All' }}</span>
+                </span>
+              </template>
+              <template #option="{ option }">
+                <span class="unit-select-value">
+                  <span
+                    v-if="option.value === 'all'"
+                    class="unit-filter-all-dot"
+                    aria-hidden="true"
+                  ></span>
+                  <svg
+                    v-if="option.value !== 'all'"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 17V4h9v13M12 9h5v8M6 7h1m2 0h1M6 10h1m2 0h1M6 13h1m2 0h1M2 17h16" />
+                  </svg>
+                  <span>{{ option.value === 'all' ? 'All' : option.label }}</span>
+                </span>
+              </template>
+            </StyledSelect>
+          </div>
+          <div class="unit-filter">
             <span class="visually-hidden">Filter units by status</span>
-            <select v-model="statusFilter" aria-label="Filter units by status">
-              <option value="all">Status: All</option>
-              <option value="vacant">Vacant</option>
-              <option value="occupied">Occupied</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </label>
+            <StyledSelect
+              id="unit-status-filter"
+              v-model="statusFilter"
+              label="Filter units by status"
+              prefix="Status: "
+              :options="statusFilterOptions"
+              dots
+            />
+          </div>
         </div>
       </div>
       <div v-if="filteredUnits.length" class="unit-table-wrap">
@@ -264,7 +331,7 @@ onMounted(loadData);
               <th>Building</th>
               <th>Rental price</th>
               <th>Status</th>
-              <th>Action</th>
+              <th class="unit-action-heading">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -317,6 +384,9 @@ onMounted(loadData);
 }
 
 .unit-form-card {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
   gap: 0;
   margin-bottom: 1rem;
   padding: var(--workspace-card-inset) !important;
@@ -355,6 +425,30 @@ onMounted(loadData);
   border-color: #dce1e9;
   border-radius: 7px;
   font-size: 0.78rem;
+}
+
+.unit-form-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.unit-select-value {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.unit-select-value > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  stroke: #667185;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .unit-price-input {
@@ -413,7 +507,7 @@ onMounted(loadData);
 }
 
 .unit-list-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .unit-list-toolbar {
@@ -426,8 +520,7 @@ onMounted(loadData);
   gap: 0.55rem;
 }
 
-.unit-search,
-.unit-filter {
+.unit-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -465,7 +558,42 @@ onMounted(loadData);
 }
 
 .unit-filter {
-  width: 120px;
+  display: block;
+  width: 170px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.unit-filter :deep(.styled-select__trigger) {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.74rem;
+}
+
+.unit-filter :deep(.styled-select__trigger > span:first-child) {
+  min-width: 0;
+}
+
+.unit-filter :deep(.unit-select-value) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unit-filter-all-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #6558dc;
 }
 
 .unit-table-wrap {
@@ -492,6 +620,10 @@ onMounted(loadData);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.unit-table thead .unit-action-heading {
+  text-align: right;
 }
 
 .unit-table tbody td {

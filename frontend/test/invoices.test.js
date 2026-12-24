@@ -34,6 +34,43 @@ function createInvoicesApp() {
   return { app, router };
 }
 
+async function chooseDate(host, fieldId, dateValue) {
+  host.querySelector(`#${fieldId}`).click();
+  await vi.waitFor(() => {
+    expect(host.querySelector('.date-picker__grid')).not.toBeNull();
+  });
+
+  const [targetYear, targetMonth] = dateValue.slice(0, 7).split('-').map(Number);
+  const targetMonthIndex = targetYear * 12 + targetMonth - 1;
+  while (true) {
+    const calendar = host.querySelector('.date-picker__grid');
+    const [year, month] = calendar.dataset.calendarMonth.split('-').map(Number);
+    const monthIndex = year * 12 + month - 1;
+    if (monthIndex === targetMonthIndex) break;
+
+    const direction = targetMonthIndex < monthIndex ? -1 : 1;
+    const nextMonth = new Date(year, month - 1 + direction, 1);
+    const nextMonthValue = [
+      nextMonth.getFullYear(),
+      String(nextMonth.getMonth() + 1).padStart(2, '0')
+    ].join('-');
+    host.querySelector(
+      direction < 0
+        ? '[aria-label="Previous month"]'
+        : '[aria-label="Next month"]'
+    ).click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.date-picker__grid').dataset.calendarMonth)
+        .toBe(nextMonthValue);
+    });
+  }
+
+  await vi.waitFor(() => {
+    expect(host.querySelector(`[data-date="${dateValue}"]`)).not.toBeNull();
+  });
+  host.querySelector(`[data-date="${dateValue}"]`).click();
+}
+
 describe('invoices view', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -78,6 +115,29 @@ describe('invoices view', () => {
     });
     expect(host.textContent).toContain('$3,000.00');
     expect(host.textContent).toContain('Pending');
+    expect(host.querySelector('#invoice-lease').textContent)
+      .toContain('Lease 1 - Unit 1');
+    expect(host.querySelector('#invoice-period').textContent)
+      .toContain('Jan 2026');
+    expect(host.querySelector('#invoice-currency').textContent)
+      .toContain('USD ($)');
+    expect(host.querySelector('#invoice-status').textContent)
+      .toContain('Pending');
+
+    host.querySelector('#invoice-status-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-status-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(5);
+    });
+    const allStatusOption = [
+      ...host.querySelector('#invoice-status-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')
+    ].find((option) => option.textContent.includes('All'));
+    expect(allStatusOption.classList.contains('is-selected')).toBe(true);
+    expect(allStatusOption.querySelector('.invoice-status-filter__dot'))
+      .not.toBeNull();
 
     const search = host.querySelector('input[type="search"]');
     search.value = 'INV-missing';
@@ -164,10 +224,7 @@ describe('invoices view', () => {
     host.querySelector('#invoice-number').dispatchEvent(
       new Event('input')
     );
-    host.querySelector('#invoice-due-date').value = '2026-03-05';
-    host.querySelector('#invoice-due-date').dispatchEvent(
-      new Event('input')
-    );
+    await chooseDate(host, 'invoice-due-date', '2026-03-05');
     host.querySelector('#invoice-rent').value = '2500';
     host.querySelector('#invoice-rent').dispatchEvent(
       new Event('input')

@@ -53,7 +53,7 @@ describe('buildings view', () => {
       expect(host.textContent).toContain('Building A');
     });
     expect(host.textContent).toContain('Family House');
-    expect(host.querySelector('#building-property').options.length).toBeGreaterThan(1);
+    expect(host.querySelector('#building-property').textContent).toContain('Family House');
 
     app.unmount();
     host.remove();
@@ -98,13 +98,28 @@ describe('buildings view', () => {
       expect(host.textContent).toContain('House');
     });
 
-    host.querySelector('[aria-label="Filter buildings by property"]').value = '2';
-    host.querySelector('[aria-label="Filter buildings by property"]').dispatchEvent(
-      new Event('change')
-    );
+    host.querySelector('[aria-label="Filter buildings by property"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Villa'))
+      .click();
     await vi.waitFor(() => {
       expect(host.textContent).toContain('North Wing');
       expect(host.textContent).not.toContain('Room 2');
+    });
+
+    host.querySelector('[aria-label="Filter buildings by status"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.building-action-heading')).not.toBeNull();
+      expect(host.querySelector('.building-action-heading').textContent).toBe('Action');
     });
 
     app.unmount();
@@ -212,8 +227,13 @@ describe('buildings view', () => {
     host.querySelector('#building-name').dispatchEvent(new Event('input'));
     host.querySelector('#building-floors').value = '5';
     host.querySelector('#building-floors').dispatchEvent(new Event('input'));
-    host.querySelector('#building-status').value = 'inactive';
-    host.querySelector('#building-status').dispatchEvent(new Event('change'));
+    host.querySelector('#building-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Inactive'))
+      .click();
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );

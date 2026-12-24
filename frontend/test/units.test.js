@@ -48,7 +48,7 @@ describe('units view', () => {
       expect(host.textContent).toContain('A-101');
     });
     expect(host.textContent).toContain('$2,500.00 / mo');
-    expect(host.querySelector('#unit-building').options.length).toBeGreaterThan(1);
+    expect(host.querySelector('#unit-building').textContent).toContain('Building A');
 
     app.unmount();
     host.remove();
@@ -88,14 +88,30 @@ describe('units view', () => {
       expect(host.textContent).toContain('Showing 2 units');
     });
 
-    host.querySelector('[aria-label="Filter units by building"]').value = '2';
-    host.querySelector('[aria-label="Filter units by building"]').dispatchEvent(
-      new Event('change')
-    );
+    host.querySelector('[aria-label="Filter units by building"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Vanntha'))
+      .click();
     await vi.waitFor(() => {
       expect(host.textContent).toContain('B-201');
       expect(host.textContent).toContain('Showing 1 unit');
       expect(host.textContent).not.toContain('A-101');
+    });
+
+    host.querySelector('[aria-label="Filter units by status"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Occupied'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Showing 1 unit');
+      expect(host.querySelector('.unit-action-heading')).not.toBeNull();
+      expect(host.querySelector('.unit-action-heading').textContent).toBe('Action');
     });
 
     app.unmount();
@@ -203,8 +219,13 @@ describe('units view', () => {
     host.querySelector('#unit-number').dispatchEvent(new Event('input'));
     host.querySelector('#unit-rental-price').value = '2750.00';
     host.querySelector('#unit-rental-price').dispatchEvent(new Event('input'));
-    host.querySelector('#unit-status').value = 'occupied';
-    host.querySelector('#unit-status').dispatchEvent(new Event('change'));
+    host.querySelector('#unit-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    });
+    Array.from(host.querySelectorAll('[role="option"]'))
+      .find((option) => option.textContent.includes('Occupied'))
+      .click();
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );

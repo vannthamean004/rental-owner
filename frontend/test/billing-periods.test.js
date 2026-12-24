@@ -25,6 +25,43 @@ function createBillingPeriodsApp() {
   return { app, router };
 }
 
+async function chooseDate(host, fieldId, dateValue) {
+  host.querySelector(`#${fieldId}`).click();
+  await vi.waitFor(() => {
+    expect(host.querySelector('.date-picker__grid')).not.toBeNull();
+  });
+
+  const [targetYear, targetMonth] = dateValue.slice(0, 7).split('-').map(Number);
+  const targetMonthIndex = targetYear * 12 + targetMonth - 1;
+  while (true) {
+    const calendar = host.querySelector('.date-picker__grid');
+    const [year, month] = calendar.dataset.calendarMonth.split('-').map(Number);
+    const monthIndex = year * 12 + month - 1;
+    if (monthIndex === targetMonthIndex) break;
+
+    const direction = targetMonthIndex < monthIndex ? -1 : 1;
+    const nextMonth = new Date(year, month - 1 + direction, 1);
+    const nextMonthValue = [
+      nextMonth.getFullYear(),
+      String(nextMonth.getMonth() + 1).padStart(2, '0')
+    ].join('-');
+    host.querySelector(
+      direction < 0
+        ? '[aria-label="Previous month"]'
+        : '[aria-label="Next month"]'
+    ).click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.date-picker__grid').dataset.calendarMonth)
+        .toBe(nextMonthValue);
+    });
+  }
+
+  await vi.waitFor(() => {
+    expect(host.querySelector(`[data-date="${dateValue}"]`)).not.toBeNull();
+  });
+  host.querySelector(`[data-date="${dateValue}"]`).click();
+}
+
 describe('billing periods view', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -59,6 +96,26 @@ describe('billing periods view', () => {
       .toBe(host.querySelector('.billing-form-grid'));
     expect(host.textContent).toContain('5 Feb 2026');
     expect(host.textContent).toContain('Draft');
+    expect(host.querySelector('#billing-lease').textContent)
+      .toContain('Lease 1 - Unit 1');
+    expect(host.querySelector('#billing-period-status').textContent)
+      .toContain('Draft');
+    expect(host.querySelector('#billing-status-filter').textContent)
+      .toContain('Status: All');
+
+    host.querySelector('#billing-status-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#billing-status-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(5);
+    });
+    const allStatusOption = [
+      ...host.querySelector('#billing-status-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')
+    ].find((option) => option.textContent.includes('All'));
+    expect(allStatusOption.classList.contains('is-selected')).toBe(true);
+    expect(allStatusOption.querySelector('.billing-filter-dot')).not.toBeNull();
 
     app.unmount();
     host.remove();
@@ -113,18 +170,9 @@ describe('billing periods view', () => {
     await vi.waitFor(() => {
       expect(host.querySelector('#billing-lease')).not.toBeNull();
     });
-    host.querySelector('#billing-period-start').value = '2026-03-01';
-    host.querySelector('#billing-period-start').dispatchEvent(
-      new Event('input')
-    );
-    host.querySelector('#billing-period-end').value = '2026-03-31';
-    host.querySelector('#billing-period-end').dispatchEvent(
-      new Event('input')
-    );
-    host.querySelector('#billing-due-date').value = '2026-04-05';
-    host.querySelector('#billing-due-date').dispatchEvent(
-      new Event('input')
-    );
+    await chooseDate(host, 'billing-period-start', '2026-03-01');
+    await chooseDate(host, 'billing-period-end', '2026-03-31');
+    await chooseDate(host, 'billing-due-date', '2026-04-05');
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );
@@ -187,9 +235,17 @@ describe('billing periods view', () => {
 
     search.value = '';
     search.dispatchEvent(new Event('input', { bubbles: true }));
-    const statusFilter = host.querySelector('.billing-filter select');
-    statusFilter.value = 'open';
-    statusFilter.dispatchEvent(new Event('change', { bubbles: true }));
+    host.querySelector('#billing-status-filter').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#billing-status-filter')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(5);
+    });
+    [...host.querySelector('#billing-status-filter')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Open'))
+      .click();
     await vi.waitFor(() => {
       expect(host.querySelectorAll('.billing-table tbody tr')).toHaveLength(1);
     });
@@ -235,14 +291,18 @@ describe('billing periods view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Edit billing period');
     });
-    host.querySelector('#billing-due-date').value = '2026-04-07';
-    host.querySelector('#billing-due-date').dispatchEvent(
-      new Event('input', { bubbles: true })
-    );
-    host.querySelector('#billing-period-status').value = 'open';
-    host.querySelector('#billing-period-status').dispatchEvent(
-      new Event('change', { bubbles: true })
-    );
+    await chooseDate(host, 'billing-due-date', '2026-04-07');
+    host.querySelector('#billing-period-status').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#billing-period-status')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(4);
+    });
+    [...host.querySelector('#billing-period-status')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('Open'))
+      .click();
     host.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true })
     );

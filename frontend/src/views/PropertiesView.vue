@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import StyledSelect from '../components/StyledSelect.vue';
 import { listBuildings } from '../services/building-api.js';
 import {
   createProperty,
@@ -19,6 +20,14 @@ const errorMessage = ref('');
 const editingId = ref(null);
 const searchQuery = ref('');
 const statusFilter = ref('all');
+const propertyStatusOptions = [
+  { value: 'active', label: 'Active', color: '#35b27e' },
+  { value: 'inactive', label: 'Inactive', color: '#a5a9b5' }
+];
+const propertyStatusFilterOptions = [
+  { value: 'all', label: 'All', color: '#765ce5' },
+  ...propertyStatusOptions
+];
 const form = ref({
   name: '',
   address: '',
@@ -167,10 +176,14 @@ onMounted(loadProperties);
         </div>
         <div class="property-field">
           <label class="form-label" for="property-status">Status</label>
-          <select id="property-status" v-model="form.status" class="form-select property-status-select">
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          <StyledSelect
+            id="property-status"
+            v-model="form.status"
+            class="property-form-select"
+            label="Property status"
+            :options="propertyStatusOptions"
+            dots
+          />
         </div>
         <div class="property-form-actions">
           <button class="btn btn-primary" type="submit" :disabled="isSubmitting">
@@ -207,14 +220,34 @@ onMounted(loadProperties);
               placeholder="Search name or address..."
             >
           </label>
-          <label class="property-filter">
+          <div class="property-filter">
             <span class="visually-hidden">Filter properties by status</span>
-            <select v-model="statusFilter" aria-label="Filter properties by status">
-              <option value="all">Status: All</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </label>
+            <StyledSelect
+              id="property-status-filter"
+              v-model="statusFilter"
+              label="Filter properties by status"
+              :options="propertyStatusFilterOptions"
+            >
+              <template #selected="{ option }">
+                <span class="property-filter-value">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m3 4 5.2 6.1V17l3.6-1.8v-5.1L17 4H3Z" />
+                  </svg>
+                  <span>Status: {{ option?.label || 'All' }}</span>
+                </span>
+              </template>
+              <template #option="{ option }">
+                <span class="property-filter-value">
+                  <span
+                    class="property-filter-dot"
+                    :style="{ backgroundColor: option.color }"
+                    aria-hidden="true"
+                  ></span>
+                  <span>{{ option.label }}</span>
+                </span>
+              </template>
+            </StyledSelect>
+          </div>
         </div>
         <span class="property-record-count">
           {{ filteredProperties.length }}
@@ -293,6 +326,9 @@ onMounted(loadProperties);
 }
 
 .property-form-card {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
   gap: 0;
   margin-bottom: 1rem;
   padding: var(--workspace-card-inset) !important;
@@ -352,7 +388,7 @@ onMounted(loadProperties);
   font-size: 0.78rem;
 }
 
-.property-field .form-select {
+.property-form-select :deep(.styled-select__trigger) {
   min-height: 38px;
   border-color: #dce1e9;
   border-radius: 7px;
@@ -390,7 +426,7 @@ onMounted(loadProperties);
 }
 
 .property-list-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .property-list-toolbar {
@@ -408,8 +444,7 @@ onMounted(loadProperties);
   gap: 0.55rem;
 }
 
-.property-search,
-.property-filter {
+.property-search {
   display: flex;
   min-height: 36px;
   align-items: center;
@@ -435,8 +470,7 @@ onMounted(loadProperties);
   stroke-width: 1.5;
 }
 
-.property-search input,
-.property-filter select {
+.property-search input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -447,7 +481,46 @@ onMounted(loadProperties);
 }
 
 .property-filter {
-  width: 120px;
+  width: 190px;
+  min-width: 0;
+}
+
+.property-filter :deep(.styled-select__trigger) {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  font-size: 0.74rem;
+}
+
+.property-filter :deep(.property-filter-value) {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.property-filter :deep(.property-filter-value > svg) {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  stroke: #667185;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.property-filter :deep(.property-filter-value > span:last-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-filter-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
 }
 
 .property-record-count {
