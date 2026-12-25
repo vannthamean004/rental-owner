@@ -27,6 +27,7 @@ function createPaymentsApp() {
 describe('payments view', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('loads and displays payments', async () => {
@@ -66,6 +67,32 @@ describe('payments view', () => {
     expect(host.querySelectorAll('.payments-summary__card'))
       .toHaveLength(3);
     expect(host.querySelector('.payments-table')).not.toBeNull();
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('stops background polling when the session is unauthorized', async () => {
+    vi.useFakeTimers();
+    const listPayments = vi.spyOn(paymentApi, 'listPayments')
+      .mockRejectedValue(Object.assign(
+        new Error('Authentication is required'),
+        { code: 'AUTH_REQUIRED', status: 401 }
+      ));
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Authentication is required');
+    });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(listPayments).toHaveBeenCalledTimes(1);
 
     app.unmount();
     host.remove();

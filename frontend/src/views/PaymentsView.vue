@@ -160,6 +160,12 @@ watch(pageCount, (count) => {
   if (currentPage.value > count) currentPage.value = count;
 });
 
+function stopRefreshPolling() {
+  if (!refreshTimer) return;
+  window.clearInterval(refreshTimer);
+  refreshTimer = null;
+}
+
 async function loadData({ quiet = false } = {}) {
   if (!quiet) isLoading.value = true;
   errorMessage.value = '';
@@ -183,6 +189,9 @@ async function loadData({ quiet = false } = {}) {
     }
   } catch (error) {
     errorMessage.value = error.message || 'Unable to load payments';
+    if (error.status === 401 || error.code === 'AUTH_REQUIRED') {
+      stopRefreshPolling();
+    }
   } finally {
     if (!quiet) isLoading.value = false;
   }
@@ -405,15 +414,12 @@ onMounted(() => {
   void loadData();
   refreshTimer = window.setInterval(
     () => void loadData({ quiet: true }),
-    5000
+    30000
   );
 });
 
 onUnmounted(() => {
-  if (refreshTimer) {
-    window.clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
+  stopRefreshPolling();
 });
 </script>
 
