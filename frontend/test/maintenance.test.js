@@ -158,13 +158,20 @@ describe('maintenance view', () => {
       expect(host.querySelector('.maintenance-detail-modal')
         .textContent).toContain('REQUEST #1');
     });
+    expect(host.querySelectorAll('.maintenance-detail-modal dl > div'))
+      .toHaveLength(7);
+    expect(host.querySelector('.maintenance-detail-modal__full')
+      .textContent).toContain('Kitchen tap leaking');
+    expect(host.querySelector('.maintenance-detail-modal dl > div:nth-last-child(2)')
+      .textContent).toContain('No resolution recorded');
+    expect(host.querySelector('.maintenance-detail-modal dl > div:last-child')
+      .textContent).toContain('$0.00');
 
     const footerButtons = host.querySelectorAll(
       '.maintenance-detail-modal .maintenance-modal__footer button'
     );
-    expect([...footerButtons].some((button) =>
-      button.textContent.trim() === 'Edit'
-    )).toBe(true);
+    expect([...footerButtons].map((button) => button.textContent.trim()))
+      .toEqual(['Close', 'Edit']);
 
     app.unmount();
     host.remove();

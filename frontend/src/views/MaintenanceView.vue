@@ -856,23 +856,26 @@ onUnmounted(() => {
             <dd><span class="maintenance-status" :class="statusClass(selectedRequest.status)">{{ statusLabel(selectedRequest.status) }}</span></dd>
           </div>
           <div class="maintenance-detail-modal__full"><dt>Description</dt><dd>{{ selectedRequest.description }}</dd></div>
-          <div class="maintenance-detail-modal__full"><dt>Resolution</dt><dd>{{ selectedRequest.resolution || 'No resolution recorded' }}</dd></div>
+          <div><dt>Resolution</dt><dd>{{ selectedRequest.resolution || 'No resolution recorded' }}</dd></div>
           <div><dt>Expense</dt><dd>{{ formatCurrency(selectedRequest.expense) }}</dd></div>
         </dl>
         <div class="maintenance-modal__footer">
           <button
             class="maintenance-cancel-button"
             type="button"
-            @click="editSelectedRequest"
+            @click="selectedRequest = null"
           >
-            Edit
+            Close
           </button>
           <button
             class="maintenance-create-button"
             type="button"
-            @click="selectedRequest = null"
+            @click="editSelectedRequest"
           >
-            Close
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M11.5 4.5 15.5 8.5M3 17l3.7-.8L16 6.9a1.8 1.8 0 0 0-2.5-2.5L4.2 13.7 3 17Z" />
+            </svg>
+            Edit
           </button>
         </div>
       </section>
@@ -1783,7 +1786,7 @@ onUnmounted(() => {
 }
 
 .maintenance-detail-modal {
-  width: min(100%, 600px);
+  width: min(100%, 640px);
   padding: 1.35rem;
 }
 
@@ -1836,6 +1839,30 @@ onUnmounted(() => {
 
 .maintenance-modal__footer {
   margin-top: 1rem;
+}
+
+.maintenance-detail-modal .maintenance-modal__footer {
+  justify-content: space-between;
+  margin: 1rem -1.35rem -1.35rem;
+  padding: 0.8rem 1.35rem;
+  border-top: 1px solid #e6e9ef;
+}
+
+.maintenance-detail-modal .maintenance-modal__footer .maintenance-create-button {
+  min-height: 38px;
+  border-color: #5b45d6;
+  background: #5b45d6;
+  color: #fff;
+}
+
+.maintenance-detail-modal .maintenance-modal__footer .maintenance-create-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 @media (max-width: 1050px) {
