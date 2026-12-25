@@ -233,20 +233,28 @@ describe('maintenance view', () => {
       .mockResolvedValue([]);
     const create = vi.spyOn(maintenanceApi, 'createMaintenanceRequest')
       .mockResolvedValue({ id: 3 });
-    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([{
-      id: 20,
-      tenantId: 7,
-      unitId: 5,
-      status: 'active'
-    }]);
-    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([{
-      id: 7,
-      fullName: 'Thida Mean'
-    }]);
-    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([{
-      id: 5,
-      unitNumber: '101'
-    }]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      {
+        id: 20,
+        tenantId: 7,
+        unitId: 5,
+        status: 'active'
+      },
+      {
+        id: 21,
+        tenantId: 8,
+        unitId: 6,
+        status: 'active'
+      }
+    ]);
+    vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([
+      { id: 7, fullName: 'Thida Mean' },
+      { id: 8, fullName: 'Sokha Dara' }
+    ]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 5, unitNumber: '101' },
+      { id: 6, unitNumber: '202' }
+    ]);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -263,6 +271,30 @@ describe('maintenance view', () => {
       expect(host.textContent).toContain('Thida Mean');
       expect(host.querySelector('#maintenance-unit').value).toBe('101');
     });
+    expect(host.querySelector('#maintenance-status').textContent.trim())
+      .toBe('Open');
+    expect(host.querySelector('.maintenance-create-modal')).not.toBeNull();
+
+    host.querySelector('.maintenance-tenant-select .styled-select__trigger')
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector(
+        '.maintenance-tenant-select .styled-select__search-input'
+      )).not.toBeNull();
+    });
+    const tenantSearch = host.querySelector(
+      '.maintenance-tenant-select .styled-select__search-input'
+    );
+    tenantSearch.value = 'Dara';
+    tenantSearch.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host.querySelector('[role="option"]').textContent)
+        .toContain('Dara');
+    });
+    host.querySelector('[role="option"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#maintenance-unit').value).toBe('202');
+    });
 
     const description = host.querySelector('#maintenance-description');
     description.value = 'Repair the bathroom tap';
@@ -272,7 +304,7 @@ describe('maintenance view', () => {
     ).click();
     await vi.waitFor(() => {
       expect(create).toHaveBeenCalledWith({
-        tenantId: 7,
+        tenantId: 8,
         description: 'Repair the bathroom tap'
       });
     });

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
   modelValue: {
@@ -41,12 +41,25 @@ const props = defineProps({
   prefix: {
     type: String,
     default: ''
+  },
+  searchable: {
+    type: Boolean,
+    default: false
+  },
+  searchPlaceholder: {
+    type: String,
+    default: 'Search...'
+  },
+  searchLabel: {
+    type: String,
+    default: 'Search options'
   }
 });
 
 const emit = defineEmits(['update:modelValue', 'change']);
 const open = ref(false);
 const root = ref(null);
+const searchQuery = ref('');
 
 const normalizedOptions = computed(() =>
   props.options.map((option) =>
@@ -61,26 +74,43 @@ const selectedOption = computed(() =>
     String(option.value) === String(props.modelValue)
   ) || null
 );
+const visibleOptions = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  if (!props.searchable || !query) return normalizedOptions.value;
+  return normalizedOptions.value.filter((option) =>
+    String(option.label).toLowerCase().includes(query)
+  );
+});
 
 function choose(option) {
   if (props.disabled || option.disabled) return;
   emit('update:modelValue', option.value);
   emit('change', option.value);
   open.value = false;
+  searchQuery.value = '';
 }
 
 function toggle() {
-  if (!props.disabled) open.value = !open.value;
+  if (props.disabled) return;
+  open.value = !open.value;
+  searchQuery.value = '';
+  if (open.value && props.searchable) {
+    nextTick(() => root.value?.querySelector('.styled-select__search-input')?.focus());
+  }
 }
 
 function closeFromOutside(event) {
   if (root.value && !root.value.contains(event.target)) {
     open.value = false;
+    searchQuery.value = '';
   }
 }
 
 function closeFromKeydown(event) {
-  if (event.key === 'Escape') open.value = false;
+  if (event.key === 'Escape') {
+    open.value = false;
+    searchQuery.value = '';
+  }
 }
 
 onMounted(() => {
@@ -127,53 +157,68 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       class="styled-select__menu"
-      role="listbox"
-      :aria-label="label || placeholder"
+      :class="{ 'is-searchable': searchable }"
     >
+      <label v-if="searchable" class="styled-select__search">
+        <span class="visually-hidden">{{ searchLabel }}</span>
+        <input
+          v-model="searchQuery"
+          class="styled-select__search-input"
+          type="search"
+          :aria-label="searchLabel"
+          :placeholder="searchPlaceholder"
+        >
+      </label>
       <div
-        v-if="!normalizedOptions.length"
-        class="styled-select__empty"
-        role="option"
-        aria-disabled="true"
+        class="styled-select__options"
+        role="listbox"
+        :aria-label="label || placeholder"
       >
-        {{ emptyMessage }}
+        <div
+          v-if="!visibleOptions.length"
+          class="styled-select__empty"
+          role="option"
+          aria-disabled="true"
+        >
+          {{ searchQuery ? 'No matching options' : emptyMessage }}
+        </div>
+        <button
+          v-for="option in visibleOptions"
+          :key="String(option.value)"
+          type="button"
+          role="option"
+          class="styled-select__option"
+          :class="{
+            'is-selected':
+              String(option.value) === String(modelValue),
+            'is-disabled': option.disabled
+          }"
+          :disabled="option.disabled"
+          :aria-selected="String(option.value) === String(modelValue)"
+          @click="choose(option)"
+        >
+          <span
+            v-if="dots && option.color"
+            class="styled-select__dot"
+            :style="{ backgroundColor: option.color }"
+            aria-hidden="true"
+          ></span>
+          <slot
+            name="option"
+            :option="option"
+            :selected="String(option.value) === String(modelValue)"
+          >
+            <span>{{ option.label }}</span>
+          </slot>
+          <svg
+            v-if="String(option.value) === String(modelValue)"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d="m5 12 4 4 10-10" />
+          </svg>
+        </button>
       </div>
-      <button
-        v-for="option in normalizedOptions"
-        :key="String(option.value)"
-        type="button"
-        role="option"
-        class="styled-select__option"
-        :class="{
-          'is-selected':
-            String(option.value) === String(modelValue),
-          'is-disabled': option.disabled
-        }"
-        :disabled="option.disabled"
-        :aria-selected="String(option.value) === String(modelValue)"
-        @click="choose(option)"
-      >
-        <span
-          v-if="dots && option.color"
-          class="styled-select__dot"
-          :style="{ backgroundColor: option.color }"
-          aria-hidden="true"
-        ></span>
-        <slot
-          name="option"
-          :option="option"
-          :selected="String(option.value) === String(modelValue)"
-        >
-          <span>{{ option.label }}</span>
-        </slot>
-        <svg
-          v-if="String(option.value) === String(modelValue)"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path d="m5 12 4 4 10-10" />
-        </svg>
-      </button>
     </div>
   </div>
 </template>
@@ -266,6 +311,41 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 14px 34px rgba(55, 64, 85, 0.18);
+}
+
+.styled-select__menu.is-searchable {
+  overflow: hidden;
+}
+
+.styled-select__search {
+  display: block;
+  padding: 0.25rem 0.3rem 0.4rem;
+}
+
+.styled-select__search-input {
+  width: 100%;
+  min-height: 34px;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #dce1e9;
+  border-radius: 7px;
+  outline: 0;
+  color: #30394a;
+  font: inherit;
+  font-size: 0.76rem;
+}
+
+.styled-select__search-input:focus {
+  border-color: #7256df;
+  box-shadow: 0 0 0 2px rgba(114, 86, 223, 0.1);
+}
+
+.styled-select__options {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.styled-select__menu.is-searchable .styled-select__options {
+  max-height: 175px;
 }
 
 .styled-select__option {

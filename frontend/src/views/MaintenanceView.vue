@@ -88,6 +88,13 @@ const activeLeaseOptions = computed(() =>
     })
     .filter(Boolean)
 );
+const createTenantOptions = computed(() => [
+  { value: '', label: 'Select an active tenant', disabled: true },
+  ...activeLeaseOptions.value.map((option) => ({
+    value: option.tenantId,
+    label: option.tenantName
+  }))
+]);
 
 const filteredRequests = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
@@ -337,6 +344,11 @@ async function openCreateModal() {
 }
 
 async function submitCreateRequest() {
+  if (!createForm.value.tenantId) {
+    errorMessage.value = 'Select an active tenant before creating a request.';
+    return;
+  }
+
   isSubmitting.value = true;
   errorMessage.value = '';
   successMessage.value = '';
@@ -674,7 +686,7 @@ onUnmounted(() => {
       @click.self="closeCreateModal"
     >
       <section
-        class="maintenance-modal"
+        class="maintenance-modal maintenance-create-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="maintenance-create-title"
@@ -707,22 +719,18 @@ onUnmounted(() => {
           <div class="maintenance-create-grid">
             <div class="maintenance-create-field">
               <label for="maintenance-tenant">Tenant</label>
-              <select
+              <StyledSelect
                 id="maintenance-tenant"
                 v-model="createForm.tenantId"
-                class="form-select"
-                required
+                class="maintenance-tenant-select"
+                label="Tenant"
+                placeholder="Select an active tenant"
+                search-label="Search active tenants"
+                search-placeholder="Search tenants..."
+                :options="createTenantOptions"
+                searchable
                 :disabled="!activeLeaseOptions.length"
-              >
-                <option value="" disabled>Select an active tenant</option>
-                <option
-                  v-for="option in activeLeaseOptions"
-                  :key="option.tenantId"
-                  :value="option.tenantId"
-                >
-                  {{ option.tenantName }}
-                </option>
-              </select>
+              />
             </div>
             <div class="maintenance-create-field">
               <label for="maintenance-unit">Unit</label>
@@ -739,24 +747,31 @@ onUnmounted(() => {
           </div>
           <div class="maintenance-create-grid">
             <div class="maintenance-create-field">
-              <label for="maintenance-date">Date</label>
-              <input
-                id="maintenance-date"
-                class="form-control"
-                type="text"
-                :value="formatDate(new Date())"
-                readonly
+              <label>Status</label>
+              <div
+                id="maintenance-status"
+                class="maintenance-create-static maintenance-create-status"
+                role="status"
+                aria-label="Status: Open"
               >
+                <i aria-hidden="true"></i>
+                <span>Open</span>
+              </div>
             </div>
             <div class="maintenance-create-field">
-              <label for="maintenance-status">Status</label>
-              <input
-                id="maintenance-status"
-                class="form-control maintenance-create-status"
-                type="text"
-                value="Open"
-                readonly
+              <label for="maintenance-date">Date</label>
+              <div
+                id="maintenance-date"
+                class="maintenance-create-static maintenance-create-date"
+                role="status"
+                :aria-label="`Date: ${formatDate(new Date())}`"
               >
+                <span>{{ formatDate(new Date()) }}</span>
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3" y="4.5" width="14" height="13" rx="2" />
+                  <path d="M6.5 2.5v4m7-4v4M3 8h14" />
+                </svg>
+              </div>
             </div>
           </div>
           <label for="maintenance-description">Description</label>
@@ -773,7 +788,7 @@ onUnmounted(() => {
           <p v-if="!isLoadingFormOptions && !activeLeaseOptions.length" class="maintenance-modal__note">
             An active lease is required to create a maintenance request.
           </p>
-          <footer>
+          <footer class="maintenance-create-modal__footer">
             <button
               class="maintenance-cancel-button"
               type="button"
@@ -785,7 +800,11 @@ onUnmounted(() => {
             <button
               class="maintenance-create-button"
               type="submit"
-              :disabled="isSubmitting || !activeLeaseOptions.length"
+              :disabled="
+                isSubmitting ||
+                !activeLeaseOptions.length ||
+                !createForm.tenantId
+              "
             >
               {{ isSubmitting ? 'Creating...' : 'Create request' }}
             </button>
@@ -1541,6 +1560,18 @@ onUnmounted(() => {
   box-shadow: 0 24px 70px rgb(17 24 39 / 24%);
 }
 
+.maintenance-create-modal {
+  width: min(100%, 460px);
+  overflow: visible;
+  padding: 1.1rem;
+}
+
+.maintenance-create-modal .maintenance-modal__header {
+  margin: -1.1rem -1.1rem 1rem;
+  padding-right: 1.1rem;
+  padding-left: 1.1rem;
+}
+
 .maintenance-modal__header {
   display: flex;
   align-items: flex-start;
@@ -1645,7 +1676,7 @@ onUnmounted(() => {
 .maintenance-create-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.7rem;
 }
 
 .maintenance-create-field {
@@ -1661,19 +1692,64 @@ onUnmounted(() => {
   font-weight: 650;
 }
 
-.maintenance-create-field .form-select,
 .maintenance-create-field .form-control {
-  min-height: 43px;
+  min-height: 38px;
   border-color: #e1e5ed;
-  border-radius: 8px;
-  background: #f8f9fb;
+  border-radius: 7px;
+  background: #fff;
   color: #30394a;
   font-size: 0.78rem;
 }
 
+.maintenance-tenant-select :deep(.styled-select__trigger) {
+  min-height: 38px;
+  padding: 0 0.65rem;
+  border-color: #dce1e9;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.76rem;
+}
+
+.maintenance-tenant-select :deep(.styled-select__menu) {
+  z-index: 110;
+}
+
+.maintenance-create-static {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.65rem;
+  border: 1px solid #e1e5ed;
+  border-radius: 7px;
+  color: #30394a;
+  font-size: 0.76rem;
+}
+
 .maintenance-create-status {
-  color: #23866d !important;
-  background: #effaf6 !important;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  border-color: #d9eee5;
+  background: #effaf6;
+  color: #23866d;
+}
+
+.maintenance-create-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #43b98a;
+}
+
+.maintenance-create-date svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  stroke: #778198;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .maintenance-modal form > label {
@@ -1693,6 +1769,11 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: 0.55rem;
   margin-top: 0.6rem;
+}
+
+.maintenance-create-modal form > .maintenance-create-modal__footer {
+  justify-content: space-between;
+  margin-top: 0.25rem;
 }
 
 .maintenance-modal__note {
