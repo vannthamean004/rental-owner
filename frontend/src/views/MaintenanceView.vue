@@ -1639,13 +1639,18 @@ onUnmounted(() => {
 }
 
 .maintenance-modal__header > button {
+  display: grid;
   width: 30px;
   height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 7px;
   background: #f1f3f7;
   color: #556174;
   font-size: 1.2rem;
+  line-height: 1;
 }
 
 .maintenance-modal form {
@@ -1792,7 +1797,7 @@ onUnmounted(() => {
 
 .maintenance-detail-modal__request-badge {
   margin-left: auto;
-  align-self: flex-start;
+  align-self: center;
   padding: 0.28rem 0.48rem;
   border-radius: 999px;
   background: #edf0fb;
