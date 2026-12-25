@@ -342,7 +342,8 @@ export function createApp({
           abaPayWayClient: resolvedAbaPayWayClient,
           telegramLinkRepository,
           telegramBotToken,
-          telegramPhotoSender
+          telegramPhotoSender,
+          logger
         })
       );
     }

@@ -300,11 +300,15 @@ async function postJson(url, payload, fetchImplementation, operation) {
   try {
     result = await response.json();
   } catch (error) {
-    throw new AbaPayWayError(
+    const responseError = new AbaPayWayError(
       'PAYWAY_RESPONSE_ERROR',
       `ABA PayWay ${operation} returned invalid JSON`,
       error
     );
+    responseError.upstreamStatus = response.status;
+    responseError.upstreamContentType =
+      response.headers?.get?.('content-type') || null;
+    throw responseError;
   }
   const providerCode =
     result?.status?.code ??

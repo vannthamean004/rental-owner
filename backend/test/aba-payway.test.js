@@ -164,6 +164,30 @@ test('ABA client rejects malformed QR responses', async () => {
   );
 });
 
+test('ABA invalid JSON errors retain safe upstream response metadata', async () => {
+  const client = createAbaPayWayClient({
+    merchantId: 'merchant-123',
+    apiKey: 'sandbox-secret',
+    fetchImplementation: async () => ({
+      ok: false,
+      status: 502,
+      headers: new Headers({ 'content-type': 'text/html' }),
+      async json() {
+        throw new SyntaxError('Unexpected token <');
+      }
+    })
+  });
+
+  await assert.rejects(
+    client.checkTransaction('ABA-1'),
+    (error) =>
+      error instanceof AbaPayWayError &&
+      error.code === 'PAYWAY_RESPONSE_ERROR' &&
+      error.upstreamStatus === 502 &&
+      error.upstreamContentType === 'text/html'
+  );
+});
+
 test('ABA transaction response maps only recognized payment states', () => {
   assert.equal(
     getVerifiedAbaPaymentStatus({

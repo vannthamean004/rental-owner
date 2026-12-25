@@ -111,7 +111,8 @@ export function createPaymentRouter({
   abaPayWayClient = createAbaPayWayClient(),
   telegramLinkRepository,
   telegramBotToken,
-  telegramPhotoSender = sendTelegramPhoto
+  telegramPhotoSender = sendTelegramPhoto,
+  logger
 }) {
   if (!paymentRepository) {
     throw new Error('Payment repository is required');
@@ -379,6 +380,14 @@ export function createPaymentRouter({
           error: null
         });
       } catch (error) {
+        if (error?.code === 'PAYWAY_RESPONSE_ERROR') {
+          logger?.error('aba_payway_invalid_json_response', {
+            requestId: req.requestId,
+            operation: 'transaction_check',
+            upstreamStatus: error.upstreamStatus,
+            upstreamContentType: error.upstreamContentType
+          });
+        }
         return res.status(502).json({
           success: false,
           data: null,
