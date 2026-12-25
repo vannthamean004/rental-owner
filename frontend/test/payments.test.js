@@ -342,6 +342,55 @@ describe('payments view', () => {
     host.remove();
   });
 
+  it('shows a dismissible warning when PayWay status cannot be checked', async () => {
+    vi.spyOn(paymentApi, 'listPayments').mockResolvedValue([{
+      id: 1,
+      invoiceId: 1,
+      amount: 300000,
+      currency: 'USD',
+      provider: 'aba-payway',
+      providerReference: 'ABA-1-1',
+      status: 'pending'
+    }]);
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+    vi.spyOn(paymentApi, 'checkPaymentStatus').mockRejectedValue(
+      new Error('ABA PayWay transaction check returned invalid JSON')
+    );
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createPaymentsApp();
+    app.mount(host);
+    await router.push('/payments');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('ABA-1-1');
+    });
+    [...host.querySelectorAll('button')]
+      .find((button) => button.textContent.includes('Check PayWay'))
+      .click();
+
+    await vi.waitFor(() => {
+      const notification = host.querySelector('.payments-notification');
+      expect(notification).not.toBeNull();
+      expect(notification.classList.contains('is-warning')).toBe(true);
+      expect(notification.textContent)
+        .toContain('Payment status unavailable');
+      expect(notification.textContent)
+        .toContain('Its status has not been changed.');
+      expect(notification.textContent)
+        .not.toContain('invalid JSON');
+    });
+    host.querySelector('[aria-label="Dismiss notification"]').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.payments-notification')).toBeNull();
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('shows API errors', async () => {
     vi.spyOn(paymentApi, 'listPayments').mockRejectedValue(
       new Error('Unable to load payments')

@@ -24,6 +24,8 @@ const checkingPaymentId = ref(null);
 const refundingPaymentId = ref(null);
 const sendingQrPaymentId = ref(null);
 const errorMessage = ref('');
+const errorTitle = ref('Something went wrong');
+const errorType = ref('error');
 const successMessage = ref('');
 const createdPayment = ref(null);
 const selectedQrPayment = ref(null);
@@ -168,7 +170,7 @@ function stopRefreshPolling() {
 
 async function loadData({ quiet = false } = {}) {
   if (!quiet) isLoading.value = true;
-  errorMessage.value = '';
+  clearError();
   try {
     const [paymentList, invoiceList] = await Promise.all([
       listPayments(),
@@ -289,7 +291,7 @@ function amountToMinorUnits(amount, currency) {
 
 async function submit() {
   isSubmitting.value = true;
-  errorMessage.value = '';
+  clearError();
   successMessage.value = '';
   createdPayment.value = null;
 
@@ -331,7 +333,7 @@ async function confirm(payment) {
   if (!evidence || !evidence.trim()) return;
 
   confirmingPaymentId.value = payment.id;
-  errorMessage.value = '';
+  clearError();
   successMessage.value = '';
   try {
     await confirmPayment(payment.id, evidence.trim());
@@ -346,7 +348,7 @@ async function confirm(payment) {
 
 async function checkStatus(payment) {
   checkingPaymentId.value = payment.id;
-  errorMessage.value = '';
+  clearError();
   successMessage.value = '';
   try {
     const result = await checkPaymentStatus(payment.id);
@@ -363,11 +365,23 @@ async function checkStatus(payment) {
         `PayWay returned ${providerStatus}.`;
     }
   } catch (error) {
+    errorTitle.value = 'Payment status unavailable';
+    errorType.value = 'warning';
     errorMessage.value =
-      error.message || 'Unable to check PayWay transaction';
+      "We couldn't verify this payment with PayWay. Its status has not been changed. Please try again later.";
   } finally {
     checkingPaymentId.value = null;
   }
+}
+
+function clearError() {
+  errorMessage.value = '';
+  errorTitle.value = 'Something went wrong';
+  errorType.value = 'error';
+}
+
+function dismissError() {
+  clearError();
 }
 
 async function refund(payment) {
@@ -376,7 +390,7 @@ async function refund(payment) {
   );
   if (!evidence || !evidence.trim()) return;
   refundingPaymentId.value = payment.id;
-  errorMessage.value = '';
+  clearError();
   successMessage.value = '';
   try {
     await refundPayment(payment.id, evidence.trim());
@@ -393,7 +407,7 @@ async function refund(payment) {
 
 async function sendQr(payment) {
   sendingQrPaymentId.value = payment.id;
-  errorMessage.value = '';
+  clearError();
   successMessage.value = '';
   try {
     await sendPaymentQrToTenant(payment.id);
@@ -431,9 +445,28 @@ onUnmounted(() => {
       description="Create ABA PayWay QR payments and review payment activity."
     />
 
-    <p v-if="errorMessage" class="alert alert-danger" role="alert">
-      {{ errorMessage }}
-    </p>
+    <aside
+      v-if="errorMessage"
+      class="payments-notification"
+      :class="`is-${errorType}`"
+      role="alert"
+      aria-live="assertive"
+    >
+      <span class="payments-notification__icon" aria-hidden="true">
+        !
+      </span>
+      <div class="payments-notification__content">
+        <strong>{{ errorTitle }}</strong>
+        <p>{{ errorMessage }}</p>
+      </div>
+      <button
+        type="button"
+        aria-label="Dismiss notification"
+        @click="dismissError"
+      >
+        ×
+      </button>
+    </aside>
     <p v-if="successMessage" class="alert alert-success" role="status">
       {{ successMessage }}
     </p>
@@ -839,9 +872,6 @@ onUnmounted(() => {
             ×
           </button>
         </header>
-        <p v-if="errorMessage" class="payments-modal-message is-error" role="alert">
-          {{ errorMessage }}
-        </p>
         <p v-if="successMessage" class="payments-modal-message is-success" role="status">
           {{ successMessage }}
         </p>
@@ -888,6 +918,79 @@ onUnmounted(() => {
 <style scoped>
 .payments-page {
   color: #20283a;
+}
+
+.payments-notification {
+  position: fixed;
+  z-index: 120;
+  top: 1.25rem;
+  right: 1.25rem;
+  display: grid;
+  width: min(420px, calc(100vw - 2.5rem));
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #f1d89a;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #674b13;
+  box-shadow: 0 12px 36px rgb(34 43 74 / 18%);
+}
+
+.payments-notification.is-error {
+  border-color: #f0c4c1;
+  background: #fff7f6;
+  color: #853b37;
+}
+
+.payments-notification__icon {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f7e8bf;
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.payments-notification.is-error .payments-notification__icon {
+  background: #fbe2df;
+}
+
+.payments-notification__content {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.1rem;
+}
+
+.payments-notification__content strong {
+  font-size: 0.86rem;
+}
+
+.payments-notification__content p {
+  margin: 0;
+  color: #626d7d;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.payments-notification > button {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #667085;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.payments-notification > button:hover {
+  background: rgb(32 40 58 / 7%);
 }
 
 .payments-summary {
