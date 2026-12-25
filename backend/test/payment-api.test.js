@@ -144,7 +144,8 @@ function createPaymentRepository() {
 
 function createAppForTest({
   telegramLinkRepository,
-  telegramPhotoSender
+  telegramPhotoSender,
+  abaPayWayClient
 } = {}) {
   process.env.ABA_PAYWAY_MERCHANT_ID = 'merchant-123';
   process.env.ABA_PAYWAY_API_KEY = 'test-api-key';
@@ -157,7 +158,7 @@ function createAppForTest({
     telegramLinkRepository,
     telegramBotToken: telegramLinkRepository ? 'telegram-test-token' : undefined,
     telegramPhotoSender,
-    abaPayWayClient: {
+    abaPayWayClient: abaPayWayClient || {
       async createQr({ providerReference, amount, currency }) {
         return {
           providerReference,
@@ -183,6 +184,42 @@ test('payment routes reject missing session', async () => {
 
   assert.equal(response.status, 401);
   assert.equal(response.body.error.code, 'AUTH_REQUIRED');
+});
+
+test('listing payments does not wait for PayWay status checks', async () => {
+  let statusChecks = 0;
+  const app = createAppForTest({
+    abaPayWayClient: {
+      async createQr({ providerReference, amount, currency }) {
+        return {
+          providerReference,
+          amount,
+          currency,
+          qrImage: 'data:image/png;base64,aGVsbG8=',
+          qrString: '000201',
+          deeplink: 'abamobilebank://payment',
+          expiresAt: new Date(Date.now() + 1_800_000)
+        };
+      },
+      async checkTransaction() {
+        statusChecks += 1;
+        return { data: { payment_status: 'PENDING' } };
+      }
+    }
+  });
+  await request(app)
+    .post('/api/payments/create')
+    .set('Cookie', authCookie(1))
+    .send({ invoiceId: 1, amount: 300000 });
+
+  const response = await request(app)
+    .get('/api/payments')
+    .set('Cookie', authCookie(1));
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data.payments.length, 1);
+  assert.equal(response.body.data.payments[0].status, 'pending');
+  assert.equal(statusChecks, 0);
 });
 
 test('owner can create PayWay payment request', async () => {

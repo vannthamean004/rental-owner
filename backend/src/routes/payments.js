@@ -6,7 +6,6 @@ import {
   createAbaPayWayProviderReference,
   createAbaPayWayRequest,
   getVerifiedAbaPaymentStatus,
-  reconcilePendingAbaPayments,
   resolveAbaPayWayCallbackUrl
 } from '../services/aba-payway.js';
 import { PaymentTransitionError } from '../services/payment-transition.js';
@@ -275,19 +274,8 @@ export function createPaymentRouter({
 
   router.get('/', async (req, res, next) => {
     try {
-      let payments =
+      const payments =
         await paymentRepository.listByOwner(req.ownerId);
-      payments = await reconcilePendingAbaPayments({
-        payments,
-        abaPayWayClient,
-        paymentTransitionService
-      });
-      if (
-        payments.some((payment) => payment.status === 'paid')
-      ) {
-        payments =
-          await paymentRepository.listByOwner(req.ownerId);
-      }
       res.status(200).json({
         success: true,
         data: { payments },
