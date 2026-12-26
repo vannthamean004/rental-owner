@@ -240,6 +240,51 @@ describe('meter readings view', () => {
     host.remove();
   });
 
+  it('prefills the previous reading and rate from the last saved period', async () => {
+    vi.spyOn(meterApi, 'listMeterReadings').mockResolvedValue([
+      {
+        id: 1,
+        unitId: 1,
+        utilityType: 'water',
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        previousReading: 100,
+        currentReading: 125,
+        usage: 25,
+        flatRate: 1500,
+        amount: 37500
+      }
+    ]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 1, unitNumber: 'A-101' }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMeterReadingsApp();
+    app.mount(host);
+    await router.push('/meter-readings');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-previous')?.value).toBe('125');
+      expect(host.querySelector('#meter-flat-rate')?.value).toBe('15.00');
+      expect(host.textContent)
+        .toContain('Previous reading and rate use the latest saved entry');
+    });
+
+    const currentInput = host.querySelector('#meter-current');
+    currentInput.value = '130';
+    currentInput.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('Usage 5 units');
+      expect(host.textContent).toContain('$75.00');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('edits a meter reading', async () => {
     vi.spyOn(meterApi, 'listMeterReadings').mockResolvedValue([
       {

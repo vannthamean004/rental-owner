@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StyledSelect from '../components/StyledSelect.vue';
 import DatePicker from '../components/DatePicker.vue';
@@ -19,6 +19,7 @@ const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 const editingId = ref(null);
+const autoFilledFromHistory = ref(false);
 const searchQuery = ref('');
 const utilityFilter = ref('all');
 const unitFilter = ref('all');
@@ -62,6 +63,14 @@ const form = ref({
 });
 
 const preview = computed(() => {
+  if (
+    form.value.previousReading === '' ||
+    form.value.currentReading === '' ||
+    form.value.flatRate === ''
+  ) {
+    return { usage: 0, amount: 0, valid: false };
+  }
+
   const previous = Number(form.value.previousReading);
   const current = Number(form.value.currentReading);
   const flatRate = Number(form.value.flatRate);
@@ -117,6 +126,7 @@ async function loadData() {
     if (!form.value.unitId && unitList.length) {
       form.value.unitId = unitList[0].id;
     }
+    fillFromLatestReading();
   } catch (error) {
     errorMessage.value =
       error.message || 'Unable to load meter readings';
@@ -125,8 +135,54 @@ async function loadData() {
   }
 }
 
+function fillFromLatestReading() {
+  if (editingId.value || !form.value.unitId) {
+    return;
+  }
+
+  const periodStart = String(form.value.periodStart || '').slice(0, 10);
+  const latestReading = meterReadings.value
+    .filter((reading) =>
+      String(reading.unitId) === String(form.value.unitId) &&
+      reading.utilityType === form.value.utilityType &&
+      (!periodStart ||
+        String(reading.periodEnd || '').slice(0, 10) <= periodStart)
+    )
+    .sort((first, second) =>
+      String(second.periodEnd || '').localeCompare(
+        String(first.periodEnd || '')
+      ) ||
+      String(second.periodStart || '').localeCompare(
+        String(first.periodStart || '')
+      ) ||
+      Number(second.id) - Number(first.id)
+    )[0];
+
+  if (!latestReading) {
+    form.value.previousReading = '';
+    form.value.flatRate = '';
+    autoFilledFromHistory.value = false;
+    return;
+  }
+
+  form.value.previousReading = String(latestReading.currentReading);
+  form.value.flatRate =
+    (Number(latestReading.flatRate) / 100).toFixed(2);
+  autoFilledFromHistory.value = true;
+}
+
+watch(
+  () => [
+    form.value.unitId,
+    form.value.utilityType,
+    form.value.periodStart
+  ],
+  fillFromLatestReading
+);
+
 function startEdit(reading) {
   editingId.value = reading.id;
+  autoFilledFromHistory.value = false;
   form.value = {
     unitId: reading.unitId,
     utilityType: reading.utilityType,
@@ -140,6 +196,7 @@ function startEdit(reading) {
 
 function resetForm() {
   editingId.value = null;
+  autoFilledFromHistory.value = false;
   form.value = {
     unitId: units.value[0]?.id ?? '',
     utilityType: 'water',
@@ -303,12 +360,16 @@ function utilityLabel(utilityType) {
           <input
             id="meter-previous"
             v-model="form.previousReading"
+            @input="autoFilledFromHistory = false"
             type="number"
             min="0"
             step="0.001"
             class="form-control"
             placeholder="0"
           >
+          <small v-if="autoFilledFromHistory" class="meter-auto-fill-hint">
+            Previous reading and rate use the latest saved entry; adjust if needed.
+          </small>
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-current">Current reading</label>
@@ -329,6 +390,7 @@ function utilityLabel(utilityType) {
             <input
               id="meter-flat-rate"
               v-model="form.flatRate"
+              @input="autoFilledFromHistory = false"
               type="number"
               min="0"
               step="0.01"
@@ -549,6 +611,13 @@ function utilityLabel(utilityType) {
   color: #465064;
   font-size: 0.72rem;
   font-weight: 600;
+}
+
+.meter-auto-fill-hint {
+  display: block;
+  margin-top: 0.3rem;
+  color: #64728a;
+  font-size: 0.65rem;
 }
 
 .meter-field .form-control,

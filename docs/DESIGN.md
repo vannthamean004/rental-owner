@@ -141,6 +141,8 @@ Telegram `user_id` ត្រូវ unique សម្រាប់ tenant ដែល
 - `usage`, `flat_rate`, `amount`
 
 V1 គណនា `usage = current - previous` និង `amount = usage * flat_rate`។
+ទម្រង់ meter readings បំពេញ previous reading និង flat rate ពីកំណត់ត្រាចុងក្រោយ
+របស់បន្ទប់/utility ដូចគ្នា ហើយអាចកែតម្រូវដោយដៃបាន។
 
 #### `payments`
 
