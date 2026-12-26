@@ -21,7 +21,7 @@ const activeTab = ref('home');
 const tenantData = ref(null);
 const isLoading = ref(true);
 const isBalanceVisible = ref(true);
-const printingInvoiceId = ref(null);
+const downloadingInvoiceId = ref(null);
 const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
 const confirmingDemoPayment = ref(false);
@@ -243,15 +243,50 @@ function startQuickPayment() {
   void payInvoice(invoice);
 }
 
-async function printInvoice(invoice) {
-  printingInvoiceId.value = invoice.id;
+async function downloadInvoicePdf(invoice) {
+  downloadingInvoiceId.value = invoice.id;
+  errorMessage.value = '';
+  successMessage.value = '';
   await nextTick();
   try {
-    window.print();
+    const invoiceElement = document.querySelector(
+      '.tenant-invoice.is-pdf-target'
+    );
+    if (!invoiceElement) {
+      throw new Error('រកមិនឃើញវិក្កយបត្រដើម្បីទាញយកទេ។');
+    }
+
+    const filename = String(invoice.invoiceNumber || `invoice-${invoice.id}`)
+      .trim()
+      .replace(/[^a-z0-9._-]+/gi, '-')
+      .replace(/^-+|-+$/g, '') || `invoice-${invoice.id}`;
+    const { default: html2pdf } = await import('html2pdf.js');
+    await html2pdf()
+      .set({
+        margin: [10, 10, 10, 10],
+        filename: `${filename}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'portrait'
+        },
+        pagebreak: { mode: ['css', 'legacy'] }
+      })
+      .from(invoiceElement)
+      .save();
+    successMessage.value = 'បានទាញយកវិក្កយបត្រ PDF រួចរាល់។';
+    webApp?.HapticFeedback?.notificationOccurred?.('success');
   } catch (error) {
-    errorMessage.value = error.message || 'មិនអាចបើកការបោះពុម្ពបានទេ។';
+    errorMessage.value = error.message || 'មិនអាចទាញយកវិក្កយបត្រ PDF បានទេ។';
+    webApp?.HapticFeedback?.notificationOccurred?.('error');
   } finally {
-    printingInvoiceId.value = null;
+    downloadingInvoiceId.value = null;
   }
 }
 
@@ -353,10 +388,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main
-    class="tenant-app"
-    :class="{ 'is-printing-invoice': printingInvoiceId !== null }"
-  >
+  <main class="tenant-app">
     <div v-if="isLoading" class="tenant-loading" role="status">
       <span class="tenant-spinner" aria-hidden="true"></span>
       <span>កំពុងផ្ទុកព័ត៌មាន...</span>
@@ -688,7 +720,7 @@ onUnmounted(() => {
               v-for="invoice in tenantData.invoices"
               :key="invoice.id"
               class="tenant-card tenant-invoice"
-              :class="{ 'is-print-target': printingInvoiceId === invoice.id }"
+              :class="{ 'is-pdf-target': downloadingInvoiceId === invoice.id }"
             >
               <div class="tenant-invoice__header">
                 <div>
@@ -738,13 +770,13 @@ onUnmounted(() => {
               </div>
               <button
                 type="button"
-                class="tenant-button tenant-button--wide tenant-invoice__print-button"
-                :disabled="printingInvoiceId === invoice.id"
-                @click="printInvoice(invoice)"
+                class="tenant-button tenant-button--wide tenant-invoice__download-button"
+                :disabled="downloadingInvoiceId !== null"
+                @click="downloadInvoicePdf(invoice)"
               >
-                {{ printingInvoiceId === invoice.id
-                  ? 'កំពុងរៀបចំឯកសារ...'
-                  : 'ទាញយក / បោះពុម្ពវិក្កយបត្រ PDF' }}
+                {{ downloadingInvoiceId === invoice.id
+                  ? 'កំពុងបង្កើត PDF...'
+                  : 'ទាញយកវិក្កយបត្រ PDF' }}
               </button>
               <p v-if="!invoice.currency" class="tenant-invoice__warning">
                 សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណជាមុនសិន។
@@ -3033,58 +3065,34 @@ onUnmounted(() => {
   }
 }
 
-@media print {
-  @page {
-    margin: 16mm;
-  }
+.tenant-invoice.is-pdf-target {
+  width: 100%;
+  border: 1px solid #d5dce5;
+  background: #fff;
+  box-shadow: none;
+  color: #18212f;
+}
 
-  .tenant-app.is-printing-invoice {
-    min-height: 0;
-    padding: 0;
-    background: white;
-    color: #18212f;
-  }
+.tenant-invoice.is-pdf-target h3,
+.tenant-invoice.is-pdf-target strong {
+  color: #18212f;
+}
 
-  .tenant-app.is-printing-invoice .tenant-header,
-  .tenant-app.is-printing-invoice .tenant-page-header,
-  .tenant-app.is-printing-invoice .tenant-alert,
-  .tenant-app.is-printing-invoice .tenant-footer,
-  .tenant-app.is-printing-invoice .tenant-section-heading,
-  .tenant-app.is-printing-invoice .tenant-invoice:not(.is-print-target),
-  .tenant-app.is-printing-invoice .tenant-invoice__qr-card,
-  .tenant-app.is-printing-invoice .tenant-invoice__print-button,
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-button {
-    display: none !important;
-  }
+.tenant-invoice.is-pdf-target .tenant-card__caption,
+.tenant-invoice.is-pdf-target .tenant-invoice__amount span,
+.tenant-invoice.is-pdf-target .tenant-invoice__footer,
+.tenant-invoice.is-pdf-target .tenant-invoice__breakdown > div {
+  color: #546273;
+}
 
-  .tenant-app.is-printing-invoice .tenant-content {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-  }
+.tenant-invoice.is-pdf-target .tenant-invoice__amount {
+  border: 1px solid #d5dce5;
+  background: #f5f7fa;
+}
 
-  .tenant-app.is-printing-invoice .tenant-invoice.is-print-target {
-    border: 0;
-    background: white;
-    box-shadow: none;
-    color: #18212f;
-  }
-
-  .tenant-app.is-printing-invoice .tenant-invoice h3,
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount strong,
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__breakdown strong {
-    color: #18212f;
-  }
-
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount {
-    border: 1px solid #d5dce5;
-    background: #f5f7fa;
-  }
-
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount span,
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__footer,
-  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__breakdown > div {
-    color: #546273;
-  }
+.tenant-invoice.is-pdf-target .tenant-invoice__download-button,
+.tenant-invoice.is-pdf-target .tenant-invoice__qr-card,
+.tenant-invoice.is-pdf-target .tenant-button {
+  display: none !important;
 }
 </style>

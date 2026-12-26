@@ -4,6 +4,11 @@ import TelegramTenantView from '../src/views/TelegramTenantView.vue';
 import * as telegramMiniAppApi
   from '../src/services/telegram-mini-app-api.js';
 
+const { html2pdfMock } = vi.hoisted(() => ({
+  html2pdfMock: vi.fn()
+}));
+vi.mock('html2pdf.js', () => ({ default: html2pdfMock }));
+
 const tenantData = {
   user: { displayName: 'សុខា' },
   lease: {
@@ -201,7 +206,7 @@ describe('Telegram tenant Mini App', () => {
     unmount();
   });
 
-  it('opens the browser print flow for an invoice', async () => {
+  it('downloads the invoice as a PDF', async () => {
     originalTelegram = window.Telegram;
     originalTitle = document.title;
     window.Telegram = {
@@ -213,7 +218,13 @@ describe('Telegram tenant Mini App', () => {
     };
     vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
       .mockResolvedValue(tenantData);
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const save = vi.fn().mockResolvedValue(undefined);
+    const builder = {
+      set: vi.fn().mockReturnThis(),
+      from: vi.fn().mockReturnThis(),
+      save
+    };
+    html2pdfMock.mockReturnValue(builder);
 
     const { host, unmount } = mountTenantView();
     await vi.waitFor(() => {
@@ -221,11 +232,14 @@ describe('Telegram tenant Mini App', () => {
     });
     clickShortcut(host, 'វិក្កយបត្រ');
     await vi.waitFor(() => {
-      expect(host.querySelector('.tenant-invoice__print-button'))
+      expect(host.querySelector('.tenant-invoice__download-button'))
         .not.toBeNull();
     });
-    host.querySelector('.tenant-invoice__print-button').click();
-    await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
+    const invoiceElement = host.querySelector('.tenant-invoice');
+    host.querySelector('.tenant-invoice__download-button').click();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(builder.from).toHaveBeenCalledWith(invoiceElement);
+    expect(builder.set.mock.calls[0][0].filename).toBe('INV-2026-08.pdf');
 
     unmount();
   });
