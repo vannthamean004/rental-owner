@@ -100,6 +100,7 @@ describe('Telegram tenant Mini App', () => {
     });
     expect(host.textContent).toContain('A-101');
     expect(host.textContent).toContain('$2,500.00');
+    expect(host.querySelectorAll('.tenant-shortcut__icon svg')).toHaveLength(6);
 
     clickShortcut(host, 'វិក្កយបត្រ');
     await vi.waitFor(() => {

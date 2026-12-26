@@ -522,7 +522,12 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="activeTab = 'lease'"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--blue" aria-hidden="true">⌂</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 10 9-7 9 7" />
+                  <path d="M5 9v11h14V9M9 20v-6h6v6" />
+                </svg>
+              </span>
               <strong>ព័ត៌មានជួល</strong>
             </button>
             <button
@@ -530,7 +535,12 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="activeTab = 'invoices'"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--amber" aria-hidden="true">▤</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6M8 13h8M8 17h8" />
+                </svg>
+              </span>
               <strong>វិក្កយបត្រ</strong>
             </button>
             <button
@@ -538,7 +548,12 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="startQuickPayment"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--red" aria-hidden="true">▦</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--red" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" />
+                  <path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h2v2h-2zM20 17v1" />
+                </svg>
+              </span>
               <strong>បង់ KHQR</strong>
             </button>
             <button
@@ -546,7 +561,12 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="activeTab = 'chat'"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--cyan" aria-hidden="true">✉</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--cyan" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 4a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
+                  <path d="M8 10h8M8 14h5" />
+                </svg>
+              </span>
               <strong>ជជែក</strong>
             </button>
             <button
@@ -554,7 +574,11 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="activeTab = 'repairs'"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--green" aria-hidden="true">⚒</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.2 6.8a4.5 4.5 0 0 0-5.8-5.3l2.4 2.4-2.9 2.9-2.4-2.4a4.5 4.5 0 0 0 5.3 5.8l6.6 6.6a2 2 0 0 0 2.8-2.8z" />
+                </svg>
+              </span>
               <strong>សំណើជួសជុល</strong>
             </button>
             <button
@@ -562,7 +586,12 @@ onUnmounted(() => {
               class="tenant-shortcut"
               @click="activeTab = 'payments'"
             >
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--purple" aria-hidden="true">◷</span>
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
+                  <path d="M3 3v5h5M12 7v5l3 2" />
+                </svg>
+              </span>
               <strong>ប្រវត្តិបង់ប្រាក់</strong>
             </button>
           </div>
@@ -2444,6 +2473,12 @@ onUnmounted(() => {
   box-shadow: inset 0 0 15px rgb(79 210 216 / 13%), 0 0 15px rgb(48 194 207 / 10%);
   color: #8be4e2;
   font-size: 1.25rem;
+}
+
+.tenant-shortcut__icon svg {
+  display: block;
+  width: 23px;
+  height: 23px;
 }
 
 .tenant-shortcut__icon--amber {
