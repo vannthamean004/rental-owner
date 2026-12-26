@@ -514,64 +514,6 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="tenant-section-heading">
-            <div>
-              <p class="tenant-eyebrow">RENTAL OVERVIEW</p>
-              <h2>ព័ត៌មានការជួល</h2>
-            </div>
-            <span class="tenant-section-heading__date">{{ formatDate(new Date()) }}</span>
-          </div>
-
-          <article v-if="tenantData?.lease" class="tenant-card tenant-lease">
-            <div class="tenant-card__topline">
-              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m3 10 9-7 9 7" />
-                  <path d="M5 9v11h14V9M9 20v-6h6v6" />
-                </svg>
-              </span>
-              <span class="tenant-status tenant-status--active">
-                {{ statusLabel(tenantData.lease.status) }}
-              </span>
-            </div>
-            <p class="tenant-card__caption">បន្ទប់របស់អ្នក</p>
-            <h3>{{ tenantData.lease.unitNumber }}</h3>
-            <div class="tenant-lease__details">
-              <div>
-                <span>ថ្លៃជួលប្រចាំខែ</span>
-                <strong>{{ formatAmount(tenantData.lease.monthlyRent, 'USD') }}</strong>
-              </div>
-              <div>
-                <span>ប្រាក់កក់</span>
-                <strong>{{ formatAmount(tenantData.lease.depositAmount, 'USD') }}</strong>
-              </div>
-              <div>
-                <span>ចាប់ពី</span>
-                <strong>{{ formatDate(tenantData.lease.startDate) }}</strong>
-              </div>
-              <div>
-                <span>ដល់</span>
-                <strong>
-                  {{ tenantData.lease.endDate
-                    ? formatDate(tenantData.lease.endDate)
-                    : 'មិនកំណត់ — កំពុងជួល' }}
-                </strong>
-              </div>
-            </div>
-          </article>
-          <article v-else class="tenant-card tenant-empty">
-            <span class="tenant-empty__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m3 10 9-7 9 7" />
-                <path d="M5 9v11h14V9M9 20v-6h6v6" />
-              </svg>
-            </span>
-            <div>
-              <h3>មិនទាន់មានកិច្ចសន្យាជួល</h3>
-              <p>សូមទាក់ទងម្ចាស់ផ្ទះដើម្បីពិនិត្យព័ត៌មានកិច្ចសន្យា។</p>
-            </div>
-          </article>
-
           <div class="tenant-section-heading tenant-section-heading--compact">
             <div>
               <p class="tenant-eyebrow">QUICK ACCESS</p>

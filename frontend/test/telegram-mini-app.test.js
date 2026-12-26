@@ -99,10 +99,10 @@ describe('Telegram tenant Mini App', () => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
     expect(host.textContent).toContain('A-101');
-    expect(host.textContent).toContain('$2,500.00');
+    expect(host.textContent).not.toContain('RENTAL OVERVIEW');
+    expect(host.querySelector('.tenant-lease')).toBeNull();
     expect(host.querySelectorAll('.tenant-header__action svg')).toHaveLength(1);
     expect(host.querySelectorAll('.tenant-summary__actions svg')).toHaveLength(3);
-    expect(host.querySelector('.tenant-card__icon svg')).not.toBeNull();
     expect(host.querySelectorAll('.tenant-shortcut__icon svg')).toHaveLength(6);
     const balanceVisibility = host.querySelector('.tenant-summary__visibility');
     expect(host.querySelector('.tenant-summary__copy strong').textContent)
@@ -118,6 +118,16 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.querySelector('.tenant-summary__copy strong').textContent)
         .toContain('$2,800.00');
+    });
+
+    clickShortcut(host, 'ព័ត៌មានជួល');
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-lease--detail')).not.toBeNull();
+    });
+    expect(host.textContent).toContain('$2,500.00');
+    host.querySelector('.tenant-page-header__back').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-shortcut')).not.toBeNull();
     });
 
     clickShortcut(host, 'វិក្កយបត្រ');
