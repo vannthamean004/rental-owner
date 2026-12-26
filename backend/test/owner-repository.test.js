@@ -30,6 +30,7 @@ function createFakePool(initialOwner = null) {
           bank_account_name: null,
           bank_account_number: null,
           bank_currency: 'USD',
+          exchange_rate_khr_per_usd: null,
           signature_data_url: null,
           payment_qr_data_url: null,
           status: 'active',
@@ -58,6 +59,15 @@ function createFakePool(initialOwner = null) {
             return [{ affectedRows: 0 }];
           }
           owner.signature_data_url = values[0];
+          return [{ affectedRows: 1 }];
+        }
+
+        if (sql.includes('SET exchange_rate_khr_per_usd = ?')) {
+          const owner = owners.find((item) => item.id === Number(values[1]));
+          if (!owner) {
+            return [{ affectedRows: 0 }];
+          }
+          owner.exchange_rate_khr_per_usd = values[0];
           return [{ affectedRows: 1 }];
         }
 
@@ -172,6 +182,19 @@ test('updateBankDetails persists invoice payment information', async () => {
     name: 'Owner One',
     email: 'owner@example.com',
     passwordHash: 'scrypt$hash'
+  });
+
+  test('updateExchangeRate persists the owner currency exchange rate', async () => {
+    const repository = createOwnerRepository(createFakePool());
+    await repository.create({
+      name: 'Owner One',
+      email: 'owner@example.com',
+      passwordHash: 'scrypt$hash'
+    });
+
+    const owner = await repository.updateExchangeRate(1, '4100.5000');
+
+    assert.equal(owner.exchangeRateKhrPerUsd, 4100.5);
   });
 
   const owner = await repository.updateBankDetails(1, {

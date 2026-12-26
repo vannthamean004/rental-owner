@@ -73,6 +73,9 @@ async function chooseDate(host, fieldId, dateValue) {
 
 describe('invoices view', () => {
   beforeEach(() => {
+    vi.spyOn(authApi, 'getCurrentOwner').mockResolvedValue({
+      owner: { exchangeRateKhrPerUsd: 4100 }
+    });
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
       { id: 1, unitNumber: '1' }
     ]);
@@ -263,11 +266,89 @@ describe('invoices view', () => {
       .find((option) => option.textContent.includes('KHR'))
       .click();
     await vi.waitFor(() => {
-      expect(host.querySelector('#invoice-rent').value).toBe('');
-      expect(host.querySelector('#invoice-water').value).toBe('');
-      expect(host.querySelector('#invoice-electricity').value).toBe('');
+      expect(host.querySelector('#invoice-rent').value)
+        .toBe('10250000');
+      expect(host.querySelector('#invoice-water').value).toBe('615000');
+      expect(host.querySelector('#invoice-electricity').value)
+        .toBe('1230000');
       expect(host.textContent)
-        .toContain('KHR amounts are not auto-converted');
+        .toContain('1 USD = 4,100 KHR');
+    });
+    host.querySelector('#invoice-other').value = '41000';
+    host.querySelector('#invoice-other').dispatchEvent(
+      new Event('input', { bubbles: true })
+    );
+    host.querySelector('#invoice-currency').click();
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('#invoice-currency')
+          .closest('.styled-select')
+          .querySelectorAll('.styled-select__option')
+      ).toHaveLength(2);
+    });
+    [...host.querySelector('#invoice-currency')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('USD'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-rent').value).toBe('2500.00');
+      expect(host.querySelector('#invoice-water').value).toBe('150.00');
+      expect(host.querySelector('#invoice-electricity').value)
+        .toBe('300.00');
+      expect(host.querySelector('#invoice-other').value).toBe('10.00');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('requires an owner exchange rate before converting to KHR', async () => {
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 1, unitId: 1, monthlyRent: 250000 }
+    ]);
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([
+      {
+        id: 10,
+        leaseId: 1,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        dueDate: '2026-02-05'
+      }
+    ]);
+    authApi.getCurrentOwner.mockResolvedValue({
+      owner: { exchangeRateKhrPerUsd: null }
+    });
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createInvoicesApp();
+    app.mount(host);
+    await router.push('/invoices');
+    await router.isReady();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-rent')?.value).toBe('2500.00');
+    });
+
+    host.querySelector('#invoice-currency').click();
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('#invoice-currency')
+          .closest('.styled-select')
+          .querySelectorAll('.styled-select__option')
+      ).toHaveLength(2);
+    });
+    [...host.querySelector('#invoice-currency')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('KHR'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-rent').value).toBe('');
+      expect(host.textContent).toContain(
+        'Set the exchange rate in Owner account'
+      );
     });
 
     app.unmount();

@@ -39,6 +39,30 @@ function publicBankDetails(owner) {
   };
 }
 
+function validateExchangeRate(body) {
+  const value = body.exchangeRateKhrPerUsd;
+  if (value === null || value === '') {
+    return { valid: true, value: null };
+  }
+  const rate = typeof value === 'number' && Number.isFinite(value)
+    ? String(value)
+    : value;
+  if (
+    typeof rate !== 'string' ||
+    !/^\d{1,8}(?:\.\d{1,4})?$/.test(rate) ||
+    Number(rate) <= 0
+  ) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value: rate };
+}
+
+function publicExchangeRate(owner) {
+  return {
+    exchangeRateKhrPerUsd: owner.exchangeRateKhrPerUsd ?? null
+  };
+}
+
 function validateImageDataUrl(value) {
   if (value === null) {
     return { valid: true, dataUrl: null };
@@ -133,6 +157,47 @@ export function createOwnerAccountRouter({ ownerRepository }) {
         success: true,
         data: {
           owner: publicBankDetails(owner)
+        },
+        error: null
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.patch('/exchange-rate', async (req, res, next) => {
+    const exchangeRate = validateExchangeRate(req.body || {});
+    if (!exchangeRate.valid) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Exchange rate must be a positive number with up to 4 decimal places'
+        }
+      });
+    }
+
+    try {
+      const owner = await ownerRepository.updateExchangeRate(
+        req.ownerId,
+        exchangeRate.value
+      );
+      if (!owner) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Owner account not found'
+          }
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          owner: publicExchangeRate(owner)
         },
         error: null
       });

@@ -27,6 +27,7 @@ function publicOwner(owner) {
     bankAccountName: owner.bankAccountName || '',
     bankAccountNumber: owner.bankAccountNumber || '',
     bankCurrency: owner.bankCurrency || 'USD',
+    exchangeRateKhrPerUsd: owner.exchangeRateKhrPerUsd ?? null,
     signatureDataUrl: owner.signatureDataUrl || '',
     paymentQrDataUrl: owner.paymentQrDataUrl || '',
     status: owner.status

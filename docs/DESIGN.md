@@ -19,6 +19,7 @@
 
 - Payment: ABA PayWay និង manual confirmation fallback
 - Utility billing: flat rate per unit
+- Owner-configured KHR per USD exchange rate is used to convert invoice amounts in either direction; no default rate is assumed
 - Telegram link code: ផុតកំណត់ក្នុង 15 នាទី និងប្រើបានម្ដងទៀតតែម្តង
 - Bot: បង្ហាញវិធីទូទាត់ដែលម្ចាស់កំណត់
 

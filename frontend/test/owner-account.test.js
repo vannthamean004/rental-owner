@@ -29,7 +29,8 @@ describe('owner account view', () => {
         bankName: 'ABA Bank',
         bankAccountName: 'Owner One',
         bankAccountNumber: '000 387 094',
-        bankCurrency: 'USD'
+        bankCurrency: 'USD',
+        exchangeRateKhrPerUsd: 4100.5
       }
     });
     const updateSpy = vi.spyOn(ownerAccountApi, 'updateOwnerBankDetails')
@@ -39,6 +40,12 @@ describe('owner account view', () => {
         bankAccountNumber: '000 987 654',
         bankCurrency: 'USD'
       });
+    const updateExchangeRateSpy = vi.spyOn(
+        ownerAccountApi,
+        'updateOwnerExchangeRate'
+    ).mockResolvedValue({
+        exchangeRateKhrPerUsd: 4200.25
+    });
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -94,6 +101,16 @@ describe('owner account view', () => {
     });
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Invoice bank details saved.');
+    });
+    const exchangeRateInput = host.querySelector('#owner-exchange-rate');
+    expect(exchangeRateInput.value).toBe('4100.5');
+    exchangeRateInput.value = '4200.25';
+    exchangeRateInput.dispatchEvent(new Event('input', { bubbles: true }));
+    host.querySelector('.owner-exchange-rate-card')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      expect(updateExchangeRateSpy).toHaveBeenCalledWith('4200.25');
+      expect(host.textContent).toContain('Currency exchange rate saved.');
     });
 
     app.unmount();

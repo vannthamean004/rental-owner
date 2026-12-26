@@ -28,6 +28,7 @@ const leases = ref([]);
 const rooms = ref([]);
 const billingPeriods = ref([]);
 const meterReadings = ref([]);
+const exchangeRateKhrPerUsd = ref(null);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const printingInvoiceId = ref(null);
@@ -92,6 +93,12 @@ const totalPreview = computed(() =>
   Number(form.value.electricityAmount || 0) +
   Number(form.value.otherAmount || 0)
 );
+const formattedExchangeRate = computed(() => {
+  const rate = Number(exchangeRateKhrPerUsd.value);
+  return rate > 0
+    ? rate.toLocaleString('en-US', { maximumFractionDigits: 4 })
+    : '';
+});
 
 const filteredInvoices = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
@@ -126,19 +133,29 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [invoiceList, leaseList, periodList, roomList, readingList] =
+    const [
+      invoiceList,
+      leaseList,
+      periodList,
+      roomList,
+      readingList,
+      ownerResponse
+    ] =
       await Promise.all([
         listInvoices(),
         listLeases(),
         listBillingPeriods(),
         listUnits(),
-        listMeterReadings()
+        listMeterReadings(),
+        getCurrentOwner()
       ]);
     invoices.value = invoiceList;
     leases.value = leaseList;
     billingPeriods.value = periodList;
     rooms.value = roomList;
     meterReadings.value = readingList;
+    exchangeRateKhrPerUsd.value =
+      ownerResponse?.owner?.exchangeRateKhrPerUsd ?? null;
 
     if (!form.value.leaseId && leaseList.length) {
       form.value.leaseId = leaseList[0].id;
@@ -201,24 +218,35 @@ function fillInvoiceAmounts(
   lease = selectedLeaseAndPeriod().lease,
   period = selectedLeaseAndPeriod().period
 ) {
-  if (!lease || !period || form.value.currency !== 'USD') {
+  if (!lease || !period) {
     form.value.rentAmount = '';
     form.value.waterAmount = '';
     form.value.electricityAmount = '';
     return;
   }
 
-  form.value.rentAmount = lease.monthlyRent == null
-    ? ''
-    : (Number(lease.monthlyRent) / 100).toFixed(2);
-  const amountFor = (utilityType) => {
-    const reading = findMeterReading(lease, period, utilityType);
-    return reading
-      ? (Number(reading.amount) / 100).toFixed(2)
+  const fromUsdCents = (amountInUsdCents) => {
+    if (amountInUsdCents == null) {
+      return '';
+    }
+    const amountInUsd = Number(amountInUsdCents) / 100;
+    if (form.value.currency === 'USD') {
+      return amountInUsd.toFixed(2);
+    }
+    const rate = Number(exchangeRateKhrPerUsd.value);
+    return rate > 0
+      ? String(Math.round(amountInUsd * rate))
       : '';
   };
-  form.value.waterAmount = amountFor('water');
-  form.value.electricityAmount = amountFor('electricity');
+  form.value.rentAmount = fromUsdCents(lease.monthlyRent);
+  const utilityAmount = (utilityType) => {
+    const reading = findMeterReading(lease, period, utilityType);
+    return reading
+      ? fromUsdCents(reading.amount)
+      : '';
+  };
+  form.value.waterAmount = utilityAmount('water');
+  form.value.electricityAmount = utilityAmount('electricity');
 }
 
 function findMeterReading(lease, period, utilityType) {
@@ -254,8 +282,44 @@ watch(
 
 watch(
   () => form.value.currency,
-  () => fillInvoiceAmounts()
+  (currency, previousCurrency) => {
+    if (!previousCurrency) {
+      fillInvoiceAmounts();
+      return;
+    }
+    const rate = Number(exchangeRateKhrPerUsd.value);
+    for (const field of [
+      'rentAmount',
+      'waterAmount',
+      'electricityAmount',
+      'otherAmount'
+    ]) {
+      form.value[field] = convertAmount(
+        form.value[field],
+        previousCurrency,
+        currency,
+        rate
+      );
+    }
+  }
 );
+
+function convertAmount(value, fromCurrency, toCurrency, exchangeRate) {
+  if (value === '' || value == null) {
+    return '';
+  }
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0 || exchangeRate <= 0) {
+    return '';
+  }
+  if (fromCurrency === 'USD' && toCurrency === 'KHR') {
+    return String(Math.round(amount * exchangeRate));
+  }
+  if (fromCurrency === 'KHR' && toCurrency === 'USD') {
+    return (amount / exchangeRate).toFixed(2);
+  }
+  return String(value);
+}
 
 function resetForm() {
   form.value = {
@@ -602,14 +666,17 @@ async function printInvoice(invoice) {
         </div>
       </div>
 
-      <p v-if="form.currency === 'KHR'" class="invoice-form-note">
-        KHR amounts are not auto-converted; enter rent and utility charges manually.
+      <p v-if="form.currency === 'KHR' && !formattedExchangeRate" class="invoice-form-note invoice-form-note--warning">
+        Set the exchange rate in Owner account to convert USD lease and meter amounts. You can still enter KHR amounts manually.
+      </p>
+      <p v-else-if="form.currency === 'KHR'" class="invoice-form-note">
+        Exchange rate: 1 USD = {{ formattedExchangeRate }} KHR. Amounts convert in either direction when you change currency.
       </p>
       <p v-else class="invoice-form-note">
-        Rent and utility charges fill from the selected lease and matching meter readings when available.
+        Rent and utility charges fill from the lease and matching meter readings. The Owner account exchange rate converts amounts between USD and KHR.
       </p>
       <p
-        v-if="form.currency === 'USD' && missingUtilityReadings.length"
+        v-if="missingUtilityReadings.length"
         class="invoice-form-note invoice-form-note--warning"
       >
         Meter readings missing for this billing period: {{ missingUtilityReadings.join(' and ') }}. Add readings or enter charges manually.

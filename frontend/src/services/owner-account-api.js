@@ -40,6 +40,14 @@ export function updateOwnerBankDetails(input) {
   );
 }
 
+export function updateOwnerExchangeRate(exchangeRateKhrPerUsd) {
+  return updateOwnerAccount(
+    '/exchange-rate',
+    { exchangeRateKhrPerUsd },
+    'Unable to update the exchange rate'
+  );
+}
+
 export async function updateOwnerSignature(signatureDataUrl) {
   return updateOwnerAccount(
     '/signature',

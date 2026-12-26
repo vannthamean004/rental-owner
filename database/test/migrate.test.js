@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 24);
+  assert.equal(connection.migrationQueries.length, 25);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -66,7 +66,8 @@ test('applies each migration once across repeated runs', async () => {
     '021_chat_messages',
     '022_owner_bank_details',
     '023_owner_signature',
-    '024_owner_payment_qr'
+    '024_owner_payment_qr',
+    '025_owner_exchange_rate'
   ]);
 });
 
@@ -255,4 +256,11 @@ test('M7 migration defines notifications table', async () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS notifications/);
   assert.match(sql, /FOREIGN KEY \(owner_id\) REFERENCES owners\(id\)/);
   assert.match(sql, /ENUM\('queued', 'sent', 'failed'\)/);
+});
+
+test('owner exchange-rate migration adds a nullable KHR-per-USD rate', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+  const sql = connection.migrationQueries.join('\n');
+  assert.match(sql, /ADD COLUMN exchange_rate_khr_per_usd DECIMAL\(12,4\) NULL/);
 });

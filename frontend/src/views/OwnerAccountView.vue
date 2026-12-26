@@ -1,11 +1,12 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import CurrencyFlag from '../components/CurrencyFlag.vue';
 import StyledSelect from '../components/StyledSelect.vue';
 import { getCurrentOwner } from '../services/auth-api.js';
 import {
   updateOwnerBankDetails,
+  updateOwnerExchangeRate,
   updateOwnerInvoiceImages
 } from '../services/owner-account-api.js';
 
@@ -23,6 +24,16 @@ const isLoading = ref(true);
 const isSaving = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
+const exchangeRateKhrPerUsd = ref('');
+const isSavingExchangeRate = ref(false);
+const exchangeRateErrorMessage = ref('');
+const exchangeRateSuccessMessage = ref('');
+const reverseExchangeRate = computed(() => {
+  const rate = Number(exchangeRateKhrPerUsd.value);
+  return rate > 0
+    ? (1 / rate).toLocaleString('en-US', { maximumFractionDigits: 8 })
+    : '';
+});
 const signatureDataUrl = ref('');
 const savedSignatureDataUrl = ref('');
 const paymentQrDataUrl = ref('');
@@ -45,6 +56,10 @@ async function loadAccount() {
       bankAccountNumber: owner.bankAccountNumber || '',
       bankCurrency: owner.bankCurrency || 'USD'
     };
+    exchangeRateKhrPerUsd.value =
+      owner.exchangeRateKhrPerUsd == null
+        ? ''
+        : String(owner.exchangeRateKhrPerUsd);
     signatureDataUrl.value = owner.signatureDataUrl || '';
     savedSignatureDataUrl.value = signatureDataUrl.value;
     paymentQrDataUrl.value = owner.paymentQrDataUrl || '';
@@ -76,6 +91,31 @@ async function saveBankDetails() {
     errorMessage.value = error.message || 'Unable to save bank details';
   } finally {
     isSaving.value = false;
+  }
+}
+
+async function saveExchangeRate() {
+  isSavingExchangeRate.value = true;
+  exchangeRateErrorMessage.value = '';
+  exchangeRateSuccessMessage.value = '';
+  try {
+    const rate = exchangeRateKhrPerUsd.value;
+    const owner = await updateOwnerExchangeRate(
+      rate == null || rate === '' ? null : String(rate)
+    );
+    if (!owner) {
+      throw new Error('The saved exchange rate was not returned');
+    }
+    exchangeRateKhrPerUsd.value =
+      owner.exchangeRateKhrPerUsd == null
+        ? ''
+        : String(owner.exchangeRateKhrPerUsd);
+    exchangeRateSuccessMessage.value = 'Currency exchange rate saved.';
+  } catch (error) {
+    exchangeRateErrorMessage.value =
+      error.message || 'Unable to save the currency exchange rate';
+  } finally {
+    isSavingExchangeRate.value = false;
   }
 }
 
@@ -289,6 +329,68 @@ onMounted(loadAccount);
         </div>
       </form>
 
+      <form
+        class="card owner-account-card owner-exchange-rate-card"
+        @submit.prevent="saveExchangeRate"
+      >
+        <header class="owner-account-card__header">
+          <div class="owner-account-card__heading">
+            <h2>Currency exchange rate</h2>
+            <p>Set the rate used to convert invoice amounts between USD and KHR.</p>
+          </div>
+        </header>
+        <div class="owner-account-card__body">
+          <p
+            v-if="exchangeRateErrorMessage"
+            class="alert alert-danger owner-exchange-rate-message"
+            role="alert"
+          >
+            {{ exchangeRateErrorMessage }}
+          </p>
+          <p
+            v-if="exchangeRateSuccessMessage"
+            class="alert alert-success owner-exchange-rate-message"
+            role="status"
+          >
+            {{ exchangeRateSuccessMessage }}
+          </p>
+          <div class="owner-account-field">
+            <label class="form-label" for="owner-exchange-rate">
+              KHR per 1 USD
+            </label>
+            <input
+              id="owner-exchange-rate"
+              v-model="exchangeRateKhrPerUsd"
+              class="form-control"
+              type="number"
+              min="0.0001"
+              max="99999999.9999"
+              step="0.0001"
+              inputmode="decimal"
+              placeholder="e.g. 4100"
+              required
+            >
+            <p v-if="reverseExchangeRate" class="owner-exchange-rate-hint">
+              1 USD = {{ Number(exchangeRateKhrPerUsd).toLocaleString('en-US') }} KHR
+              · 1 KHR ≈ {{ reverseExchangeRate }} USD
+            </p>
+            <p v-else class="owner-exchange-rate-hint">
+              Enter the KHR amount for one USD. The reverse rate is calculated automatically.
+            </p>
+          </div>
+          <div class="owner-account-card__footer">
+            <p>Used when filling invoice amounts. You can update it whenever needed.</p>
+            <button
+              class="btn btn-primary"
+              type="submit"
+              :disabled="isSavingExchangeRate"
+            >
+              {{ isSavingExchangeRate ? 'Saving...' : 'Save exchange rate' }}
+            </button>
+          </div>
+        </div>
+      </form>
+
       <section class="card owner-account-card owner-signature-card">
         <header class="owner-account-card__header">
           <div class="owner-account-card__heading">
@@ -451,6 +553,21 @@ onMounted(loadAccount);
 
 .owner-signature-card {
   margin-top: 1rem;
+}
+
+.owner-exchange-rate-card {
+  margin-top: 1rem;
+}
+
+.owner-exchange-rate-message {
+  margin: 0 0 0.85rem;
+  font-size: 0.8rem;
+}
+
+.owner-exchange-rate-hint {
+  margin: 0.45rem 0 0;
+  color: #778198;
+  font-size: 0.72rem;
 }
 
 .owner-account-input-wrap {

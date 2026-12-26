@@ -17,6 +17,7 @@ const owner = {
   bankAccountName: '',
   bankAccountNumber: '',
   bankCurrency: 'USD',
+  exchangeRateKhrPerUsd: null,
   signatureDataUrl: '',
   paymentQrDataUrl: '',
   status: 'active'
@@ -36,6 +37,13 @@ function createOwnerAccountApp() {
     async updateBankDetails(id, details) {
       if (Number(id) !== owner.id) return null;
       Object.assign(owner, details);
+      return owner;
+    },
+    async updateExchangeRate(id, exchangeRateKhrPerUsd) {
+      if (Number(id) !== owner.id) return null;
+      owner.exchangeRateKhrPerUsd = exchangeRateKhrPerUsd === null
+        ? null
+        : Number(exchangeRateKhrPerUsd);
       return owner;
     },
     async updateSignatureDataUrl(id, signatureDataUrl) {
@@ -116,6 +124,40 @@ test('owner bank details reject unsupported currencies', async () => {
       bankAccountName: 'Owner One',
       bankAccountNumber: '000 387 094',
       bankCurrency: 'EUR'
+    });
+
+    test('owner can save and clear the currency exchange rate', async () => {
+      const app = createOwnerAccountApp();
+      const saved = await request(app)
+        .patch('/api/owner-account/exchange-rate')
+        .set('Cookie', ownerCookie())
+        .send({ exchangeRateKhrPerUsd: '4100.5' });
+
+      assert.equal(saved.status, 200);
+      assert.equal(saved.body.data.owner.exchangeRateKhrPerUsd, 4100.5);
+
+      const profile = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', ownerCookie());
+      assert.equal(profile.body.data.owner.exchangeRateKhrPerUsd, 4100.5);
+
+      const cleared = await request(app)
+        .patch('/api/owner-account/exchange-rate')
+        .set('Cookie', ownerCookie())
+        .send({ exchangeRateKhrPerUsd: null });
+      assert.equal(cleared.status, 200);
+      assert.equal(cleared.body.data.owner.exchangeRateKhrPerUsd, null);
+    });
+
+    test('owner exchange rate rejects invalid values', async () => {
+      const app = createOwnerAccountApp();
+      const response = await request(app)
+        .patch('/api/owner-account/exchange-rate')
+        .set('Cookie', ownerCookie())
+        .send({ exchangeRateKhrPerUsd: '0' });
+
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error.code, 'VALIDATION_ERROR');
     });
 
   assert.equal(response.status, 400);
