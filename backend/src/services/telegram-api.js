@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 export const TELEGRAM_MENU_BUTTONS = Object.freeze({
   lease: '📄 ព័ត៌មានកិច្ចសន្យា',
-  bills: '🧾 វិក្កយបត្រ',
+  bills: '🧾 វិក្កយបត្រជួល',
   payments: '💳 ការបង់ប្រាក់',
   pay: '💸 បង់វិក្កយបត្រ',
   menu: '🏠 ម៉ឺនុយ'

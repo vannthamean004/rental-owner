@@ -70,7 +70,7 @@ const nextDueInvoice = computed(() =>
 );
 const pageTitle = computed(() => ({
   lease: 'ព័ត៌មានការជួល',
-  invoices: 'វិក្កយបត្រ',
+  invoices: 'វិក្កយបត្រជួល',
   payments: 'ប្រវត្តិបង់ប្រាក់',
   chat: 'ជជែកជាមួយម្ចាស់ផ្ទះ',
   repairs: 'សំណើជួសជុល'
@@ -485,7 +485,7 @@ onUnmounted(() => {
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <path d="M14 2v6h6M8 13h8M8 17h8" />
                   </svg>
-                </span> វិក្កយបត្រ
+                </span> វិក្កយបត្រជួល
               </button>
               <button type="button" @click="startQuickPayment">
                 <span aria-hidden="true">
@@ -501,7 +501,7 @@ onUnmounted(() => {
                     <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
                     <path d="M3 3v5h5M12 7v5l3 2" />
                   </svg>
-                </span> ប្រវត្តិ
+                </span> ប្រវត្តិបង់ប្រាក់
               </button>
             </div>
           </div>
@@ -537,7 +537,7 @@ onUnmounted(() => {
                   <path d="M14 2v6h6M8 13h8M8 17h8" />
                 </svg>
               </span>
-              <strong>វិក្កយបត្រ</strong>
+              <strong>វិក្កយបត្រជួល</strong>
             </button>
             <button
               type="button"
@@ -602,14 +602,14 @@ onUnmounted(() => {
             <span class="tenant-announcement__icon" aria-hidden="true">⌁</span>
             <div>
               <strong>
-                {{ nextDueInvoice ? 'សូមបង់វិក្កយបត្រតាមកាលកំណត់' : 'មិនមានការបង់ប្រាក់ជំពាក់' }}
+                {{ nextDueInvoice ? 'សូមបង់វិក្កយបត្រជួលតាមកាលកំណត់' : 'មិនមានការបង់ប្រាក់ជំពាក់' }}
               </strong>
               <p v-if="nextDueInvoice">
                 {{ nextDueInvoice.invoiceNumber }} ·
                 {{ formatAmount(nextDueInvoice.totalAmount, nextDueInvoice.currency) }}
                 · {{ formatDate(nextDueInvoice.dueDate) }}
               </p>
-              <p v-else>ស្ថានភាពវិក្កយបត្ររបស់អ្នកទាន់សម័យ។</p>
+              <p v-else>ស្ថានភាពបង់ប្រាក់របស់អ្នកទាន់សម័យ។</p>
             </div>
           </article>
         </section>
@@ -669,8 +669,10 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'invoices'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">INVOICE DETAILS</p>
-              <span class="tenant-section-note">ព័ត៌មានចំនួនទឹកប្រាក់ និងកាលកំណត់</span>
+              <p class="tenant-eyebrow">RENTAL INVOICES</p>
+              <span class="tenant-section-note">
+                តារាងថ្លៃជួល និងការប្រើប្រាស់ទឹកភ្លើងពីម្ចាស់ផ្ទះ
+              </span>
             </div>
             <span class="tenant-count">{{ tenantData?.invoices?.length || 0 }}</span>
           </div>
@@ -682,14 +684,14 @@ onUnmounted(() => {
             >
               <div class="tenant-invoice__header">
                 <div>
-                  <span class="tenant-card__caption">លេខវិក្កយបត្រ</span>
+                  <span class="tenant-card__caption">លេខវិក្កយបត្រជួល</span>
                   <h3>{{ invoice.invoiceNumber }}</h3>
                 </div>
                 <span
                   class="tenant-status"
                   :class="`tenant-status--${invoice.status}`"
                 >
-                  {{ statusLabel(invoice.status) }}
+                  ការបង់ប្រាក់៖ {{ statusLabel(invoice.status) }}
                 </span>
               </div>
               <div class="tenant-invoice__amount">
@@ -732,7 +734,7 @@ onUnmounted(() => {
                 rel="noopener"
                 class="tenant-button tenant-button--wide tenant-invoice__download-button"
               >
-                ទាញយកវិក្កយបត្រ PDF
+                ទាញយកវិក្កយបត្រជួល PDF
               </a>
               <p v-if="!invoice.currency" class="tenant-invoice__warning">
                 សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណជាមុនសិន។
@@ -773,7 +775,7 @@ onUnmounted(() => {
           <div v-else class="tenant-card tenant-empty">
             <span class="tenant-empty__icon" aria-hidden="true">✓</span>
             <div>
-              <h3>មិនមានវិក្កយបត្រ</h3>
+              <h3>មិនមានវិក្កយបត្រជួល</h3>
               <p>ពេលមានវិក្កយបត្រថ្មី វានឹងបង្ហាញនៅទីនេះ។</p>
             </div>
           </div>
@@ -782,8 +784,10 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'payments'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">PAYMENT ACTIVITY</p>
-              <span class="tenant-section-note">ប្រវត្តិនៃការទូទាត់របស់អ្នក</span>
+              <p class="tenant-eyebrow">PAYMENT HISTORY</p>
+              <span class="tenant-section-note">
+                ប្រវត្តិប្រតិបត្តិការបង់ប្រាក់ និងបង្កាន់ដៃទូទាត់
+              </span>
             </div>
             <span class="tenant-count">{{ tenantData?.payments?.length || 0 }}</span>
           </div>

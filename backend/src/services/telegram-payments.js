@@ -125,11 +125,11 @@ export async function createTelegramPaymentQr({
 
 export function formatTelegramPayableInvoices(invoices) {
   if (!invoices.length) {
-    return 'មិនមានវិក្កយបត្រមិនទាន់បង់ទេ។';
+    return 'មិនមានវិក្កយបត្រជួលដែលត្រូវបង់ទេ។';
   }
 
   const lines = [
-    '💳 <b>វិក្កយបត្រមិនទាន់បង់</b>',
+    '💳 <b>វិក្កយបត្រជួលដែលត្រូវបង់</b>',
     '━━━━━━━━━━━━━━━━'
   ];
   for (const invoice of invoices.slice(0, 10)) {
@@ -143,8 +143,8 @@ export function formatTelegramPayableInvoices(invoices) {
   }
   lines.push(
     invoices.some((invoice) => ['USD', 'KHR'].includes(invoice.currency))
-      ? 'ជ្រើសប៊ូតុងវិក្កយបត្រខាងក្រោម ដើម្បីបង្កើត QR ABA។'
-      : 'សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណ USD ឬ KHR លើវិក្កយបត្រ មុនពេលបង្កើត QR។'
+      ? 'ជ្រើសប៊ូតុងវិក្កយបត្រជួលខាងក្រោម ដើម្បីបង្កើត QR ABA។'
+      : 'សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណ USD ឬ KHR លើវិក្កយបត្រជួល មុនពេលបង្កើត QR។'
   );
   return lines.join('\n\n');
 }
@@ -174,7 +174,7 @@ export function formatTelegramPayQrCaption({
   payment
 }) {
   return [
-    `✅ <b>QR បង់ប្រាក់វិក្កយបត្រ ${escapeTelegramHtml(invoice.invoiceNumber)}</b>`,
+    `✅ <b>QR បង់ប្រាក់សម្រាប់វិក្កយបត្រជួល ${escapeTelegramHtml(invoice.invoiceNumber)}</b>`,
     '━━━━━━━━━━━━━━━━',
     `💵 ចំនួនទឹកប្រាក់៖ <b>${formatTelegramCurrency(invoice.amount, invoice.currency)}</b>`,
     `⏳ ផុតកំណត់៖ ${formatTelegramDateTime(payment.qrExpiresAt)}`,

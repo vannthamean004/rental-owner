@@ -113,7 +113,8 @@ test('formatTelegramBillsDetail includes itemized amounts and total', () => {
     }]
   });
 
-  assert.match(text, /🧾 <b>វិក្កយបត្ររបស់អ្នក<\/b>/);
+  assert.match(text, /🧾 <b>វិក្កយបត្រជួលរបស់អ្នក<\/b>/);
+  assert.match(text, /ស្ថានភាពបង់ប្រាក់៖ មិនទាន់បង់/);
   assert.match(text, /ថ្លៃជួល៖ USD \$2,500\.00/);
   assert.match(text, /ទឹក៖ USD \$150\.00/);
   assert.match(text, /ភ្លើង៖ USD \$300\.00/);

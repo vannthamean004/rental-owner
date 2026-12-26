@@ -2,8 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import sparticuzChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
-import { formatTelegramDate, formatTelegramStatus } from
-  './telegram-format.js';
 
 const require = createRequire(import.meta.url);
 const khmerFont = readFileSync(require.resolve(
@@ -49,14 +47,119 @@ function formatAmount(amount, currency) {
   return 'រង់ចាំកំណត់រូបិយប័ណ្ណ';
 }
 
+function formatInvoiceDate(value) {
+  if (!value) {
+    return '—';
+  }
+  const dateOnly = value instanceof Date
+    ? value.toISOString().slice(0, 10)
+    : String(value).slice(0, 10);
+  const date = new Date(`${dateOnly}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) {
+    return escapeHtml(value);
+  }
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(date);
+}
+
+function formatReading(value) {
+  return value === null || value === undefined
+    ? '—'
+    : Number(value).toLocaleString('en-US', {
+        maximumFractionDigits: 3
+      });
+}
+
+function formatRoomLabel(value) {
+  const roomNumber = String(value ?? '')
+    .trim()
+    .replace(/^(?:unit|room)(?:\s*(?:no\.?|number))?\s*/i, '')
+    .trim();
+  return roomNumber ? `Room ${roomNumber}` : 'Room —';
+}
+
+function safeImageDataUrl(value) {
+  const dataUrl = String(value || '');
+  return /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i
+    .test(dataUrl)
+    ? dataUrl
+    : '';
+}
+
 export function buildTelegramInvoiceHtml(invoice) {
+  const readings = invoice.meterReadings || [];
+  const readingFor = (utilityType) =>
+    readings.find((reading) => reading.utilityType === utilityType);
+  const water = readingFor('water');
+  const electricity = readingFor('electricity');
   const lineItems = [
-    ['ថ្លៃជួល', invoice.rentAmount],
-    ['ទឹក', invoice.waterAmount],
-    ['ភ្លើង', invoice.electricityAmount],
-    ['ផ្សេងៗ', invoice.otherAmount]
+    {
+      label: 'Rental Fee · ថ្លៃជួល',
+      quantity: '1',
+      unit: 'Month',
+      unitPrice: formatAmount(invoice.rentAmount, invoice.currency),
+      subtotal: formatAmount(invoice.rentAmount, invoice.currency)
+    },
+    {
+      label: 'Electricity Fee · ថ្លៃអគ្គិសនី',
+      reading: electricity,
+      quantity: electricity ? formatReading(electricity.usage) : '',
+      unit: 'KWh',
+      unitPrice: electricity?.usage
+        ? formatAmount(
+            Number(electricity.amount) / Number(electricity.usage),
+            invoice.currency
+          )
+        : '',
+      subtotal: formatAmount(invoice.electricityAmount, invoice.currency)
+    },
+    {
+      label: 'Water Fee · ថ្លៃទឹក',
+      reading: water,
+      quantity: water ? formatReading(water.usage) : '',
+      unit: 'm³',
+      unitPrice: water?.usage
+        ? formatAmount(
+            Number(water.amount) / Number(water.usage),
+            invoice.currency
+          )
+        : '',
+      subtotal: formatAmount(invoice.waterAmount, invoice.currency)
+    },
+    {
+      label: 'Other Fee · ថ្លៃផ្សេងៗ',
+      quantity: '',
+      unit: '',
+      unitPrice: '',
+      subtotal: formatAmount(invoice.otherAmount, invoice.currency)
+    }
   ];
-  const status = formatTelegramStatus(invoice.status);
+  const owner = invoice.owner || {};
+  const qrImage = ['pending', 'overdue'].includes(invoice.status)
+    ? safeImageDataUrl(
+        invoice.activePaymentQr || owner.paymentQrDataUrl
+      )
+    : '';
+  const signatureImage = safeImageDataUrl(owner.signatureDataUrl);
+  const hasBankDetails = Boolean(
+    owner.bankName ||
+    owner.bankAccountName ||
+    owner.bankAccountNumber
+  );
+  const bankDetails = hasBankDetails
+    ? [
+        owner.bankName && `Bank: ${escapeHtml(owner.bankName)}`,
+        owner.bankAccountName &&
+          `Account name: ${escapeHtml(owner.bankAccountName)}`,
+        owner.bankAccountNumber &&
+          `Account number: ${escapeHtml(owner.bankAccountNumber)}`,
+        owner.bankCurrency && `Currency: ${escapeHtml(owner.bankCurrency)}`
+      ].filter(Boolean)
+    : [];
 
   return `<!doctype html>
 <html lang="km">
@@ -72,95 +175,281 @@ export function buildTelegramInvoiceHtml(invoice) {
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      color: #172437;
+      color: #161616;
       font-family: "Noto Sans Khmer", sans-serif;
-      font-size: 13px;
+      font-size: 10px;
+      line-height: 1.35;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .invoice {
-      border: 1px solid #d8e0e9;
-      border-radius: 14px;
-      padding: 30px;
+    .invoice { width: 100%; }
+    .header {
+      display: flex;
+      min-height: 100px;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 12px;
     }
-    .top {
-      border-bottom: 2px solid #1769aa;
-      padding-bottom: 18px;
-      margin-bottom: 22px;
-    }
+    .property { width: 52%; }
     .eyebrow {
-      color: #1769aa;
+      color: #278457;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+    h1 {
+      margin: 4px 0;
+      color: #278457;
+      font-size: 19px;
+      text-transform: uppercase;
+    }
+    .property p { margin: 3px 0; }
+    .identity { width: 44%; }
+    .identity-row {
+      display: grid;
+      grid-template-columns: 31% minmax(0, 1fr);
+      min-height: 44px;
+      margin-bottom: 6px;
+    }
+    .identity-row > * {
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 7px;
+    }
+    .identity-value {
+      overflow-wrap: anywhere;
+      background: #dce8ca;
+      font-weight: 700;
+    }
+    .identity-row:last-child .identity-value { background: #f5d2b3; }
+    .summary {
+      display: flex;
+      width: 51%;
+      flex-direction: column;
+      margin-bottom: 18px;
+    }
+    .summary-row {
+      display: flex;
+      min-height: 30px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border: 1px solid #222;
+      border-bottom: 0;
+    }
+    .summary-row:last-child { border-bottom: 1px solid #222; }
+    .summary-total strong {
+      min-width: 76px;
+      padding: 3px 6px;
+      background: #e5e5e5;
+      text-align: right;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      break-inside: avoid;
+    }
+    th, td {
+      height: 38px;
+      padding: 6px;
+      border: 1px solid #222;
+      vertical-align: middle;
+    }
+    th {
+      height: 45px;
+      background: #f5f6f4;
+      text-align: center;
+    }
+    th:nth-child(1) { width: 7%; }
+    th:nth-child(2) { width: 40%; }
+    th:nth-child(3), th:nth-child(4) { width: 10%; }
+    th:nth-child(5) { width: 16%; }
+    th:nth-child(6) { width: 17%; }
+    .center { text-align: center; }
+    .right { text-align: right; }
+    .reading {
+      display: block;
+      margin-top: 1px;
+      font-size: 8px;
+      line-height: 1.15;
+    }
+    .total td {
+      height: 38px;
+      background: #e5e5e5;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 1px;
+      text-align: right;
     }
-    h1 { font-size: 24px; margin: 8px 0; }
-    .muted { color: #637287; }
-    .meta, .row, .total {
+    .post-table {
+      display: grid;
+      min-height: 150px;
+      grid-template-columns: minmax(0, 1fr) 120px;
+      gap: 12px;
+      padding-top: 9px;
+      break-inside: avoid;
+    }
+    .post-left {
       display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .note, .signature {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-height: 25px;
+    }
+    .note span {
+      flex: 1;
+      border-bottom: 1px dotted #555;
+    }
+    .signature-line {
+      position: relative;
+      width: 150px;
+      height: 24px;
+      border-bottom: 1px solid #555;
+    }
+    .signature-line img {
+      position: absolute;
+      bottom: 1px;
+      left: 4px;
+      max-width: 140px;
+      max-height: 34px;
+    }
+    .bank-details { display: grid; gap: 2px; font-size: 8px; }
+    .qr {
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      gap: 3px;
+      text-align: center;
+    }
+    .qr img { width: 74px; height: 92px; object-fit: contain; }
+    .footer {
+      display: flex;
+      min-height: 60px;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
+      border-top: 1px solid #777;
+      padding-top: 7px;
+      font-size: 8px;
     }
-    .meta { margin-top: 16px; }
-    .meta > div { min-width: 0; }
-    .meta strong { display: block; margin-top: 4px; }
-    .items { margin-top: 24px; }
-    .row {
-      border-bottom: 1px solid #e8edf2;
-      padding: 12px 0;
-    }
-    .total {
-      background: #eef6ff;
-      border-radius: 10px;
-      margin-top: 16px;
-      padding: 16px;
-      font-size: 15px;
-      font-weight: 700;
-    }
-    .status { margin-top: 20px; text-align: right; }
+    .contact { display: grid; gap: 2px; }
+    .due { white-space: nowrap; }
   </style>
 </head>
 <body>
   <main class="invoice">
-    <header class="top">
-      <div class="eyebrow">RENTAL INVOICE · វិក្កយបត្រជួល</div>
-      <h1>${escapeHtml(invoice.propertyName || 'វិក្កយបត្រ')}</h1>
-      ${invoice.propertyAddress
-        ? `<div class="muted">${escapeHtml(invoice.propertyAddress)}</div>`
-        : ''}
-      <div class="meta">
-        <div>
-          <span class="muted">លេខវិក្កយបត្រ</span>
-          <strong>${escapeHtml(invoice.invoiceNumber)}</strong>
-        </div>
-        <div>
-          <span class="muted">បន្ទប់</span>
-          <strong>${escapeHtml(invoice.unitNumber || '—')}</strong>
-        </div>
+    <header class="header">
+      <div class="property">
+        <div class="eyebrow">RENTAL INVOICE · វិក្កយបត្រជួល</div>
+        <h1>${escapeHtml(invoice.propertyName || 'វិក្កយបត្រជួល')}</h1>
+        <p>${escapeHtml(invoice.propertyAddress || '')}</p>
+        <p>${escapeHtml(formatRoomLabel(invoice.unitNumber))}</p>
       </div>
-      <div class="meta">
-        <div>
-          <span class="muted">អ្នកជួល</span>
-          <strong>${escapeHtml(invoice.tenantName || 'អ្នកជួល')}</strong>
+      <dl class="identity">
+        <div class="identity-row">
+          <dt>Invoice No. / លេខវិក្កយបត្រ</dt>
+          <dd class="identity-value">${escapeHtml(invoice.invoiceNumber)}</dd>
         </div>
-        <div>
-          <span class="muted">កាលកំណត់</span>
-          <strong>${escapeHtml(formatTelegramDate(invoice.dueDate))}</strong>
+        <div class="identity-row">
+          <dt>Invoice To / ជូន</dt>
+          <dd class="identity-value">${escapeHtml(invoice.tenantName || 'អ្នកជួល')}</dd>
         </div>
-      </div>
+      </dl>
     </header>
-    <section class="items">
-      ${lineItems.map(([label, amount]) => `
-        <div class="row">
-          <span>${label}</span>
-          <strong>${escapeHtml(formatAmount(amount, invoice.currency))}</strong>
-        </div>`).join('')}
-      <div class="total">
-        <span>ចំនួនសរុប</span>
-        <span>${escapeHtml(formatAmount(invoice.totalAmount, invoice.currency))}</span>
+    <section class="summary">
+      <div class="summary-row">
+        <span>Invoice Date / កាលបរិច្ឆេទ</span>
+        <strong>${formatInvoiceDate(invoice.createdAt || invoice.dueDate)}</strong>
       </div>
-      <div class="status muted">ស្ថានភាព៖ ${escapeHtml(status)}</div>
+      <div class="summary-row">
+        <span>Billing Period / រយៈពេល</span>
+        <strong>
+          ${formatInvoiceDate(invoice.billingPeriod?.periodStart)} -
+          ${formatInvoiceDate(invoice.billingPeriod?.periodEnd)}
+        </strong>
+      </div>
+      <div class="summary-row summary-total">
+        <span>Total Due / សរុបត្រូវបង់</span>
+        <strong>${escapeHtml(formatAmount(invoice.totalAmount, invoice.currency))}</strong>
+      </div>
     </section>
+    <table>
+      <thead>
+        <tr>
+          <th>Item<br>ល.រ.</th>
+          <th>Description<br>បរិយាយ</th>
+          <th>Quantity<br>បរិមាណ</th>
+          <th>Unit<br>ឯកតា</th>
+          <th>Unit Price<br>តម្លៃឯកតា</th>
+          <th>Sub-Total<br>សរុបរង</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${lineItems.map((item, index) => `
+          <tr>
+            <td class="center">${index + 1}</td>
+            <td>
+              ${item.label}
+              ${item.reading
+                ? `<small class="reading">Previous: ${formatReading(item.reading.previousReading)} · Current: ${formatReading(item.reading.currentReading)}</small>`
+                : ''}
+            </td>
+            <td class="center">${escapeHtml(item.quantity)}</td>
+            <td class="center">${escapeHtml(item.unit)}</td>
+            <td class="center">${escapeHtml(item.unitPrice)}</td>
+            <td class="right">${escapeHtml(item.subtotal)}</td>
+          </tr>`).join('')}
+        ${[5, 6].map((number) => `
+          <tr>
+            <td class="center">${number}</td>
+            <td></td><td></td><td></td><td></td><td></td>
+          </tr>`).join('')}
+        <tr class="total">
+          <td colspan="5">TOTAL DUE / សរុបត្រូវបង់</td>
+          <td>${escapeHtml(formatAmount(invoice.totalAmount, invoice.currency))}</td>
+        </tr>
+      </tbody>
+    </table>
+    <section class="post-table">
+      <div class="post-left">
+        <div class="note"><strong>Note / កំណត់សម្គាល់៖</strong><span></span></div>
+        <div class="signature">
+          <span>Landlord / ម្ចាស់ផ្ទះ៖</span>
+          <div class="signature-line">
+            ${signatureImage
+              ? `<img src="${escapeHtml(signatureImage)}" alt="">`
+              : ''}
+          </div>
+        </div>
+        ${bankDetails.length
+          ? `<div class="bank-details"><strong>BANK DETAILS / ព័ត៌មានធនាគារ</strong>${bankDetails.map((detail) => `<span>${detail}</span>`).join('')}</div>`
+          : ''}
+      </div>
+      ${qrImage
+        ? `<aside class="qr">
+            <strong>សូមស្កេន QR ដើម្បីបង់ប្រាក់</strong>
+            <span>Scan to pay</span>
+            <img src="${escapeHtml(qrImage)}" alt="Payment QR">
+            <small>${escapeHtml(formatAmount(invoice.totalAmount, invoice.currency))}</small>
+          </aside>`
+        : ''}
+    </section>
+    <footer class="footer">
+      <div class="contact">
+        <strong>${escapeHtml(invoice.propertyName || owner.name || 'Rental Owner')}</strong>
+        <span>${escapeHtml(invoice.propertyAddress || '')}</span>
+        ${owner.phone ? `<span>Tel: ${escapeHtml(owner.phone)}</span>` : ''}
+        ${owner.email ? `<span>Email: ${escapeHtml(owner.email)}</span>` : ''}
+      </div>
+      <span class="due">Payment due: ${formatInvoiceDate(invoice.dueDate)}</span>
+    </footer>
   </main>
 </body>
 </html>`;
@@ -178,7 +467,12 @@ export async function renderTelegramInvoicePdf(invoice) {
     await page.setContent(buildTelegramInvoiceHtml(invoice), {
       waitUntil: 'networkidle'
     });
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        Array.from(document.images, (image) => image.decode())
+      );
+    });
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,

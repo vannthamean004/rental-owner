@@ -227,6 +227,8 @@ describe('Telegram tenant Mini App', () => {
     const downloadLink =
       host.querySelector('.tenant-invoice__download-button');
     expect(downloadLink.tagName).toBe('A');
+    expect(host.textContent).toContain('លេខវិក្កយបត្រជួល');
+    expect(host.textContent).toContain('ការបង់ប្រាក់៖ មិនទាន់បង់');
     expect(downloadLink.getAttribute('href')).toBe(
       '/api/telegram/mini-app/invoices/8/pdf?token=signed-pdf-token'
     );

@@ -219,6 +219,8 @@ V1 គណនា `usage = current - previous` និង `amount = usage * flat_ra
 - `POST /api/telegram/maintenance`
 - `GET /api/telegram/maintenance/:id`
 
+The rental invoice PDF contains the billing period, utility-meter readings, charges, and payment QR when available. Payment status and transaction history are shown separately in the tenant payment view.
+
 ### 5.3 ABA PayWay API
 
 - `POST /api/payments/aba-payway/create`

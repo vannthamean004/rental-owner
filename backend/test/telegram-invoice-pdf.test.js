@@ -17,12 +17,32 @@ test('invoice PDF HTML escapes user-controlled fields and includes Khmer details
     totalAmount: 275000,
     currency: 'USD',
     status: 'pending',
-    dueDate: '2026-12-20'
+    dueDate: '2026-12-20',
+    billingPeriod: {
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31'
+    },
+    meterReadings: [{
+      utilityType: 'water',
+      previousReading: 120,
+      currentReading: 125,
+      usage: 5,
+      amount: 200
+    }],
+    owner: {
+      name: 'Owner',
+      paymentQrDataUrl: 'data:image/png;base64,cXItZGF0YQ=='
+    }
   });
 
   assert.match(html, /&lt;script&gt;run\(\)&lt;\/script&gt;/);
   assert.match(html, /Street &amp; 1/);
+  assert.match(html, /RENTAL INVOICE · វិក្កយបត្រជួល/);
   assert.match(html, /ថ្លៃជួល/);
   assert.match(html, /\$2,500\.00/);
+  assert.match(html, /Billing Period/);
+  assert.match(html, /Previous: 120 · Current: 125/);
+  assert.match(html, /data:image\/png;base64,cXItZGF0YQ==/);
+  assert.doesNotMatch(html, /ស្ថានភាព៖/);
   assert.doesNotMatch(html, /<script>run\(\)<\/script>/);
 });

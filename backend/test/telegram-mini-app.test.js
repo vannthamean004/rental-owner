@@ -75,11 +75,44 @@ function miniAppPool({
           due_date: '2026-12-20',
           tenant_id: 7,
           tenant_name: 'Correct Tenant Name',
+          unit_id: 5,
           unit_number: 'B-05',
           property_name: 'Correct Property',
           property_address: 'Street 1',
-          created_at: '2026-12-01'
+          created_at: '2026-12-01',
+          period_start: '2026-12-01',
+          period_end: '2026-12-31',
+          owner_name: 'Owner',
+          owner_phone: '012345678',
+          owner_email: 'owner@example.com',
+          bank_name: 'ABA',
+          bank_account_name: 'Owner Account',
+          bank_account_number: '123456',
+          bank_currency: 'USD',
+          signature_data_url: '',
+          payment_qr_data_url: '',
+          active_payment_qr: 'data:image/png;base64,cXItZGF0YQ=='
         }]];
+      }
+      if (sql.includes('FROM meter_readings')) {
+        return [[
+          {
+            utility_type: 'water',
+            previous_reading: '120.000',
+            current_reading: '125.000',
+            usage_amount: '5.000',
+            flat_rate: 40,
+            amount: 200
+          },
+          {
+            utility_type: 'electricity',
+            previous_reading: '900.000',
+            current_reading: '950.000',
+            usage_amount: '50.000',
+            flat_rate: 110,
+            amount: 5500
+          }
+        ]];
       }
       if (sql.includes('FROM payments p')) {
         return [[{
@@ -230,6 +263,15 @@ test('Mini App downloads an invoice PDF using an invoice-scoped signed link', as
   assert.equal(generated.length, 1);
   assert.equal(generated[0].tenantName, 'Correct Tenant Name');
   assert.equal(generated[0].unitNumber, 'B-05');
+  assert.deepEqual(generated[0].billingPeriod, {
+    periodStart: '2026-12-01',
+    periodEnd: '2026-12-31'
+  });
+  assert.equal(generated[0].meterReadings[0].usage, 5);
+  assert.equal(
+    generated[0].activePaymentQr,
+    'data:image/png;base64,cXItZGF0YQ=='
+  );
   assert.equal(wrongInvoice.status, 404);
 });
 
