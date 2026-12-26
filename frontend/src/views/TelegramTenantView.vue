@@ -19,6 +19,7 @@ import {
 const activeTab = ref('home');
 const tenantData = ref(null);
 const isLoading = ref(true);
+const isBalanceVisible = ref(true);
 const printingInvoiceId = ref(null);
 const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
@@ -434,19 +435,52 @@ onUnmounted(() => {
           <div class="tenant-summary">
             <div class="tenant-summary__top">
               <div class="tenant-summary__copy">
-                <span class="tenant-summary__label">សមតុល្យត្រូវបង់</span>
+                <div class="tenant-summary__label">
+                  <span>សមតុល្យត្រូវបង់</span>
+                  <button
+                    type="button"
+                    class="tenant-summary__visibility"
+                    :aria-label="isBalanceVisible ? 'លាក់សមតុល្យ' : 'បង្ហាញសមតុល្យ'"
+                    :aria-pressed="!isBalanceVisible"
+                    @click="isBalanceVisible = !isBalanceVisible"
+                  >
+                    <svg
+                      v-if="isBalanceVisible"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                      <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8" />
+                    </svg>
+                  </button>
+                </div>
                 <strong>
-                  {{ totalDueCurrency
+                  {{ isBalanceVisible
+                    ? totalDueCurrency
                     ? formatAmount(totalDue, totalDueCurrency)
                     : unpaidInvoices.length
                       ? 'ច្រើនរូបិយប័ណ្ណ'
-                      : formatAmount(0, 'USD') }}
+                      : formatAmount(0, 'USD')
+                    : '••••••' }}
                 </strong>
-                <span class="tenant-summary__hint">
-                  {{ unpaidInvoices.length
-                    ? `${unpaidInvoices.length} វិក្កយបត្រមិនទាន់បង់`
-                    : 'មិនមានវិក្កយបត្រមិនទាន់បង់ទេ' }}
-                </span>
               </div>
               <span class="tenant-summary__unit">
                 Unit {{ tenantData?.lease?.unitNumber || '—' }}
@@ -2345,11 +2379,11 @@ onUnmounted(() => {
 
 .tenant-summary {
   display: grid;
-  min-height: 0;
-  gap: 0.9rem;
-  padding: 1.15rem 1.1rem 0;
-  border: 1px solid rgb(101 202 220 / 42%);
-  border-radius: 23px;
+  min-height: 145px;
+  grid-template-rows: 1fr auto;
+  padding: 0.8rem 1rem 0;
+  border: 1px solid rgb(101 202 220 / 48%);
+  border-radius: 17px;
   background:
     linear-gradient(135deg, rgb(41 91 113 / 47%), rgb(24 54 77 / 76%)),
     rgb(18 43 65 / 90%);
@@ -2361,29 +2395,53 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  min-height: 80px;
   gap: 0.6rem;
 }
 
 .tenant-summary__copy {
   display: grid;
   min-width: 0;
-  gap: 0.3rem;
+  align-content: start;
+  gap: 0.12rem;
 }
 
 .tenant-summary__label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   color: #a9bdcf;
   font-size: 0.75rem;
+}
+
+.tenant-summary__visibility {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #91a9bd;
+}
+
+.tenant-summary__visibility svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tenant-summary__visibility:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #6de5e7;
+  outline-offset: 2px;
 }
 
 .tenant-summary__copy strong {
   color: #f7fbff;
   font-size: clamp(1.9rem, 9vw, 2.45rem);
   font-weight: 780;
-}
-
-.tenant-summary__hint {
-  color: #91a9bd;
-  font-size: 0.68rem;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
 }
 
 .tenant-summary__unit {
@@ -2410,7 +2468,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 0.38rem;
-  padding: 0.8rem 0.2rem;
+  padding: 0.68rem 0.2rem;
   border: 0;
   background: transparent;
   color: #e3eef8;
@@ -2427,6 +2485,14 @@ onUnmounted(() => {
   align-items: center;
   color: #60d9dd;
   font-size: 1.1rem;
+}
+
+.tenant-summary__actions button:nth-child(2) span {
+  color: #ff777e;
+}
+
+.tenant-summary__actions button:nth-child(3) span {
+  color: #69aef7;
 }
 
 .tenant-summary__actions button svg {

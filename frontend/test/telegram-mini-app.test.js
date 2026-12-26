@@ -104,6 +104,21 @@ describe('Telegram tenant Mini App', () => {
     expect(host.querySelectorAll('.tenant-summary__actions svg')).toHaveLength(3);
     expect(host.querySelector('.tenant-card__icon svg')).not.toBeNull();
     expect(host.querySelectorAll('.tenant-shortcut__icon svg')).toHaveLength(6);
+    const balanceVisibility = host.querySelector('.tenant-summary__visibility');
+    expect(host.querySelector('.tenant-summary__copy strong').textContent)
+      .toContain('$2,800.00');
+    balanceVisibility.click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-summary__copy strong').textContent)
+        .toContain('••••••');
+      expect(balanceVisibility.getAttribute('aria-label'))
+        .toBe('បង្ហាញសមតុល្យ');
+    });
+    balanceVisibility.click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-summary__copy strong').textContent)
+        .toContain('$2,800.00');
+    });
 
     clickShortcut(host, 'វិក្កយបត្រ');
     await vi.waitFor(() => {
