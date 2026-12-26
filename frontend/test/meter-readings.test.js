@@ -3,8 +3,37 @@ import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import MeterReadingsView from '../src/views/MeterReadingsView.vue';
 import * as buildingApi from '../src/services/building-api.js';
+import * as billingPeriodApi from '../src/services/billing-period-api.js';
+import * as leaseApi from '../src/services/lease-api.js';
 import * as meterApi from '../src/services/meter-reading-api.js';
 import * as unitApi from '../src/services/unit-api.js';
+
+function dateOffset(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
+}
+
+function displayDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(new Date(year, month - 1, day));
+}
+
+const currentPeriod = {
+  id: 8,
+  leaseId: 12,
+  periodStart: dateOffset(-7),
+  periodEnd: dateOffset(7),
+  status: 'open'
+};
 
 function createMeterReadingsApp() {
   const router = createRouter({
@@ -67,6 +96,12 @@ describe('meter readings view', () => {
     vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
       { id: 1, name: 'Building A' }
     ]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 12, unitId: 1, status: 'active' }
+    ]);
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([
+      currentPeriod
+    ]);
   });
 
   afterEach(() => {
@@ -102,6 +137,12 @@ describe('meter readings view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('A-101');
     });
+    expect(host.querySelector('#meter-period-start').getAttribute('aria-label'))
+      .toContain(displayDate(currentPeriod.periodStart));
+    expect(host.querySelector('#meter-period-end').getAttribute('aria-label'))
+      .toContain(displayDate(currentPeriod.periodEnd));
+    expect(host.textContent)
+      .toContain("Dates use this room's current billing period");
     expect(host.textContent).toContain('25');
     expect(host.textContent).toContain('$375.00');
     expect(host.textContent).toContain('1 Jan 2026');
@@ -142,6 +183,62 @@ describe('meter readings view', () => {
     expect(host.querySelector('#meter-unit-filter')
       .closest('.styled-select').textContent)
       .toContain('Room A-101 - Building A');
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('updates the default period when the selected room changes', async () => {
+    vi.spyOn(meterApi, 'listMeterReadings').mockResolvedValue([]);
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 1, buildingId: 1, unitNumber: 'A-101' },
+      { id: 2, buildingId: 1, unitNumber: 'A-102' }
+    ]);
+    leaseApi.listLeases.mockResolvedValue([
+      { id: 12, unitId: 1, status: 'active' },
+      { id: 13, unitId: 2, status: 'active' }
+    ]);
+    const secondPeriod = {
+      id: 9,
+      leaseId: 13,
+      periodStart: dateOffset(-4),
+      periodEnd: dateOffset(10),
+      status: 'open'
+    };
+    billingPeriodApi.listBillingPeriods.mockResolvedValue([
+      currentPeriod,
+      secondPeriod
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createMeterReadingsApp();
+    app.mount(host);
+    await router.push('/meter-readings');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-period-start').getAttribute('aria-label'))
+        .toContain(displayDate(currentPeriod.periodStart));
+    });
+    host.querySelector('#meter-unit').click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-unit')
+        .closest('.styled-select')
+        .querySelectorAll('.styled-select__option')).toHaveLength(2);
+    });
+    [...host.querySelector('#meter-unit')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('A-102'))
+      .click();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#meter-period-start').getAttribute('aria-label'))
+        .toContain(displayDate(secondPeriod.periodStart));
+      expect(host.querySelector('#meter-period-end').getAttribute('aria-label'))
+        .toContain(displayDate(secondPeriod.periodEnd));
+    });
 
     app.unmount();
     host.remove();

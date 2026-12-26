@@ -143,9 +143,11 @@ Telegram `user_id` ត្រូវ unique សម្រាប់ tenant ដែល
 
 V1 គណនា `usage = current - previous` និង `amount = usage * flat_rate`។
 ទម្រង់ meter readings បំពេញ previous reading និង flat rate ពីកំណត់ត្រាចុងក្រោយ
-របស់បន្ទប់/utility ដូចគ្នា ហើយអាចកែតម្រូវដោយដៃបាន។
+របស់បន្ទប់/utility ដូចគ្នា ហើយអាចកែតម្រូវដោយដៃបាន។ Period start/end បំពេញពី
+billing period បច្ចុប្បន្នរបស់ lease សកម្មក្នុងបន្ទប់ ហើយអាចកែតម្រូវបាន។
 Invoice form បំពេញ rent និង utility charges ជា USD ពី lease និង meter readings
-ដែលត្រូវនឹង billing period; KHR ត្រូវបញ្ចូលដោយដៃរហូតដល់មាន exchange rate។
+ដែលត្រូវនឹង billing period; owner-configured KHR/USD exchange rate ប្រើសម្រាប់
+បម្លែងចំនួនវិក្កយបត្រទាំងពីរទិស។
 
 #### `payments`
 

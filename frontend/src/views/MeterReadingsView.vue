@@ -10,11 +10,15 @@ import {
 } from '../services/meter-reading-api.js';
 import { listBuildings } from '../services/building-api.js';
 import { listUnits } from '../services/unit-api.js';
+import { listLeases } from '../services/lease-api.js';
+import { listBillingPeriods } from '../services/billing-period-api.js';
 import { formatRoomLabel } from '../utils/room-label.js';
 
 const meterReadings = ref([]);
 const units = ref([]);
 const buildings = ref([]);
+const leases = ref([]);
+const billingPeriods = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
@@ -52,6 +56,25 @@ const unitFilterOptions = computed(() => [
     value: String(option.value)
   }))
 ]);
+const defaultBillingPeriod = computed(() =>
+  findDefaultBillingPeriod(form.value.unitId)
+);
+const defaultBillingPeriodHint = computed(() => {
+  const period = defaultBillingPeriod.value;
+  if (!period) {
+    return 'No billing period found for this room. Enter the dates manually.';
+  }
+  const today = localDateString(new Date());
+  const periodStart = dateOnly(period.periodStart);
+  const periodEnd = dateOnly(period.periodEnd);
+  if (periodStart <= today && periodEnd >= today) {
+    return "Dates use this room's current billing period; adjust if needed.";
+  }
+  if (periodStart > today) {
+    return "No current period was found; dates use this room's next scheduled period.";
+  }
+  return "No current or upcoming period was found; dates use the latest past period.";
+});
 const form = ref({
   unitId: '',
   utilityType: 'water',
@@ -115,17 +138,28 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [readingList, unitList, buildingList] = await Promise.all([
+    const [
+      readingList,
+      unitList,
+      buildingList,
+      leaseList,
+      billingPeriodList
+    ] = await Promise.all([
       listMeterReadings(),
       listUnits(),
-      listBuildings()
+      listBuildings(),
+      listLeases(),
+      listBillingPeriods()
     ]);
     meterReadings.value = readingList;
     units.value = unitList;
     buildings.value = buildingList;
+    leases.value = leaseList;
+    billingPeriods.value = billingPeriodList;
     if (!form.value.unitId && unitList.length) {
       form.value.unitId = unitList[0].id;
     }
+    fillDefaultPeriodDates(form.value.unitId);
     fillFromLatestReading();
   } catch (error) {
     errorMessage.value =
@@ -133,6 +167,75 @@ async function loadData() {
   } finally {
     isLoading.value = false;
   }
+}
+
+function findDefaultBillingPeriod(unitId) {
+  if (!unitId) {
+    return null;
+  }
+  const activeLeaseIds = new Set(
+    leases.value
+      .filter((lease) =>
+        String(lease.unitId) === String(unitId) &&
+        lease.status === 'active'
+      )
+      .map((lease) => String(lease.id))
+  );
+  const periods = billingPeriods.value.filter((period) =>
+    activeLeaseIds.has(String(period.leaseId)) &&
+    period.status !== 'cancelled' &&
+    period.periodStart &&
+    period.periodEnd
+  );
+  if (!periods.length) {
+    return null;
+  }
+
+  const today = localDateString(new Date());
+  const current = periods
+    .filter((period) =>
+      dateOnly(period.periodStart) <= today &&
+      dateOnly(period.periodEnd) >= today
+    )
+    .sort((first, second) =>
+      dateOnly(second.periodStart).localeCompare(dateOnly(first.periodStart))
+    );
+  if (current.length) {
+    return current[0];
+  }
+
+  const upcoming = periods
+    .filter((period) => dateOnly(period.periodStart) > today)
+    .sort((first, second) =>
+      dateOnly(first.periodStart).localeCompare(dateOnly(second.periodStart))
+    );
+  if (upcoming.length) {
+    return upcoming[0];
+  }
+
+  return periods.sort((first, second) =>
+    dateOnly(second.periodEnd).localeCompare(dateOnly(first.periodEnd))
+  )[0];
+}
+
+function fillDefaultPeriodDates(unitId) {
+  if (editingId.value) {
+    return;
+  }
+  const period = findDefaultBillingPeriod(unitId);
+  form.value.periodStart = period ? dateOnly(period.periodStart) : '';
+  form.value.periodEnd = period ? dateOnly(period.periodEnd) : '';
+}
+
+function dateOnly(value) {
+  return String(value || '').slice(0, 10);
+}
+
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function fillFromLatestReading() {
@@ -172,6 +275,11 @@ function fillFromLatestReading() {
 }
 
 watch(
+  () => form.value.unitId,
+  (unitId) => fillDefaultPeriodDates(unitId)
+);
+
+watch(
   () => [
     form.value.unitId,
     form.value.utilityType,
@@ -206,6 +314,7 @@ function resetForm() {
     currentReading: '',
     flatRate: ''
   };
+  fillDefaultPeriodDates(form.value.unitId);
 }
 
 async function submit() {
@@ -354,6 +463,9 @@ function utilityLabel(utilityType) {
             v-model="form.periodEnd"
             label="Period end"
           />
+          <small v-if="!editingId" class="meter-auto-fill-hint">
+            {{ defaultBillingPeriodHint }}
+          </small>
         </div>
         <div class="meter-field">
           <label class="form-label" for="meter-previous">Previous reading</label>
