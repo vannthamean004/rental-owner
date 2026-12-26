@@ -280,6 +280,55 @@ describe('Telegram tenant Mini App', () => {
     unmount();
   });
 
+  it('explains that a paid invoice QR can no longer be used', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn(),
+        setHeaderColor: vi.fn(),
+        setBackgroundColor: vi.fn()
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue({
+        ...tenantData,
+        invoices: [{ ...tenantData.invoices[0], status: 'paid' }],
+        payments: [{
+          id: 17,
+          invoiceId: 8,
+          amount: 280000,
+          currency: 'USD',
+          status: 'paid',
+          qrImage: 'data:image/png;base64,cXItZGF0YQ=='
+        }]
+      });
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    clickShortcut(host, 'វិក្កយបត្រ');
+
+    await vi.waitFor(() => {
+      expect(host.textContent)
+        .toContain('វិក្កយបត្រនេះបានបង់រួចហើយ');
+    });
+    expect(host.textContent)
+      .toContain('QR នេះមិនអាចប្រើសម្រាប់បង់ម្ដងទៀតបានទេ');
+    expect(
+      host.querySelector('img[alt="QR បង់ប្រាក់ដែលម្ចាស់ផ្ទះផ្ញើ"]')
+    ).toBeNull();
+    expect(
+      [...host.querySelectorAll('button')]
+        .some((button) => button.textContent.includes('បង់ឥឡូវ'))
+    ).toBe(false);
+
+    unmount();
+  });
+
   it('lets a linked tenant submit a maintenance request', async () => {
     originalTelegram = window.Telegram;
     originalTitle = document.title;

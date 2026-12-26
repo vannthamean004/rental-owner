@@ -93,6 +93,7 @@ test('ABA QR request signs the documented ordered fields with HMAC-SHA512', () =
   assert.equal(body.amount, '12.50');
   assert.equal(body.req_time, '20260101000000');
   assert.equal(body.payment_option, 'abapay_khqr');
+  assert.equal(body.lifetime, String(120 * 24 * 60));
   assert.equal(body.hash, expectedHash);
   assert.equal(request.providerReference, body.tran_id);
 });
@@ -126,12 +127,22 @@ test('ABA QR client sends request to Sandbox and validates QR response', async (
     providerReference: 'ABCDEF0123456789ABCD'
   });
   const sentBody = JSON.parse(calls[0].options.body);
+  const expectedLifetimeMs = 120 * 24 * 60 * 60 * 1000;
+  const checkedAt = Date.now();
 
   assert.match(calls[0].url, /checkout-sandbox\.payway\.com\.kh/);
   assert.match(calls[0].url, /payments\/generate-qr$/);
   assert.equal(sentBody.amount, '12.50');
+  assert.equal(sentBody.lifetime, String(120 * 24 * 60));
   assert.equal(qr.qrString, '000201');
   assert.equal(qr.deeplink, 'abamobilebank://payment');
+  assert.ok(
+    qr.expiresAt.getTime() >=
+      checkedAt + expectedLifetimeMs - 5000
+  );
+  assert.ok(
+    qr.expiresAt.getTime() <= checkedAt + expectedLifetimeMs
+  );
 });
 
 test('ABA client rejects malformed QR responses', async () => {

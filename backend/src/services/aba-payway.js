@@ -8,6 +8,7 @@ const SANDBOX_API_URL = 'https://checkout-sandbox.payway.com.kh';
 const QR_ENDPOINT = '/api/payment-gateway/v1/payments/generate-qr';
 const CHECK_ENDPOINT =
   '/api/payment-gateway/v1/payments/check-transaction-2';
+const ABA_QR_LIFETIME_MAX_MINUTES = 120 * 24 * 60;
 
 export class AbaPayWayError extends Error {
   constructor(code, message, cause) {
@@ -235,7 +236,7 @@ export function createAbaPayWayRequest({
       invoice_id: Number(invoiceId)
     }),
     payout: '',
-    lifetime: '30',
+    lifetime: String(ABA_QR_LIFETIME_MAX_MINUTES),
     qr_image_template: 'template3_color',
     credit_narration: '',
     debit_narration: '',
@@ -422,7 +423,9 @@ export function createAbaPayWayClient({
           typeof response.abapay_deeplink === 'string'
             ? response.abapay_deeplink
             : null,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000)
+        expiresAt: new Date(
+          Date.now() + ABA_QR_LIFETIME_MAX_MINUTES * 60 * 1000
+        )
       };
     },
 

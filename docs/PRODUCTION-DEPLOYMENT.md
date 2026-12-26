@@ -32,6 +32,10 @@ The callback is only a notification: the backend validates PayWay's
 PayWay before changing payment or invoice status. Confirm the callback domain
 is whitelisted with ABA PayWay.
 
+ABA QR transactions use the maximum supported lifetime of 120 days. Once
+PayWay confirms payment, the invoice becomes paid and its QR is no longer
+available for another payment; the tenant invoice screen shows this status.
+
 Invoices created before currency support are intentionally left without a
 currency. Assign USD or KHR from Payments before creating a QR; USD invoice
 amounts are stored in cents, while KHR amounts are whole riel.

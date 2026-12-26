@@ -728,6 +728,13 @@ onUnmounted(() => {
                   {{ payingInvoiceId === invoice.id ? 'កំពុងរៀបចំ...' : 'បង់ឥឡូវ' }}
                 </button>
               </div>
+              <p
+                v-if="invoice.status === 'paid'"
+                class="tenant-invoice__paid-notice"
+                role="status"
+              >
+                វិក្កយបត្រនេះបានបង់រួចហើយ។ QR នេះមិនអាចប្រើសម្រាប់បង់ម្ដងទៀតបានទេ។
+              </p>
               <a
                 :href="invoicePdfUrl(invoice)"
                 target="_blank"
@@ -1060,7 +1067,7 @@ onUnmounted(() => {
             : '✓ សាកល្បងបានបង់រួច (Demo)' }}
         </button>
         <p class="tenant-modal__hint">
-          ពិនិត្យចំនួនទឹកប្រាក់ឲ្យត្រឹមត្រូវ មុនពេលបញ្ជាក់ការបង់។
+          ពិនិត្យចំនួនទឹកប្រាក់ឲ្យត្រឹមត្រូវ។ QR នេះនឹងមិនអាចប្រើបានទៀតទេ បន្ទាប់ពីការបង់ប្រាក់ជោគជ័យ។
         </p>
       </section>
     </div>
@@ -1587,6 +1594,17 @@ onUnmounted(() => {
   margin: 0.6rem 0 0;
   color: #aa7a22;
   font-size: 0.67rem;
+}
+
+.tenant-invoice__paid-notice {
+  margin: 0.6rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #d0eee4;
+  border-radius: 10px;
+  background: #effaf6;
+  color: #177d63;
+  font-size: 0.72rem;
+  font-weight: 650;
 }
 
 .tenant-invoice__qr-card {
