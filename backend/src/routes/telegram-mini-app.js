@@ -3,8 +3,13 @@ import { MaintenanceRequestRepositoryError } from
   '../repositories/maintenance-request-repository.js';
 import {
   TelegramBillsError,
+  findTelegramInvoiceForDownload,
   findTelegramInvoices
 } from '../services/telegram-bills.js';
+import {
+  createTelegramInvoiceDownloadToken,
+  verifyTelegramInvoiceDownloadToken
+} from '../services/telegram-invoice-download.js';
 import {
   TelegramLeaseError,
   findTelegramLease,
@@ -61,6 +66,7 @@ export function createTelegramMiniAppRouter({
   paymentRepository,
   abaPayWayClient,
   paymentTransitionService,
+  invoicePdfRenderer,
   demoMode = String(process.env.ABA_PAYWAY_DEMO_MODE).toLowerCase() === 'true'
 }) {
   const router = Router();
@@ -170,7 +176,12 @@ export function createTelegramMiniAppRouter({
             totalAmount: invoice.totalAmount,
             currency: invoice.currency,
             status: invoice.status,
-            dueDate: invoice.dueDate
+            dueDate: invoice.dueDate,
+            pdfToken: createTelegramInvoiceDownloadToken({
+              invoiceId: invoice.invoiceId,
+              telegramUserId: identity.userId,
+              botToken
+            })
           })),
           payments: payments.payments.map((payment) => {
             const qrIsAvailable =
@@ -220,6 +231,60 @@ export function createTelegramMiniAppRouter({
           return sendUnlinkedError(res);
         }
       }
+      return next(error);
+    }
+  });
+
+  router.get('/invoices/:invoiceId/pdf', async (req, res, next) => {
+    const invoiceId = Number(req.params.invoiceId);
+    if (!Number.isSafeInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(404).send('វិក្កយបត្រនេះមិនអាចទាញយកបានទេ។');
+    }
+
+    const token = verifyTelegramInvoiceDownloadToken({
+      token: req.query.token,
+      invoiceId,
+      botToken
+    });
+    if (!token) {
+      return res.status(404).send(
+        'តំណទាញយកមិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។ សូមបើក Mini App ម្ដងទៀត។'
+      );
+    }
+
+    try {
+      const invoice = await findTelegramInvoiceForDownload(
+        pool,
+        token.telegramUserId,
+        invoiceId
+      );
+      if (!invoice) {
+        return res.status(404).send('រកមិនឃើញវិក្កយបត្រនេះទេ។');
+      }
+      if (typeof invoicePdfRenderer !== 'function') {
+        return res.status(503).send(
+          'សេវាកម្មបង្កើត PDF មិនទាន់ដំណើរការទេ។'
+        );
+      }
+
+      const pdf = await invoicePdfRenderer(invoice);
+      if (!Buffer.isBuffer(pdf)) {
+        throw new Error('Invoice PDF renderer must return a Buffer');
+      }
+
+      const safeInvoiceNumber = String(
+        invoice.invoiceNumber || `invoice-${invoice.id}`
+      )
+        .replace(/[^a-z0-9._-]+/gi, '-')
+        .replace(/^-+|-+$/g, '') || `invoice-${invoice.id}`;
+      res.set({
+        'Cache-Control': 'private, no-store, max-age=0',
+        'Content-Type': 'application/pdf',
+        'Content-Disposition':
+          `attachment; filename="${safeInvoiceNumber}.pdf"`
+      });
+      return res.status(200).send(pdf);
+    } catch (error) {
       return next(error);
     }
   });

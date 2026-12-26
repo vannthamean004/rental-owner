@@ -73,7 +73,12 @@ function miniAppPool({
           currency: 'USD',
           status: 'pending',
           due_date: '2026-12-20',
-          tenant_id: 7
+          tenant_id: 7,
+          tenant_name: 'Correct Tenant Name',
+          unit_number: 'B-05',
+          property_name: 'Correct Property',
+          property_address: 'Street 1',
+          created_at: '2026-12-01'
         }]];
       }
       if (sql.includes('FROM payments p')) {
@@ -189,6 +194,43 @@ test('Mini App data is scoped to the signed Telegram user and omits payment secr
     Object.hasOwn(response.body.data.payments[0], 'qrImage'),
     false
   );
+});
+
+test('Mini App downloads an invoice PDF using an invoice-scoped signed link', async () => {
+  const generated = [];
+  const pdf = Buffer.from('%PDF-1.7\ninvoice pdf');
+  const app = createApp({
+    telegramLinkRepository: {},
+    telegramBotToken: botToken,
+    pool: miniAppPool(),
+    telegramInvoicePdfRenderer: async (invoice) => {
+      generated.push(invoice);
+      return pdf;
+    }
+  });
+  const session = await request(app)
+    .post('/api/telegram/mini-app/session')
+    .send({ initData: createInitData() });
+  const token = session.body.data.invoices[0].pdfToken;
+  const response = await request(app)
+    .get('/api/telegram/mini-app/invoices/10/pdf')
+    .query({ token });
+  const wrongInvoice = await request(app)
+    .get('/api/telegram/mini-app/invoices/11/pdf')
+    .query({ token });
+
+  assert.equal(session.status, 200);
+  assert.equal(response.status, 200);
+  assert.match(response.headers['content-type'], /application\/pdf/);
+  assert.match(
+    response.headers['content-disposition'],
+    /attachment; filename="INV-10\.pdf"/
+  );
+  assert.equal(response.body.toString(), pdf.toString());
+  assert.equal(generated.length, 1);
+  assert.equal(generated[0].tenantName, 'Correct Tenant Name');
+  assert.equal(generated[0].unitNumber, 'B-05');
+  assert.equal(wrongInvoice.status, 404);
 });
 
 test('Mini App uses the linked tenant name even when there is no lease', async () => {

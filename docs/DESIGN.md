@@ -209,6 +209,8 @@ V1 គណនា `usage = current - previous` និង `amount = usage * flat_ra
 ### 5.2 Tenant / Telegram API
 
 - `POST /api/telegram/webhook`
+- `POST /api/telegram/mini-app/session`
+- `GET /api/telegram/mini-app/invoices/:invoiceId/pdf` (signed session token, valid for one hour)
 - `POST /api/telegram/link`
 - `GET /api/telegram/me`
 - `GET /api/telegram/lease`

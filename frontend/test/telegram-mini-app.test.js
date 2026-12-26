@@ -4,11 +4,6 @@ import TelegramTenantView from '../src/views/TelegramTenantView.vue';
 import * as telegramMiniAppApi
   from '../src/services/telegram-mini-app-api.js';
 
-const { html2pdfMock } = vi.hoisted(() => ({
-  html2pdfMock: vi.fn()
-}));
-vi.mock('html2pdf.js', () => ({ default: html2pdfMock }));
-
 const tenantData = {
   user: { displayName: 'សុខា' },
   lease: {
@@ -29,7 +24,8 @@ const tenantData = {
     totalAmount: 280000,
     currency: 'USD',
     status: 'pending',
-    dueDate: '2026-12-20'
+    dueDate: '2026-12-20',
+    pdfToken: 'signed-pdf-token'
   }],
   payments: [],
   maintenanceRequests: []
@@ -206,7 +202,7 @@ describe('Telegram tenant Mini App', () => {
     unmount();
   });
 
-  it('downloads the invoice as a PDF', async () => {
+  it('links directly to the server-generated invoice PDF', async () => {
     originalTelegram = window.Telegram;
     originalTitle = document.title;
     window.Telegram = {
@@ -218,13 +214,6 @@ describe('Telegram tenant Mini App', () => {
     };
     vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
       .mockResolvedValue(tenantData);
-    const save = vi.fn().mockResolvedValue(undefined);
-    const builder = {
-      set: vi.fn().mockReturnThis(),
-      from: vi.fn().mockReturnThis(),
-      save
-    };
-    html2pdfMock.mockReturnValue(builder);
 
     const { host, unmount } = mountTenantView();
     await vi.waitFor(() => {
@@ -235,11 +224,13 @@ describe('Telegram tenant Mini App', () => {
       expect(host.querySelector('.tenant-invoice__download-button'))
         .not.toBeNull();
     });
-    const invoiceElement = host.querySelector('.tenant-invoice');
-    host.querySelector('.tenant-invoice__download-button').click();
-    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
-    expect(builder.from).toHaveBeenCalledWith(invoiceElement);
-    expect(builder.set.mock.calls[0][0].filename).toBe('INV-2026-08.pdf');
+    const downloadLink =
+      host.querySelector('.tenant-invoice__download-button');
+    expect(downloadLink.tagName).toBe('A');
+    expect(downloadLink.getAttribute('href')).toBe(
+      '/api/telegram/mini-app/invoices/8/pdf?token=signed-pdf-token'
+    );
+    expect(downloadLink.target).toBe('_blank');
 
     unmount();
   });

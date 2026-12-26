@@ -1,7 +1,6 @@
 <script setup>
 import {
   computed,
-  nextTick,
   onMounted,
   onUnmounted,
   ref,
@@ -15,13 +14,13 @@ import {
   sendTelegramChatMessage,
   submitTelegramMaintenanceRequest
 } from '../services/telegram-mini-app-api.js';
+import { API_BASE_URL } from '../config.js';
 import { formatRoomLabel } from '../utils/room-label.js';
 
 const activeTab = ref('home');
 const tenantData = ref(null);
 const isLoading = ref(true);
 const isBalanceVisible = ref(true);
-const downloadingInvoiceId = ref(null);
 const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
 const confirmingDemoPayment = ref(false);
@@ -114,6 +113,12 @@ function formatDate(value) {
     'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
   ];
   return `${parts.day} ${months[Number(parts.month) - 1]} ${parts.year}`;
+}
+
+function invoicePdfUrl(invoice) {
+  const path =
+    `/api/telegram/mini-app/invoices/${encodeURIComponent(invoice.id)}/pdf`;
+  return `${API_BASE_URL}${path}?token=${encodeURIComponent(invoice.pdfToken || '')}`;
 }
 
 function activeQrForInvoice(invoiceId) {
@@ -243,53 +248,6 @@ function startQuickPayment() {
   void payInvoice(invoice);
 }
 
-async function downloadInvoicePdf(invoice) {
-  downloadingInvoiceId.value = invoice.id;
-  errorMessage.value = '';
-  successMessage.value = '';
-  await nextTick();
-  try {
-    const invoiceElement = document.querySelector(
-      '.tenant-invoice.is-pdf-target'
-    );
-    if (!invoiceElement) {
-      throw new Error('រកមិនឃើញវិក្កយបត្រដើម្បីទាញយកទេ។');
-    }
-
-    const filename = String(invoice.invoiceNumber || `invoice-${invoice.id}`)
-      .trim()
-      .replace(/[^a-z0-9._-]+/gi, '-')
-      .replace(/^-+|-+$/g, '') || `invoice-${invoice.id}`;
-    const { default: html2pdf } = await import('html2pdf.js');
-    await html2pdf()
-      .set({
-        margin: [10, 10, 10, 10],
-        filename: `${filename}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff'
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: 'a4',
-          orientation: 'portrait'
-        },
-        pagebreak: { mode: ['css', 'legacy'] }
-      })
-      .from(invoiceElement)
-      .save();
-    successMessage.value = 'បានទាញយកវិក្កយបត្រ PDF រួចរាល់។';
-    webApp?.HapticFeedback?.notificationOccurred?.('success');
-  } catch (error) {
-    errorMessage.value = error.message || 'មិនអាចទាញយកវិក្កយបត្រ PDF បានទេ។';
-    webApp?.HapticFeedback?.notificationOccurred?.('error');
-  } finally {
-    downloadingInvoiceId.value = null;
-  }
-}
-
 async function confirmDemoPayment() {
   if (!qrPayment.value?.invoice?.id || confirmingDemoPayment.value) return;
   confirmingDemoPayment.value = true;
@@ -378,6 +336,7 @@ watch(activeTab, (tab) => {
       5000
     );
   }
+
 });
 
 onUnmounted(() => {
@@ -720,7 +679,6 @@ onUnmounted(() => {
               v-for="invoice in tenantData.invoices"
               :key="invoice.id"
               class="tenant-card tenant-invoice"
-              :class="{ 'is-pdf-target': downloadingInvoiceId === invoice.id }"
             >
               <div class="tenant-invoice__header">
                 <div>
@@ -768,16 +726,14 @@ onUnmounted(() => {
                   {{ payingInvoiceId === invoice.id ? 'កំពុងរៀបចំ...' : 'បង់ឥឡូវ' }}
                 </button>
               </div>
-              <button
-                type="button"
+              <a
+                :href="invoicePdfUrl(invoice)"
+                target="_blank"
+                rel="noopener"
                 class="tenant-button tenant-button--wide tenant-invoice__download-button"
-                :disabled="downloadingInvoiceId !== null"
-                @click="downloadInvoicePdf(invoice)"
               >
-                {{ downloadingInvoiceId === invoice.id
-                  ? 'កំពុងបង្កើត PDF...'
-                  : 'ទាញយកវិក្កយបត្រ PDF' }}
-              </button>
+                ទាញយកវិក្កយបត្រ PDF
+              </a>
               <p v-if="!invoice.currency" class="tenant-invoice__warning">
                 សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណជាមុនសិន។
               </p>
@@ -3065,34 +3021,4 @@ onUnmounted(() => {
   }
 }
 
-.tenant-invoice.is-pdf-target {
-  width: 100%;
-  border: 1px solid #d5dce5;
-  background: #fff;
-  box-shadow: none;
-  color: #18212f;
-}
-
-.tenant-invoice.is-pdf-target h3,
-.tenant-invoice.is-pdf-target strong {
-  color: #18212f;
-}
-
-.tenant-invoice.is-pdf-target .tenant-card__caption,
-.tenant-invoice.is-pdf-target .tenant-invoice__amount span,
-.tenant-invoice.is-pdf-target .tenant-invoice__footer,
-.tenant-invoice.is-pdf-target .tenant-invoice__breakdown > div {
-  color: #546273;
-}
-
-.tenant-invoice.is-pdf-target .tenant-invoice__amount {
-  border: 1px solid #d5dce5;
-  background: #f5f7fa;
-}
-
-.tenant-invoice.is-pdf-target .tenant-invoice__download-button,
-.tenant-invoice.is-pdf-target .tenant-invoice__qr-card,
-.tenant-invoice.is-pdf-target .tenant-button {
-  display: none !important;
-}
 </style>

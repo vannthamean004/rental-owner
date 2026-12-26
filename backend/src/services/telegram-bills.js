@@ -79,6 +79,57 @@ export async function findTelegramInvoices(pool, telegramUserId) {
   };
 }
 
+export async function findTelegramInvoiceForDownload(
+  pool,
+  telegramUserId,
+  invoiceId
+) {
+  const [rows] = await pool.query(
+    `SELECT i.id, i.invoice_number, i.rent_amount, i.water_amount,
+            i.electricity_amount, i.other_amount, i.total_amount,
+            i.currency, i.status, i.due_date, i.created_at,
+            t.full_name AS tenant_name, u.unit_number,
+            p.name AS property_name, p.address AS property_address
+     FROM invoices i
+     INNER JOIN leases l ON l.id = i.lease_id
+     INNER JOIN tenants t ON t.id = l.tenant_id
+     INNER JOIN telegram_links tl
+       ON tl.tenant_id = t.id AND tl.telegram_user_id = ?
+          AND tl.status = 'used'
+     INNER JOIN units u ON u.id = l.unit_id
+     INNER JOIN buildings b ON b.id = u.building_id
+     INNER JOIN properties p ON p.id = b.property_id
+     WHERE i.id = ? AND i.deleted_at IS NULL
+       AND l.deleted_at IS NULL AND t.deleted_at IS NULL
+       AND u.deleted_at IS NULL AND b.deleted_at IS NULL
+       AND p.deleted_at IS NULL
+     LIMIT 1`,
+    [Number(telegramUserId), Number(invoiceId)]
+  );
+  const row = rows[0];
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: Number(row.id),
+    invoiceNumber: row.invoice_number,
+    rentAmount: Number(row.rent_amount),
+    waterAmount: Number(row.water_amount),
+    electricityAmount: Number(row.electricity_amount),
+    otherAmount: Number(row.other_amount),
+    totalAmount: Number(row.total_amount),
+    currency: row.currency || null,
+    status: row.status,
+    dueDate: row.due_date,
+    createdAt: row.created_at,
+    tenantName: row.tenant_name,
+    unitNumber: row.unit_number,
+    propertyName: row.property_name,
+    propertyAddress: row.property_address
+  };
+}
+
 export function formatTelegramBillsDetail({ invoices }) {
   if (!invoices || invoices.length === 0) {
     return 'មិនមានវិក្កយបត្រសម្រាប់គណនីអ្នកទេ។';

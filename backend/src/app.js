@@ -31,6 +31,8 @@ import { createNotificationRepository } from './repositories/notification-reposi
 import { createChatRouter } from './routes/chat.js';
 import { createReminderService } from './services/reminder-service.js';
 import { createAbaPayWayClient } from './services/aba-payway.js';
+import { renderTelegramInvoicePdf } from
+  './services/telegram-invoice-pdf.js';
 import { randomUUID } from 'node:crypto';
 import { createLogger } from './services/logger.js';
 
@@ -63,6 +65,7 @@ export function createApp({
   telegramLinkRepository,
   telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET,
   telegramBotToken = process.env.TELEGRAM_BOT_TOKEN,
+  telegramInvoicePdfRenderer = renderTelegramInvoicePdf,
   telegramMessageSender,
   telegramPhotoSender,
   chatMessageRepository,
@@ -203,7 +206,8 @@ export function createApp({
         maintenanceNotificationRepository,
         paymentRepository,
         abaPayWayClient: resolvedAbaPayWayClient,
-        paymentTransitionService
+        paymentTransitionService,
+        invoicePdfRenderer: telegramInvoicePdfRenderer
       })
     );
   }
