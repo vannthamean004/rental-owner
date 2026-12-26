@@ -2380,6 +2380,8 @@ onUnmounted(() => {
 .tenant-summary {
   display: grid;
   min-height: 145px;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   padding: 0.8rem 1rem 0;
   border: 1px solid rgb(101 202 220 / 48%);
@@ -2393,6 +2395,7 @@ onUnmounted(() => {
 
 .tenant-summary__top {
   display: flex;
+  width: 100%;
   align-items: flex-start;
   justify-content: space-between;
   min-height: 80px;
@@ -2457,6 +2460,8 @@ onUnmounted(() => {
 
 .tenant-summary__actions {
   display: grid;
+  width: 100%;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 -0.15rem;
   border-top: 1px solid rgb(160 199 219 / 14%);
