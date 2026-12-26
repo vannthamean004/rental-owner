@@ -100,6 +100,9 @@ describe('Telegram tenant Mini App', () => {
     });
     expect(host.textContent).toContain('A-101');
     expect(host.textContent).toContain('$2,500.00');
+    expect(host.querySelectorAll('.tenant-header__action svg')).toHaveLength(1);
+    expect(host.querySelectorAll('.tenant-summary__actions svg')).toHaveLength(3);
+    expect(host.querySelector('.tenant-card__icon svg')).not.toBeNull();
     expect(host.querySelectorAll('.tenant-shortcut__icon svg')).toHaveLength(6);
 
     clickShortcut(host, 'វិក្កយបត្រ');

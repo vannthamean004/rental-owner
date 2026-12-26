@@ -392,7 +392,10 @@ onUnmounted(() => {
             aria-label="បើកជជែក"
             @click="activeTab = 'chat'"
           >
-            <span aria-hidden="true">✉</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+              <path d="m22 7-10 7L2 7" />
+            </svg>
           </button>
         </div>
       </header>
@@ -451,13 +454,28 @@ onUnmounted(() => {
             </div>
             <div class="tenant-summary__actions">
               <button type="button" @click="activeTab = 'invoices'">
-                <span aria-hidden="true">▤</span> វិក្កយបត្រ
+                <span aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6M8 13h8M8 17h8" />
+                  </svg>
+                </span> វិក្កយបត្រ
               </button>
               <button type="button" @click="startQuickPayment">
-                <span aria-hidden="true">▦</span> បង់ប្រាក់
+                <span aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" />
+                    <path d="M14 14h3v3h-3zM20 14v2M14 20h2M19 19h2v2h-2zM20 17v1" />
+                  </svg>
+                </span> បង់ប្រាក់
               </button>
               <button type="button" @click="activeTab = 'payments'">
-                <span aria-hidden="true">◷</span> ប្រវត្តិ
+                <span aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
+                    <path d="M3 3v5h5M12 7v5l3 2" />
+                  </svg>
+                </span> ប្រវត្តិ
               </button>
             </div>
           </div>
@@ -472,7 +490,12 @@ onUnmounted(() => {
 
           <article v-if="tenantData?.lease" class="tenant-card tenant-lease">
             <div class="tenant-card__topline">
-              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">⌂</span>
+              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 10 9-7 9 7" />
+                  <path d="M5 9v11h14V9M9 20v-6h6v6" />
+                </svg>
+              </span>
               <span class="tenant-status tenant-status--active">
                 {{ statusLabel(tenantData.lease.status) }}
               </span>
@@ -503,7 +526,12 @@ onUnmounted(() => {
             </div>
           </article>
           <article v-else class="tenant-card tenant-empty">
-            <span class="tenant-empty__icon" aria-hidden="true">⌂</span>
+            <span class="tenant-empty__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 10 9-7 9 7" />
+                <path d="M5 9v11h14V9M9 20v-6h6v6" />
+              </svg>
+            </span>
             <div>
               <h3>មិនទាន់មានកិច្ចសន្យាជួល</h3>
               <p>សូមទាក់ទងម្ចាស់ផ្ទះដើម្បីពិនិត្យព័ត៌មានកិច្ចសន្យា។</p>
@@ -621,7 +649,12 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'lease'" class="tenant-section">
           <article v-if="tenantData?.lease" class="tenant-card tenant-lease tenant-lease--detail">
             <div class="tenant-card__topline">
-              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">⌂</span>
+              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m3 10 9-7 9 7" />
+                  <path d="M5 9v11h14V9M9 20v-6h6v6" />
+                </svg>
+              </span>
               <span class="tenant-status tenant-status--active">
                 {{ statusLabel(tenantData.lease.status) }}
               </span>
@@ -652,7 +685,12 @@ onUnmounted(() => {
             </div>
           </article>
           <article v-else class="tenant-card tenant-empty">
-            <span class="tenant-empty__icon" aria-hidden="true">⌂</span>
+            <span class="tenant-empty__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 10 9-7 9 7" />
+                <path d="M5 9v11h14V9M9 20v-6h6v6" />
+              </svg>
+            </span>
             <div>
               <h3>មិនទាន់មានកិច្ចសន្យាជួល</h3>
               <p>សូមទាក់ទងម្ចាស់ផ្ទះដើម្បីពិនិត្យព័ត៌មានកិច្ចសន្យា។</p>
@@ -1369,6 +1407,12 @@ onUnmounted(() => {
   place-items: center;
   border-radius: 13px;
   font-size: 1.15rem;
+}
+
+.tenant-card__icon svg,
+.tenant-empty__icon svg {
+  width: 21px;
+  height: 21px;
 }
 
 .tenant-card__icon--blue {
@@ -2244,6 +2288,11 @@ onUnmounted(() => {
   font-size: 1.1rem;
 }
 
+.tenant-header__action svg {
+  width: 19px;
+  height: 19px;
+}
+
 .tenant-page-header {
   position: sticky;
   z-index: 5;
@@ -2374,8 +2423,16 @@ onUnmounted(() => {
 }
 
 .tenant-summary__actions button span {
+  display: inline-flex;
+  align-items: center;
   color: #60d9dd;
   font-size: 1.1rem;
+}
+
+.tenant-summary__actions button svg {
+  display: block;
+  width: 17px;
+  height: 17px;
 }
 
 .tenant-section-heading {
