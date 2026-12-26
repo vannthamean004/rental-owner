@@ -33,7 +33,7 @@ const navigationSections = [
         icon: 'M4 21V4h10v17M14 11h6v10M8 8h2m-2 4h2m-2 4h2m9-2h1m-1 4h1M2 21h20'
       },
       {
-        label: 'Units',
+        label: 'Rooms',
         to: '/units',
         icon: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M3 21h18M9 21v-5h6v5M9 8h.01M15 8h.01M9 12h.01M15 12h.01'
       }

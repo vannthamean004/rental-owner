@@ -31,6 +31,13 @@ describe('units view', () => {
         unitNumber: 'A-101',
         rentalPrice: 250000,
         status: 'vacant'
+      },
+      {
+        id: 2,
+        buildingId: 1,
+        unitNumber: '1',
+        rentalPrice: 250000,
+        status: 'vacant'
       }
     ]);
     vi.spyOn(buildingApi, 'listBuildings').mockResolvedValue([
@@ -49,6 +56,9 @@ describe('units view', () => {
     });
     expect(host.textContent).toContain('$2,500.00 / mo');
     expect(host.querySelector('#unit-building').textContent).toContain('Building A');
+    expect([...host.querySelectorAll('.unit-number')].map((cell) =>
+      cell.textContent.trim()
+    )).toContain('Room 1');
 
     app.unmount();
     host.remove();
@@ -85,10 +95,10 @@ describe('units view', () => {
 
     await vi.waitFor(() => {
       expect(host.textContent).toContain('$60.00 / mo');
-      expect(host.textContent).toContain('Showing 2 units');
+      expect(host.textContent).toContain('Showing 2 rooms');
     });
 
-    host.querySelector('[aria-label="Filter units by building"]').click();
+    host.querySelector('[aria-label="Filter rooms by building"]').click();
     await vi.waitFor(() => {
       expect(host.querySelector('[role="listbox"]')).not.toBeNull();
     });
@@ -97,11 +107,11 @@ describe('units view', () => {
       .click();
     await vi.waitFor(() => {
       expect(host.textContent).toContain('B-201');
-      expect(host.textContent).toContain('Showing 1 unit');
+      expect(host.textContent).toContain('Showing 1 room');
       expect(host.textContent).not.toContain('A-101');
     });
 
-    host.querySelector('[aria-label="Filter units by status"]').click();
+    host.querySelector('[aria-label="Filter rooms by status"]').click();
     await vi.waitFor(() => {
       expect(host.querySelector('[role="listbox"]')).not.toBeNull();
     });
@@ -109,7 +119,7 @@ describe('units view', () => {
       .find((option) => option.textContent.includes('Occupied'))
       .click();
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('Showing 1 unit');
+      expect(host.textContent).toContain('Showing 1 room');
       expect(host.querySelector('.unit-action-heading')).not.toBeNull();
       expect(host.querySelector('.unit-action-heading').textContent).toBe('Action');
     });

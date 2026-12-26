@@ -29,7 +29,7 @@ async function unitRequest(path, options = {}) {
   if (!response.ok) {
     throw new AuthApiError(
       body?.error?.code || 'REQUEST_FAILED',
-      body?.error?.message || 'Unit request failed',
+      body?.error?.message || 'Room request failed',
       response.status
     );
   }

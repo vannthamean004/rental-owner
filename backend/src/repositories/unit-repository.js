@@ -34,7 +34,7 @@ export function createUnitRepository(pool) {
     ) {
       throw new UnitRepositoryError(
         'VALIDATION_ERROR',
-        'Unit number is required'
+        'Room number is required'
       );
     }
 
@@ -56,7 +56,7 @@ export function createUnitRepository(pool) {
     ) {
       throw new UnitRepositoryError(
         'VALIDATION_ERROR',
-        'Unit status must be vacant, occupied or inactive'
+        'Room status must be vacant, occupied or inactive'
       );
     }
   }
@@ -138,7 +138,7 @@ export function createUnitRepository(pool) {
         if (error.code === 'ER_DUP_ENTRY') {
           throw new UnitRepositoryError(
             'UNIT_NUMBER_EXISTS',
-            'Unit number already exists in this building',
+            'Room number already exists in this building',
             error
           );
         }
@@ -220,7 +220,7 @@ export function createUnitRepository(pool) {
         if (error.code === 'ER_DUP_ENTRY') {
           throw new UnitRepositoryError(
             'UNIT_NUMBER_EXISTS',
-            'Unit number already exists in this building',
+            'Room number already exists in this building',
             error
           );
         }

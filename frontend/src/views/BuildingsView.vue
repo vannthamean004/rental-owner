@@ -329,7 +329,7 @@ onMounted(loadData);
               <th>Name</th>
               <th>Property</th>
               <th>Floor count</th>
-              <th>Units</th>
+              <th>Rooms</th>
               <th>Status</th>
               <th class="building-action-heading">Action</th>
             </tr>
@@ -346,7 +346,10 @@ onMounted(loadData);
               </td>
               <td>{{ propertyName(building.propertyId) }}</td>
               <td>{{ building.floorCount ?? '—' }}</td>
-              <td>{{ unitCount(building.id) }} Units</td>
+              <td>
+                {{ unitCount(building.id) }}
+                {{ unitCount(building.id) === 1 ? 'Room' : 'Rooms' }}
+              </td>
               <td>
                 <span class="building-status">
                   <StatusBadge :status="building.status" />

@@ -9,6 +9,7 @@ import {
   listTenants,
   updateTenant
 } from '../services/tenant-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const tenants = ref([]);
 const isLoading = ref(true);
@@ -300,7 +301,7 @@ onMounted(loadTenants);
               <td>
                 <span class="tenant-name">{{ tenant.fullName }}</span>
                 <small v-if="tenant.unitNumber" class="tenant-unit">
-                  Unit {{ tenant.unitNumber }}
+                  {{ formatRoomLabel(tenant.unitNumber) }}
                 </small>
               </td>
               <td>{{ tenant.phone || '—' }}</td>

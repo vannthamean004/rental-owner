@@ -21,9 +21,11 @@ import { listUnits } from '../services/unit-api.js';
 import { listMeterReadings } from '../services/meter-reading-api.js';
 import { getCurrentOwner } from '../services/auth-api.js';
 import { createPayment, listPayments } from '../services/payment-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const invoices = ref([]);
 const leases = ref([]);
+const rooms = ref([]);
 const billingPeriods = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
@@ -45,7 +47,7 @@ const invoiceStatusOptions = invoiceStatusFilterOptions.filter(
 const leaseOptions = computed(() =>
   leases.value.map((lease) => ({
     value: lease.id,
-    label: `Lease ${lease.id} - Unit ${lease.unitId}`
+    label: `Lease ${lease.id} - ${roomLabel(lease.unitId)}`
   }))
 );
 const billingPeriodOptions = computed(() =>
@@ -97,7 +99,7 @@ const filteredInvoices = computed(() => {
     const searchableText = [
       invoice.invoiceNumber,
       lease?.id,
-      lease?.unitId
+      lease ? roomLabel(lease.unitId) : ''
     ].join(' ').toLowerCase();
     return matchesStatus &&
       (!query || searchableText.includes(query));
@@ -109,15 +111,17 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [invoiceList, leaseList, periodList] =
+    const [invoiceList, leaseList, periodList, roomList] =
       await Promise.all([
         listInvoices(),
         listLeases(),
-        listBillingPeriods()
+        listBillingPeriods(),
+        listUnits()
       ]);
     invoices.value = invoiceList;
     leases.value = leaseList;
     billingPeriods.value = periodList;
+    rooms.value = roomList;
 
     if (!form.value.leaseId && leaseList.length) {
       form.value.leaseId = leaseList[0].id;
@@ -233,6 +237,11 @@ function titleCase(value) {
   return String(value || '').replace(/(^|_)([a-z])/g, (_, separator, letter) =>
     `${separator ? ' ' : ''}${letter.toUpperCase()}`
   );
+}
+
+function roomLabel(unitId) {
+  const room = rooms.value.find((item) => item.id === unitId);
+  return formatRoomLabel(room?.unitNumber || unitId);
 }
 
 async function printInvoice(invoice) {
@@ -540,7 +549,7 @@ async function printInvoice(invoice) {
           <thead>
             <tr>
               <th>Invoice number</th>
-              <th>Unit / Lease</th>
+              <th>Room / Lease</th>
               <th>Billing period</th>
               <th>Rent</th>
               <th>Water</th>
@@ -556,7 +565,7 @@ async function printInvoice(invoice) {
             <tr v-for="invoice in filteredInvoices" :key="invoice.id">
               <td><strong>{{ invoice.invoiceNumber }}</strong></td>
               <td>
-                <span class="invoice-unit">Unit {{ leases.find((item) => item.id === invoice.leaseId)?.unitId ?? '—' }}</span>
+                <span class="invoice-unit">{{ roomLabel(leases.find((item) => item.id === invoice.leaseId)?.unitId ?? '—') }}</span>
                 <small>Lease {{ invoice.leaseId }}</small>
               </td>
               <td>{{ formatBillingPeriod(invoice.billingPeriodId) }}</td>

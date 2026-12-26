@@ -13,7 +13,7 @@ function createDashboardApp() {
       { path: '/login', component: { template: '<h1>Login</h1>' } },
       { path: '/properties', component: { template: '<h1>Properties</h1>' } },
       { path: '/buildings', component: { template: '<h1>Buildings</h1>' } },
-      { path: '/units', component: { template: '<h1>Units</h1>' } },
+      { path: '/units', component: { template: '<h1>Rooms</h1>' } },
       { path: '/tenants', component: { template: '<h1>Tenants</h1>' } },
       { path: '/payments', component: { template: '<h1>Payments</h1>' } },
       { path: '/maintenance', component: { template: '<h1>Maintenance</h1>' } },
@@ -54,7 +54,7 @@ describe('owner dashboard', () => {
     });
     expect(host.textContent).toContain('Properties');
     expect(host.textContent).toContain('Buildings');
-    expect(host.textContent).toContain('Units');
+    expect(host.textContent).toContain('Rooms');
     expect(host.textContent).toContain('Tenants');
     expect(host.textContent).toContain('link their Telegram accounts');
 

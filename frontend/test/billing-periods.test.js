@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import BillingPeriodsView from '../src/views/BillingPeriodsView.vue';
 import * as billingPeriodApi from
   '../src/services/billing-period-api.js';
 import * as leaseApi from '../src/services/lease-api.js';
+import * as unitApi from '../src/services/unit-api.js';
 
 function createBillingPeriodsApp() {
   const router = createRouter({
@@ -63,6 +64,12 @@ async function chooseDate(host, fieldId, dateValue) {
 }
 
 describe('billing periods view', () => {
+  beforeEach(() => {
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 1, unitNumber: '1' }
+    ]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -97,7 +104,7 @@ describe('billing periods view', () => {
     expect(host.textContent).toContain('5 Feb 2026');
     expect(host.textContent).toContain('Draft');
     expect(host.querySelector('#billing-lease').textContent)
-      .toContain('Lease 1 - Unit 1');
+      .toContain('Lease 1 - Room 1');
     expect(host.querySelector('#billing-period-status').textContent)
       .toContain('Draft');
     expect(host.querySelector('#billing-status-filter').textContent)
@@ -226,7 +233,7 @@ describe('billing periods view', () => {
       expect(host.querySelectorAll('.billing-table tbody tr')).toHaveLength(2);
     });
     const search = host.querySelector('input[type="search"]');
-    search.value = 'Unit 2';
+    search.value = 'Room 2';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.waitFor(() => {
       expect(host.querySelectorAll('.billing-table tbody tr')).toHaveLength(1);

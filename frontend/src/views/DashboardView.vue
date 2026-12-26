@@ -28,8 +28,8 @@ const dashboardLinks = [
     icon: 'M4 21V4h10v17M14 11h6v10M8 8h2m-2 4h2m-2 4h2m9-2h1m-1 4h1M2 21h20'
   },
   {
-    title: 'Units',
-    description: 'Track unit numbers, rent, and availability.',
+    title: 'Rooms',
+    description: 'Track room numbers, rent, and availability.',
     to: '/units',
     color: 'cyan',
     icon: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M3 21h18M9 21v-5h6v5M9 8h.01M15 8h.01M9 12h.01M15 12h.01'
@@ -159,11 +159,13 @@ const summaryCards = computed(() => {
 
   return [
     {
-      title: 'Total Units',
-      value: totalUnits === null ? unavailable : `${totalUnits} Units`,
+      title: 'Total Rooms',
+      value: totalUnits === null
+        ? unavailable
+        : `${totalUnits} ${totalUnits === 1 ? 'Room' : 'Rooms'}`,
       detail: units
-        ? `${units.vacant} vacant units`
-        : 'Unit data unavailable',
+        ? `${units.vacant} vacant ${units.vacant === 1 ? 'room' : 'rooms'}`
+        : 'Room data unavailable',
       color: 'blue',
       icon: 'M4 20V4h16v16M4 9h16M9 4v5m6-5v5M9 13h.01M15 13h.01M9 17h.01M15 17h.01'
     },

@@ -9,6 +9,7 @@ import {
   updateUnit
 } from '../services/unit-api.js';
 import { listBuildings } from '../services/building-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const units = ref([]);
 const buildings = ref([]);
@@ -52,7 +53,8 @@ const filteredUnits = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   return units.value.filter((unit) => {
     const matchesNumber = !query ||
-      unit.unitNumber.toLowerCase().includes(query);
+      unit.unitNumber.toLowerCase().includes(query) ||
+      formatRoomLabel(unit.unitNumber).toLowerCase().includes(query);
     const matchesBuilding = buildingFilter.value === 'all' ||
       String(unit.buildingId) === buildingFilter.value;
     const matchesStatus = statusFilter.value === 'all' ||
@@ -78,7 +80,7 @@ async function loadData() {
     }
   } catch (error) {
     errorMessage.value =
-      error.message || 'Unable to load units or buildings';
+      error.message || 'Unable to load rooms or buildings';
   } finally {
     isLoading.value = false;
   }
@@ -129,7 +131,7 @@ function formatRentalPrice(priceInCents) {
 
 async function submit() {
   if (!form.value.buildingId) {
-    errorMessage.value = 'Select a building before saving the unit.';
+    errorMessage.value = 'Select a building before saving the room.';
     return;
   }
 
@@ -146,7 +148,7 @@ async function submit() {
     resetForm();
     await loadData();
   } catch (error) {
-    errorMessage.value = error.message || 'Unable to save unit';
+    errorMessage.value = error.message || 'Unable to save room';
   } finally {
     isSubmitting.value = false;
   }
@@ -159,8 +161,8 @@ onMounted(loadData);
   <main class="container py-5 units-page">
     <PageHeading
       eyebrow="PORTFOLIO"
-      title="Units"
-      description="Track availability, unit numbers, and rental prices."
+      title="Rooms"
+      description="Track room numbers, availability, and rental prices."
     />
 
     <p v-if="errorMessage" class="alert alert-danger" role="alert">
@@ -169,7 +171,7 @@ onMounted(loadData);
 
     <form class="card card-body unit-form-card" @submit.prevent="submit" novalidate>
       <h2 class="unit-section-title">
-        {{ editingId ? 'Edit unit' : 'Create unit' }}
+        {{ editingId ? 'Edit room' : 'Create room' }}
       </h2>
       <div class="unit-form-grid">
         <div class="unit-field">
@@ -201,13 +203,13 @@ onMounted(loadData);
           </StyledSelect>
         </div>
         <div class="unit-field">
-          <label class="form-label" for="unit-number">Unit number</label>
+          <label class="form-label" for="unit-number">Room number</label>
           <input
             id="unit-number"
             v-model="form.unitNumber"
             type="text"
             class="form-control"
-            placeholder="e.g. Unit 3"
+            placeholder="e.g. 1"
             minlength="1"
             required
           >
@@ -233,7 +235,7 @@ onMounted(loadData);
             id="unit-status"
             v-model="form.status"
             class="unit-form-select"
-            label="Unit status"
+            label="Room status"
             :options="unitStatusOptions"
             dots
           />
@@ -243,7 +245,7 @@ onMounted(loadData);
             <svg v-if="!editingId" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M10 4v12M4 10h12" />
             </svg>
-            {{ isSubmitting ? 'Saving...' : (editingId ? 'Update unit' : 'Create unit') }}
+            {{ isSubmitting ? 'Saving...' : (editingId ? 'Update room' : 'Create room') }}
           </button>
           <button
             v-if="editingId"
@@ -257,7 +259,7 @@ onMounted(loadData);
       </div>
     </form>
 
-    <p v-if="isLoading" class="text-secondary">Loading units...</p>
+    <p v-if="isLoading" class="text-secondary">Loading rooms...</p>
     <section v-else class="card unit-list-card">
       <div class="unit-list-toolbar">
         <div class="unit-list-filters">
@@ -266,19 +268,19 @@ onMounted(loadData);
               <circle cx="8.8" cy="8.8" r="5.6" />
               <path d="m13 13 4 4" />
             </svg>
-            <span class="visually-hidden">Search unit number</span>
+            <span class="visually-hidden">Search room number</span>
             <input
               v-model="searchQuery"
               type="search"
-              placeholder="Search unit number..."
+              placeholder="Search room number..."
             >
           </label>
           <div class="unit-filter">
-            <span class="visually-hidden">Filter units by building</span>
+            <span class="visually-hidden">Filter rooms by building</span>
             <StyledSelect
               id="unit-building-filter"
               v-model="buildingFilter"
-              label="Filter units by building"
+              label="Filter rooms by building"
               prefix="Building: "
               :options="buildingFilterOptions"
             >
@@ -311,11 +313,11 @@ onMounted(loadData);
             </StyledSelect>
           </div>
           <div class="unit-filter">
-            <span class="visually-hidden">Filter units by status</span>
+            <span class="visually-hidden">Filter rooms by status</span>
             <StyledSelect
               id="unit-status-filter"
               v-model="statusFilter"
-              label="Filter units by status"
+              label="Filter rooms by status"
               prefix="Status: "
               :options="statusFilterOptions"
               dots
@@ -327,7 +329,7 @@ onMounted(loadData);
         <table class="unit-table">
           <thead>
             <tr>
-              <th>Unit number</th>
+              <th>Room number</th>
               <th>Building</th>
               <th>Rental price</th>
               <th>Status</th>
@@ -336,7 +338,7 @@ onMounted(loadData);
           </thead>
           <tbody>
             <tr v-for="unit in filteredUnits" :key="unit.id">
-              <td class="unit-number">{{ unit.unitNumber }}</td>
+              <td class="unit-number">{{ formatRoomLabel(unit.unitNumber) }}</td>
               <td>{{ buildingName(unit.buildingId) }}</td>
               <td>{{ formatRentalPrice(unit.rentalPrice) }}</td>
               <td>
@@ -361,10 +363,10 @@ onMounted(loadData);
         </table>
       </div>
       <p v-else class="unit-empty">
-        {{ units.length ? 'No units match your filters.' : 'No units found.' }}
+        {{ units.length ? 'No rooms match your filters.' : 'No rooms found.' }}
       </p>
       <footer class="unit-list-footer">
-        Showing {{ filteredUnits.length }} {{ filteredUnits.length === 1 ? 'unit' : 'units' }}
+        Showing {{ filteredUnits.length }} {{ filteredUnits.length === 1 ? 'room' : 'rooms' }}
       </footer>
     </section>
   </main>

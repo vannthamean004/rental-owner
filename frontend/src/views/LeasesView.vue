@@ -13,6 +13,7 @@ import {
 import { listBuildings } from '../services/building-api.js';
 import { listTenants } from '../services/tenant-api.js';
 import { listUnits } from '../services/unit-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const leases = ref([]);
 const tenants = ref([]);
@@ -48,8 +49,8 @@ const unitOptions = computed(() =>
     return {
       value: unit.id,
       label: building
-        ? `${unit.unitNumber} - ${building.name}`
-        : unit.unitNumber
+        ? `${formatRoomLabel(unit.unitNumber)} - ${building.name}`
+        : formatRoomLabel(unit.unitNumber)
     };
   })
 );
@@ -72,7 +73,8 @@ const filteredLeases = computed(() => {
       lease.status === statusFilter.value;
     const searchableText = [
       tenant?.fullName || '',
-      unit?.unitNumber || ''
+      unit?.unitNumber || '',
+      unit ? formatRoomLabel(unit.unitNumber) : ''
     ].join(' ').toLowerCase();
     return matchesStatus && (!query || searchableText.includes(query));
   });
@@ -102,7 +104,7 @@ async function loadData() {
     }
   } catch (error) {
     errorMessage.value =
-      error.message || 'Unable to load leases, tenants, units or buildings';
+      error.message || 'Unable to load leases, tenants, rooms or buildings';
   } finally {
     isLoading.value = false;
   }
@@ -158,8 +160,8 @@ function tenantName(tenantId) {
 }
 
 function unitNumber(unitId) {
-  return units.value.find((unit) => unit.id === unitId)?.unitNumber
-    || `Unit ${unitId}`;
+  const room = units.value.find((unit) => unit.id === unitId);
+  return formatRoomLabel(room?.unitNumber || unitId);
 }
 
 function formatDate(value) {
@@ -249,14 +251,14 @@ onMounted(loadData);
           />
         </div>
         <div class="lease-field">
-          <label class="form-label" for="lease-unit">Unit</label>
+          <label class="form-label" for="lease-unit">Room</label>
           <StyledSelect
             id="lease-unit"
             v-model="form.unitId"
             class="lease-form-select"
-            label="Unit"
-            placeholder="Select unit"
-            empty-message="No units found. Add a unit first."
+            label="Room"
+            placeholder="Select room"
+            empty-message="No rooms found. Add a room first."
             :options="unitOptions"
           />
         </div>
@@ -349,11 +351,11 @@ onMounted(loadData);
               <circle cx="8.8" cy="8.8" r="5.6" />
               <path d="m13 13 4 4" />
             </svg>
-            <span class="visually-hidden">Search leases by tenant or unit</span>
+            <span class="visually-hidden">Search leases by tenant or room</span>
             <input
               v-model="searchQuery"
               type="search"
-              placeholder="Search tenant or unit..."
+              placeholder="Search tenant or room..."
             >
           </label>
           <div class="lease-filter">
@@ -387,7 +389,7 @@ onMounted(loadData);
           <thead>
             <tr>
               <th>Tenant</th>
-              <th>Unit</th>
+              <th>Room</th>
               <th>Start</th>
               <th>End</th>
               <th>Monthly rent</th>

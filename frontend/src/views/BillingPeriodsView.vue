@@ -10,9 +10,12 @@ import {
   updateBillingPeriod
 } from '../services/billing-period-api.js';
 import { listLeases } from '../services/lease-api.js';
+import { listUnits } from '../services/unit-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const billingPeriods = ref([]);
 const leases = ref([]);
+const rooms = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
@@ -32,7 +35,7 @@ const billingStatusOptions = statusFilterOptions.filter(
 const leaseOptions = computed(() =>
   leases.value.map((lease) => ({
     value: lease.id,
-    label: `Lease ${lease.id} - Unit ${lease.unitId}`,
+    label: `Lease ${lease.id} - ${roomLabel(lease.unitId)}`,
     icon: '🏢'
   }))
 );
@@ -54,7 +57,7 @@ const filteredBillingPeriods = computed(() => {
       period.status === statusFilter.value;
     const searchableText = [
       lease ? `Lease ${lease.id}` : '',
-      lease ? `Unit ${lease.unitId}` : ''
+      lease ? roomLabel(lease.unitId) : ''
     ].join(' ').toLowerCase();
     return matchesStatus &&
       (!query || searchableText.includes(query));
@@ -66,12 +69,14 @@ async function loadData() {
   errorMessage.value = '';
 
   try {
-    const [periodList, leaseList] = await Promise.all([
+    const [periodList, leaseList, roomList] = await Promise.all([
       listBillingPeriods(),
-      listLeases()
+      listLeases(),
+      listUnits()
     ]);
     billingPeriods.value = periodList;
     leases.value = leaseList;
+    rooms.value = roomList;
     if (!form.value.leaseId && leaseList.length) {
       form.value.leaseId = leaseList[0].id;
     }
@@ -146,9 +151,14 @@ function formatDate(value) {
   }).format(date);
 }
 
-function unitLabel(leaseId) {
+function roomLabel(unitId) {
+  const room = rooms.value.find((item) => item.id === unitId);
+  return formatRoomLabel(room?.unitNumber || unitId);
+}
+
+function leaseRoomLabel(leaseId) {
   const lease = leases.value.find((item) => item.id === leaseId);
-  return lease ? `Unit ${lease.unitId}` : `Lease ${leaseId}`;
+  return lease ? roomLabel(lease.unitId) : `Lease ${leaseId}`;
 }
 
 function titleCase(value) {
@@ -264,11 +274,11 @@ function titleCase(value) {
               <circle cx="8.8" cy="8.8" r="5.6" />
               <path d="m13 13 4 4" />
             </svg>
-            <span class="visually-hidden">Search lease or unit</span>
+            <span class="visually-hidden">Search lease or room</span>
             <input
               v-model="searchQuery"
               type="search"
-              placeholder="Search lease or unit..."
+              placeholder="Search lease or room..."
             >
           </label>
           <StyledSelect
@@ -314,7 +324,7 @@ function titleCase(value) {
           <tbody>
             <tr v-for="period in filteredBillingPeriods" :key="period.id">
               <td>
-                <span class="billing-unit">{{ unitLabel(period.leaseId) }}</span>
+                <span class="billing-unit">{{ leaseRoomLabel(period.leaseId) }}</span>
                 <small>Lease {{ period.leaseId }}</small>
               </td>
               <td>{{ formatDate(period.periodStart) }}</td>

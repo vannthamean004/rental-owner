@@ -260,7 +260,7 @@ onMounted(loadProperties);
             <tr>
               <th>Name</th>
               <th>Address</th>
-              <th>Buildings / Units</th>
+              <th>Buildings / Rooms</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -281,7 +281,9 @@ onMounted(loadProperties);
                   <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <path d="M3 17V4h9v13M12 9h5v8M6 7h1m2 0h1M6 10h1m2 0h1M6 13h1m2 0h1m5-1h1m-1 3h1M2 17h16" />
                   </svg>
-                  {{ buildingCount(property.id) }} Buildings · {{ unitCount(property.id) }} Units
+                  {{ buildingCount(property.id) }} Buildings ·
+                  {{ unitCount(property.id) }}
+                  {{ unitCount(property.id) === 1 ? 'Room' : 'Rooms' }}
                 </span>
               </td>
               <td>

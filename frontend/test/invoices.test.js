@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import InvoicesView from '../src/views/InvoicesView.vue';
@@ -72,6 +72,12 @@ async function chooseDate(host, fieldId, dateValue) {
 }
 
 describe('invoices view', () => {
+  beforeEach(() => {
+    vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
+      { id: 1, unitNumber: '1' }
+    ]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -116,7 +122,7 @@ describe('invoices view', () => {
     expect(host.textContent).toContain('$3,000.00');
     expect(host.textContent).toContain('Pending');
     expect(host.querySelector('#invoice-lease').textContent)
-      .toContain('Lease 1 - Unit 1');
+      .toContain('Lease 1 - Room 1');
     expect(host.querySelector('#invoice-period').textContent)
       .toContain('Jan 2026');
     expect(host.querySelector('#invoice-currency').textContent)

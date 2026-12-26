@@ -10,6 +10,7 @@ import {
 } from '../services/meter-reading-api.js';
 import { listBuildings } from '../services/building-api.js';
 import { listUnits } from '../services/unit-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const meterReadings = ref([]);
 const units = ref([]);
@@ -37,8 +38,8 @@ const unitOptions = computed(() =>
     return {
       value: unit.id,
       label: building
-        ? `${unit.unitNumber} - ${building.name}`
-        : unit.unitNumber,
+        ? `${formatRoomLabel(unit.unitNumber)} - ${building.name}`
+        : formatRoomLabel(unit.unitNumber),
       icon: '🏢'
     };
   })
@@ -88,7 +89,7 @@ const filteredReadings = computed(() => {
     const unit = units.value.find(
       (item) => item.id === reading.unitId
     );
-    const unitName = unit?.unitNumber || String(reading.unitId);
+    const unitName = formatRoomLabel(unit?.unitNumber || reading.unitId);
     return (
       (utilityFilter.value === 'all' ||
         reading.utilityType === utilityFilter.value) &&
@@ -208,8 +209,8 @@ function formatDate(value) {
 }
 
 function unitLabel(unitId) {
-  return units.value.find((unit) => unit.id === unitId)?.unitNumber ||
-    `Unit ${unitId}`;
+  const room = units.value.find((unit) => unit.id === unitId);
+  return formatRoomLabel(room?.unitNumber || unitId);
 }
 
 function utilityLabel(utilityType) {
@@ -235,19 +236,19 @@ function utilityLabel(utilityType) {
       </h2>
       <div class="meter-form-grid">
         <div class="meter-field">
-          <label class="form-label" for="meter-unit">Unit</label>
+          <label class="form-label" for="meter-unit">Room</label>
           <StyledSelect
             id="meter-unit"
             v-model="form.unitId"
             class="meter-form-select"
-            label="Unit"
-            placeholder="Select unit"
+            label="Room"
+            placeholder="Select room"
             :options="unitOptions"
           >
             <template #selected="{ option }">
               <span class="meter-option-value">
                 <span aria-hidden="true">{{ option?.icon || '🏢' }}</span>
-                <span>{{ option?.label || 'Select unit' }}</span>
+                <span>{{ option?.label || 'Select room' }}</span>
               </span>
             </template>
             <template #option="{ option }">
@@ -378,11 +379,11 @@ function utilityLabel(utilityType) {
               <circle cx="8.8" cy="8.8" r="5.6" />
               <path d="m13 13 4 4" />
             </svg>
-            <span class="visually-hidden">Search unit</span>
+            <span class="visually-hidden">Search room</span>
             <input
               v-model="searchQuery"
               type="search"
-              placeholder="Search unit..."
+              placeholder="Search room..."
             >
           </label>
           <StyledSelect
@@ -412,11 +413,11 @@ function utilityLabel(utilityType) {
             id="meter-unit-filter"
             v-model="unitFilter"
             class="meter-filter meter-unit-filter"
-            label="Filter by unit"
+            label="Filter by room"
             :options="unitFilterOptions"
           >
             <template #selected="{ option }">
-              <span>Unit: {{ option?.label || 'All' }}</span>
+              <span>Room: {{ option?.label || 'All' }}</span>
             </template>
             <template #option="{ option }">
               <span class="meter-filter-option">
@@ -438,7 +439,7 @@ function utilityLabel(utilityType) {
         <table class="table align-middle meter-table">
           <thead>
             <tr>
-              <th>Unit</th>
+              <th>Room</th>
               <th>Utility</th>
               <th>Period</th>
               <th>Previous</th>

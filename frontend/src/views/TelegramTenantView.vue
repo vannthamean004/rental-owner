@@ -15,6 +15,7 @@ import {
   sendTelegramChatMessage,
   submitTelegramMaintenanceRequest
 } from '../services/telegram-mini-app-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const activeTab = ref('home');
 const tenantData = ref(null);
@@ -378,7 +379,7 @@ onUnmounted(() => {
             <p class="tenant-eyebrow">ផ្ទាំងព័ត៌មានអ្នកជួល</p>
             <h1>សួស្តី, {{ displayName }}</h1>
             <span class="tenant-profile__unit">
-              Unit {{ tenantData?.lease?.unitNumber || '—' }}
+              {{ formatRoomLabel(tenantData?.lease?.unitNumber) }}
               <i
                 v-if="tenantData?.lease?.status === 'active'"
                 class="tenant-online-dot"
@@ -483,7 +484,7 @@ onUnmounted(() => {
                 </strong>
               </div>
               <span class="tenant-summary__unit">
-                Unit {{ tenantData?.lease?.unitNumber || '—' }}
+                {{ formatRoomLabel(tenantData?.lease?.unitNumber) }}
               </span>
             </div>
             <div class="tenant-summary__actions">
@@ -636,7 +637,7 @@ onUnmounted(() => {
               </span>
             </div>
             <p class="tenant-card__caption">UNIT</p>
-            <h2>{{ tenantData.lease.unitNumber }}</h2>
+            <h2>{{ formatRoomLabel(tenantData.lease.unitNumber) }}</h2>
             <div class="tenant-lease__details">
               <div>
                 <span>ថ្លៃជួលប្រចាំខែ</span>

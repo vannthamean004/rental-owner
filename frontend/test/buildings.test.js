@@ -94,7 +94,7 @@ describe('buildings view', () => {
     await router.isReady();
 
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('2 Units');
+      expect(host.textContent).toContain('2 Rooms');
       expect(host.textContent).toContain('House');
     });
 

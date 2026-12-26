@@ -59,7 +59,7 @@ describe('Owner chat inbox', () => {
     await vi.waitFor(() => {
       expect(host.querySelectorAll('.chat-inbox__conversation'))
         .toHaveLength(2);
-      expect(host.textContent).toContain('Building B, Unit 302');
+      expect(host.textContent).toContain('Building B, Room 302');
       expect(host.textContent).toContain('$450.00 / month');
       expect(host.textContent).toContain('Up to date');
     });

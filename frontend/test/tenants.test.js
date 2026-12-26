@@ -49,7 +49,7 @@ describe('tenants view', () => {
     expect(host.textContent).toContain('Tenants');
     expect(host.textContent).toContain('tenant-a@example.com');
     expect(host.textContent).toContain('active');
-    expect(host.textContent).toContain('Unit A-101');
+    expect(host.textContent).toContain('Room A-101');
     expect(host.textContent).toContain('Connected');
     expect(host.querySelector('#tenant-status').textContent).toContain('Active');
     expect(host.querySelector('#tenant-status-filter').textContent)

@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 
+import { formatRoomLabel } from '../utils/room-label.js';
+
 const props = defineProps({
   invoice: {
     type: Object,
@@ -145,7 +147,7 @@ const invoiceDate = computed(() =>
       <div>
         <h1>{{ property?.name || 'Rental Invoice' }}</h1>
         <p>{{ property?.address || '' }}</p>
-        <p v-if="unitNumber">Unit {{ unitNumber }}</p>
+        <p v-if="unitNumber">{{ formatRoomLabel(unitNumber) }}</p>
       </div>
       <dl class="invoice-printout__identity">
         <div>
@@ -184,7 +186,7 @@ const invoiceDate = computed(() =>
           <th class="invoice-printout__number">Item<br>ល.រ.</th>
           <th>Description<br>បរិយាយ</th>
           <th class="invoice-printout__quantity">Quantity<br>បរិមាណ</th>
-          <th class="invoice-printout__unit">Unit<br>ឯកតា</th>
+          <th class="invoice-printout__unit">Usage unit<br>ឯកតាប្រើប្រាស់</th>
           <th class="invoice-printout__price">Unit Price<br>តម្លៃឯកតា</th>
           <th class="invoice-printout__subtotal">Sub-Total<br>សរុបរង</th>
         </tr>

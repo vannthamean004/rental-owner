@@ -106,13 +106,13 @@ describe('meter readings view', () => {
     expect(host.textContent).toContain('$375.00');
     expect(host.textContent).toContain('1 Jan 2026');
     expect(host.querySelector('#meter-unit').textContent)
-      .toContain('A-101 - Building A');
+      .toContain('Room A-101 - Building A');
     expect(host.querySelector('#meter-utility').textContent)
       .toContain('Water');
     expect(host.querySelector('#meter-utility-filter').textContent)
       .toContain('Utility: All');
     expect(host.querySelector('#meter-unit-filter').textContent)
-      .toContain('Unit: All');
+      .toContain('Room: All');
 
     host.querySelector('#meter-utility-filter').click();
     await vi.waitFor(() => {
@@ -141,7 +141,7 @@ describe('meter readings view', () => {
     });
     expect(host.querySelector('#meter-unit-filter')
       .closest('.styled-select').textContent)
-      .toContain('A-101 - Building A');
+      .toContain('Room A-101 - Building A');
 
     app.unmount();
     host.remove();

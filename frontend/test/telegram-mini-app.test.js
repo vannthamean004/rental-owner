@@ -98,7 +98,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    expect(host.textContent).toContain('A-101');
+    expect(host.textContent).toContain('Room A-101');
     expect(host.textContent).not.toContain('RENTAL OVERVIEW');
     expect(host.querySelector('.tenant-lease')).toBeNull();
     expect(host.querySelectorAll('.tenant-header__action svg')).toHaveLength(1);

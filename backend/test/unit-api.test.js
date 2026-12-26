@@ -54,7 +54,7 @@ function createUnitRepository() {
       if (!input.unitNumber) {
         throw new UnitRepositoryError(
           'VALIDATION_ERROR',
-          'Unit number is required'
+          'Room number is required'
         );
       }
       const ownedBuildingIds = ownerId === 1 ? [1] : [2];
@@ -82,7 +82,7 @@ function createUnitRepository() {
       ) {
         throw new UnitRepositoryError(
           'UNIT_NUMBER_EXISTS',
-          'Unit number already exists in this building'
+          'Room number already exists in this building'
         );
       }
 

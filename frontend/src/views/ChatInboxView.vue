@@ -6,6 +6,7 @@ import {
   listChatMessages,
   sendChatMessage
 } from '../services/chat-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const conversations = ref([]);
 const selectedTenantId = ref(null);
@@ -26,7 +27,8 @@ const filteredConversations = computed(() => {
     [
       conversation.tenantName,
       conversation.phone,
-      conversation.lastMessage
+      conversation.lastMessage,
+      formatRoomLabel(conversation.unitNumber)
     ].some((value) => String(value || '').toLocaleLowerCase().includes(query))
   );
 });
@@ -565,7 +567,7 @@ onUnmounted(() => {
                 selectedConversation.propertyName
                   ? selectedConversation.buildingName + ', '
                   : ''
-              }}Unit {{ selectedConversation.unitNumber || '—' }}
+              }}{{ formatRoomLabel(selectedConversation.unitNumber) }}
             </span>
           </div>
 

@@ -105,7 +105,7 @@ describe('leases view', () => {
     expect(host.querySelector('#lease-tenant').textContent)
       .toContain('Tenant A');
     expect(host.querySelector('#lease-unit').textContent)
-      .toContain('A-101 - Building A');
+      .toContain('Room A-101 - Building A');
     expect(host.querySelector('#lease-status').textContent)
       .toContain('Draft');
     expect(host.querySelector('#lease-status')).not.toBeNull();
@@ -114,7 +114,7 @@ describe('leases view', () => {
     host.remove();
   });
 
-  it('explains when there are no tenants or units to select', async () => {
+  it('explains when there are no tenants or rooms to select', async () => {
     vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([]);
     vi.spyOn(tenantApi, 'listTenants').mockResolvedValue([]);
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([]);
@@ -143,7 +143,7 @@ describe('leases view', () => {
       expect(host.querySelector('#lease-unit')
         .closest('.styled-select')
         .querySelector('.styled-select__empty').textContent)
-        .toContain('No units found. Add a unit first.');
+        .toContain('No rooms found. Add a room first.');
     });
 
     app.unmount();

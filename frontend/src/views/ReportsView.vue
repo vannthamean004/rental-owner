@@ -277,11 +277,11 @@ onMounted(loadOverview);
               <path d="M4 20h16M6 20V5h8v15m0-9h4v9M9 8h2m-2 3h2m-2 3h2m6 0h1" />
             </svg>
           </span>
-          <h2 class="h6">Units</h2>
+          <h2 class="h6">Rooms</h2>
           <strong>{{ dashboard.units.occupied }}</strong>
           <p class="mb-0">Occupied</p>
           <small>
-            {{ dashboard.units.vacant }} vacant
+            {{ dashboard.units.vacant }} vacant rooms
             <span aria-hidden="true">·</span>
             {{ dashboard.units.inactive }} inactive
           </small>
@@ -499,7 +499,7 @@ onMounted(loadOverview);
         <div class="report-chart-card__heading">
           <div>
             <p class="page-heading__eyebrow">UNIT STATUS</p>
-            <h2 class="h5">Unit occupancy</h2>
+            <h2 class="h5">Room occupancy</h2>
           </div>
         </div>
         <div class="report-occupancy-content">
@@ -507,7 +507,7 @@ onMounted(loadOverview);
             class="report-occupancy-svg"
             viewBox="0 0 200 200"
             role="img"
-            :aria-label="`Unit status across ${occupancyTotal} units`"
+            :aria-label="`Room status across ${occupancyTotal} rooms`"
           >
             <circle
               cx="100"
@@ -541,7 +541,7 @@ onMounted(loadOverview);
               text-anchor="middle"
               class="report-occupancy-caption"
             >
-              total units
+              total rooms
             </text>
           </svg>
           <ul class="report-occupancy-legend">

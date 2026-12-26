@@ -276,7 +276,7 @@ describe('maintenance view', () => {
     host.querySelector('.maintenance-create-button').click();
     await vi.waitFor(() => {
       expect(host.textContent).toContain('Thida Mean');
-      expect(host.querySelector('#maintenance-unit').value).toBe('101');
+      expect(host.querySelector('#maintenance-unit').value).toBe('Room 101');
     });
     expect(host.querySelector('#maintenance-status').textContent.trim())
       .toBe('Open');
@@ -300,7 +300,7 @@ describe('maintenance view', () => {
     });
     host.querySelector('[role="option"]').click();
     await vi.waitFor(() => {
-      expect(host.querySelector('#maintenance-unit').value).toBe('202');
+      expect(host.querySelector('#maintenance-unit').value).toBe('Room 202');
     });
 
     const description = host.querySelector('#maintenance-description');

@@ -10,6 +10,7 @@ import {
 import { listLeases } from '../services/lease-api.js';
 import { listTenants } from '../services/tenant-api.js';
 import { listUnits } from '../services/unit-api.js';
+import { formatRoomLabel } from '../utils/room-label.js';
 
 const requests = ref([]);
 const isLoading = ref(true);
@@ -88,6 +89,14 @@ const activeLeaseOptions = computed(() =>
     })
     .filter(Boolean)
 );
+const selectedRoomLabel = computed(() => {
+  const selectedLease = activeLeaseOptions.value.find(
+    (option) => option.tenantId === Number(createForm.value.tenantId)
+  );
+  return selectedLease?.unitNumber
+    ? formatRoomLabel(selectedLease.unitNumber)
+    : '—';
+});
 const createTenantOptions = computed(() => [
   { value: '', label: 'Select an active tenant', disabled: true },
   ...activeLeaseOptions.value.map((option) => ({
@@ -337,7 +346,7 @@ async function openCreateModal() {
     }
   } catch (error) {
     errorMessage.value =
-      error.message || 'Unable to load active tenants and units';
+      error.message || 'Unable to load active tenants and rooms';
   } finally {
     isLoadingFormOptions.value = false;
   }
@@ -533,7 +542,7 @@ onUnmounted(() => {
               <tr>
                 <th scope="col">ID</th>
                 <th scope="col">Tenant</th>
-                <th scope="col">Unit</th>
+                <th scope="col">Room</th>
                 <th scope="col">Description</th>
                 <th scope="col">Date</th>
                 <th scope="col">Status</th>
@@ -553,7 +562,7 @@ onUnmounted(() => {
                     <span>{{ request.tenantName || `Tenant ${request.tenantId}` }}</span>
                   </span>
                 </td>
-                <td>{{ request.unitNumber || `Unit ${request.unitId}` }}</td>
+                <td>{{ formatRoomLabel(request.unitNumber || request.unitId) }}</td>
                 <td class="maintenance-description" :title="request.description">
                   {{ request.description }}
                 </td>
@@ -733,14 +742,12 @@ onUnmounted(() => {
               />
             </div>
             <div class="maintenance-create-field">
-              <label for="maintenance-unit">Unit</label>
+              <label for="maintenance-unit">Room</label>
               <input
                 id="maintenance-unit"
                 class="form-control"
                 type="text"
-                :value="activeLeaseOptions.find(
-                  (option) => option.tenantId === Number(createForm.tenantId)
-                )?.unitNumber || '—'"
+                :value="selectedRoomLabel"
                 readonly
               >
             </div>
@@ -849,7 +856,7 @@ onUnmounted(() => {
         </header>
         <dl>
           <div><dt>Tenant</dt><dd>{{ selectedRequest.tenantName || `Tenant ${selectedRequest.tenantId}` }}</dd></div>
-          <div><dt>Unit</dt><dd>{{ selectedRequest.unitNumber || `Unit ${selectedRequest.unitId}` }}</dd></div>
+          <div><dt>Room</dt><dd>{{ formatRoomLabel(selectedRequest.unitNumber || selectedRequest.unitId) }}</dd></div>
           <div><dt>Date</dt><dd>{{ formatDate(selectedRequest.createdAt) }}</dd></div>
           <div>
             <dt>Status</dt>
