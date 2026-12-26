@@ -76,6 +76,7 @@ describe('invoices view', () => {
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
       { id: 1, unitNumber: '1' }
     ]);
+    vi.spyOn(meterReadingApi, 'listMeterReadings').mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -106,7 +107,13 @@ describe('invoices view', () => {
       billingPeriodApi,
       'listBillingPeriods'
     ).mockResolvedValue([
-      { id: 10, periodStart: '2026-01-01' }
+      {
+        id: 10,
+        leaseId: 1,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        dueDate: '2026-02-05'
+      }
     ]);
 
     const host = document.createElement('div');
@@ -119,6 +126,8 @@ describe('invoices view', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-001');
     });
+    expect(host.textContent)
+      .toContain('Meter readings missing for this billing period');
     expect(host.textContent).toContain('$3,000.00');
     expect(host.textContent).toContain('Pending');
     expect(host.querySelector('#invoice-lease').textContent)
@@ -188,6 +197,83 @@ describe('invoices view', () => {
     host.remove();
   });
 
+  it('autofills invoice number, due date, rent and utility charges', async () => {
+    vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
+    vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
+      { id: 1, unitId: 1, monthlyRent: 250000 }
+    ]);
+    vi.spyOn(billingPeriodApi, 'listBillingPeriods').mockResolvedValue([
+      {
+        id: 10,
+        leaseId: 1,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        dueDate: '2026-02-05'
+      }
+    ]);
+    meterReadingApi.listMeterReadings.mockResolvedValue([
+      {
+        id: 1,
+        unitId: 1,
+        utilityType: 'water',
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        amount: 15000
+      },
+      {
+        id: 2,
+        unitId: 1,
+        utilityType: 'electricity',
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31',
+        amount: 30000
+      }
+    ]);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { app, router } = createInvoicesApp();
+    app.mount(host);
+    await router.push('/invoices');
+    await router.isReady();
+
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-number')?.value)
+        .toBe('INV-2026-01-P10');
+      expect(host.querySelector('#invoice-due-date')?.textContent)
+        .toContain('5 Feb 2026');
+      expect(host.querySelector('#invoice-rent')?.value).toBe('2500.00');
+      expect(host.querySelector('#invoice-water')?.value).toBe('150.00');
+      expect(host.querySelector('#invoice-electricity')?.value)
+        .toBe('300.00');
+      expect(host.textContent).toContain('$2,950.00');
+    });
+
+    host.querySelector('#invoice-currency').click();
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('#invoice-currency')
+          .closest('.styled-select')
+          .querySelectorAll('.styled-select__option')
+      ).toHaveLength(2);
+    });
+    [...host.querySelector('#invoice-currency')
+      .closest('.styled-select')
+      .querySelectorAll('.styled-select__option')]
+      .find((option) => option.textContent.includes('KHR'))
+      .click();
+    await vi.waitFor(() => {
+      expect(host.querySelector('#invoice-rent').value).toBe('');
+      expect(host.querySelector('#invoice-water').value).toBe('');
+      expect(host.querySelector('#invoice-electricity').value).toBe('');
+      expect(host.textContent)
+        .toContain('KHR amounts are not auto-converted');
+    });
+
+    app.unmount();
+    host.remove();
+  });
+
   it('creates invoice and shows server-calculated total preview', async () => {
     vi.spyOn(invoiceApi, 'listInvoices').mockResolvedValue([]);
     vi.spyOn(leaseApi, 'listLeases').mockResolvedValue([
@@ -197,7 +283,12 @@ describe('invoices view', () => {
       billingPeriodApi,
       'listBillingPeriods'
     ).mockResolvedValue([
-      { id: 10, periodStart: '2026-01-01' }
+      {
+        id: 10,
+        leaseId: 1,
+        periodStart: '2026-01-01',
+        periodEnd: '2026-01-31'
+      }
     ]);
     const createSpy =
       vi.spyOn(invoiceApi, 'createInvoice')
@@ -314,7 +405,7 @@ describe('invoices view', () => {
     vi.spyOn(unitApi, 'listUnits').mockResolvedValue([
       { id: 2, buildingId: 3, unitNumber: 'H1' }
     ]);
-    vi.spyOn(meterReadingApi, 'listMeterReadings').mockResolvedValue([
+    meterReadingApi.listMeterReadings.mockResolvedValue([
       {
         unitId: 2,
         utilityType: 'electricity',

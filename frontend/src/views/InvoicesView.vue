@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import PageHeading from '../components/PageHeading.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import InvoicePrintout from '../components/InvoicePrintout.vue';
@@ -27,6 +27,7 @@ const invoices = ref([]);
 const leases = ref([]);
 const rooms = ref([]);
 const billingPeriods = ref([]);
+const meterReadings = ref([]);
 const isLoading = ref(true);
 const isSubmitting = ref(false);
 const printingInvoiceId = ref(null);
@@ -51,10 +52,14 @@ const leaseOptions = computed(() =>
   }))
 );
 const billingPeriodOptions = computed(() =>
-  billingPeriods.value.map((period) => ({
-    value: period.id,
-    label: formatBillingPeriod(period.id)
-  }))
+  billingPeriods.value
+    .filter((period) =>
+      String(period.leaseId) === String(form.value.leaseId)
+    )
+    .map((period) => ({
+      value: period.id,
+      label: formatBillingPeriod(period.id)
+    }))
 );
 const currencyOptions = [
   {
@@ -106,32 +111,49 @@ const filteredInvoices = computed(() => {
   });
 });
 
+const missingUtilityReadings = computed(() => {
+  const { lease, period } = selectedLeaseAndPeriod();
+  if (!lease || !period) {
+    return [];
+  }
+  return ['water', 'electricity'].filter(
+    (utilityType) => !findMeterReading(lease, period, utilityType)
+  );
+});
+
 async function loadData() {
   isLoading.value = true;
   errorMessage.value = '';
 
   try {
-    const [invoiceList, leaseList, periodList, roomList] =
+    const [invoiceList, leaseList, periodList, roomList, readingList] =
       await Promise.all([
         listInvoices(),
         listLeases(),
         listBillingPeriods(),
-        listUnits()
+        listUnits(),
+        listMeterReadings()
       ]);
     invoices.value = invoiceList;
     leases.value = leaseList;
     billingPeriods.value = periodList;
     rooms.value = roomList;
+    meterReadings.value = readingList;
 
     if (!form.value.leaseId && leaseList.length) {
       form.value.leaseId = leaseList[0].id;
     }
-    if (
-      !form.value.billingPeriodId &&
-      periodList.length
-    ) {
-      form.value.billingPeriodId = periodList[0].id;
+    const leasePeriods = periodList.filter(
+      (period) =>
+        String(period.leaseId) === String(form.value.leaseId)
+    );
+    if (!leasePeriods.some(
+      (period) =>
+        String(period.id) === String(form.value.billingPeriodId)
+    )) {
+      form.value.billingPeriodId = leasePeriods[0]?.id ?? '';
     }
+    fillInvoiceDefaults();
   } catch (error) {
     errorMessage.value =
       error.message || 'Unable to load invoices';
@@ -139,6 +161,101 @@ async function loadData() {
     isLoading.value = false;
   }
 }
+
+function selectedLeaseAndPeriod() {
+  const lease = leases.value.find(
+    (item) => String(item.id) === String(form.value.leaseId)
+  );
+  const period = billingPeriods.value.find(
+    (item) =>
+      String(item.id) === String(form.value.billingPeriodId) &&
+      String(item.leaseId) === String(form.value.leaseId)
+  );
+  return { lease, period };
+}
+
+function fillInvoiceDefaults() {
+  const { lease, period } = selectedLeaseAndPeriod();
+  if (!lease || !period) {
+    form.value.invoiceNumber = '';
+    form.value.dueDate = '';
+    form.value.rentAmount = '';
+    form.value.waterAmount = '';
+    form.value.electricityAmount = '';
+    return;
+  }
+
+  const periodStart = String(period.periodStart || '').slice(0, 10);
+  const periodKey = periodStart
+    ? `${periodStart.slice(0, 7)}-P${period.id}`
+    : `P${period.id}`;
+  form.value.invoiceNumber =
+    `INV-${periodKey}`;
+  form.value.dueDate = period.dueDate
+    ? String(period.dueDate).slice(0, 10)
+    : '';
+  fillInvoiceAmounts(lease, period);
+}
+
+function fillInvoiceAmounts(
+  lease = selectedLeaseAndPeriod().lease,
+  period = selectedLeaseAndPeriod().period
+) {
+  if (!lease || !period || form.value.currency !== 'USD') {
+    form.value.rentAmount = '';
+    form.value.waterAmount = '';
+    form.value.electricityAmount = '';
+    return;
+  }
+
+  form.value.rentAmount = lease.monthlyRent == null
+    ? ''
+    : (Number(lease.monthlyRent) / 100).toFixed(2);
+  const amountFor = (utilityType) => {
+    const reading = findMeterReading(lease, period, utilityType);
+    return reading
+      ? (Number(reading.amount) / 100).toFixed(2)
+      : '';
+  };
+  form.value.waterAmount = amountFor('water');
+  form.value.electricityAmount = amountFor('electricity');
+}
+
+function findMeterReading(lease, period, utilityType) {
+  const periodStart = String(period.periodStart || '').slice(0, 10);
+  const periodEnd = String(period.periodEnd || '').slice(0, 10);
+  return meterReadings.value.find((reading) =>
+    String(reading.unitId) === String(lease.unitId) &&
+    reading.utilityType === utilityType &&
+    String(reading.periodStart).slice(0, 10) === periodStart &&
+    String(reading.periodEnd).slice(0, 10) === periodEnd
+  );
+}
+
+watch(
+  () => form.value.leaseId,
+  (leaseId) => {
+    const leasePeriods = billingPeriods.value.filter(
+      (period) => String(period.leaseId) === String(leaseId)
+    );
+    if (!leasePeriods.some(
+      (period) =>
+        String(period.id) === String(form.value.billingPeriodId)
+    )) {
+      form.value.billingPeriodId = leasePeriods[0]?.id ?? '';
+    }
+  }
+);
+
+watch(
+  () => [form.value.leaseId, form.value.billingPeriodId],
+  fillInvoiceDefaults
+);
+
+watch(
+  () => form.value.currency,
+  () => fillInvoiceAmounts()
+);
 
 function resetForm() {
   form.value = {
@@ -485,6 +602,19 @@ async function printInvoice(invoice) {
         </div>
       </div>
 
+      <p v-if="form.currency === 'KHR'" class="invoice-form-note">
+        KHR amounts are not auto-converted; enter rent and utility charges manually.
+      </p>
+      <p v-else class="invoice-form-note">
+        Rent and utility charges fill from the selected lease and matching meter readings when available.
+      </p>
+      <p
+        v-if="form.currency === 'USD' && missingUtilityReadings.length"
+        class="invoice-form-note invoice-form-note--warning"
+      >
+        Meter readings missing for this billing period: {{ missingUtilityReadings.join(' and ') }}. Add readings or enter charges manually.
+      </p>
+
       <div class="invoice-form-footer">
         <strong>
           Preview total: {{ formatAmount(toStoredAmount(totalPreview), form.currency) }}
@@ -648,6 +778,16 @@ async function printInvoice(invoice) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
   margin-top: 1rem;
+}
+
+.invoice-form-note {
+  margin: 0.75rem 0 0;
+  color: #647086;
+  font-size: 0.72rem;
+}
+
+.invoice-form-note--warning {
+  color: #9c6a16;
 }
 
 .invoice-field {
