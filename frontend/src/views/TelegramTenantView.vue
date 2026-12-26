@@ -1,6 +1,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onMounted,
   onUnmounted,
   ref,
@@ -15,16 +16,10 @@ import {
   submitTelegramMaintenanceRequest
 } from '../services/telegram-mini-app-api.js';
 
-const tabs = [
-  { id: 'home', label: 'ទំព័រដើម', icon: '⌂' },
-  { id: 'invoices', label: 'វិក្កយបត្រ', icon: '▤' },
-  { id: 'payments', label: 'បង់ប្រាក់', icon: '◉' },
-  { id: 'chat', label: 'ជជែកទូទៅ', icon: '✉' },
-  { id: 'repairs', label: 'សំណើជួសជុល', icon: '⚒' }
-];
 const activeTab = ref('home');
 const tenantData = ref(null);
 const isLoading = ref(true);
+const printingInvoiceId = ref(null);
 const isSubmittingRequest = ref(false);
 const payingInvoiceId = ref(null);
 const confirmingDemoPayment = ref(false);
@@ -67,6 +62,18 @@ const totalDueCurrency = computed(() => {
   );
   return currencies.size === 1 ? [...currencies][0] : null;
 });
+const nextDueInvoice = computed(() =>
+  [...unpaidInvoices.value].sort((first, second) =>
+    String(first.dueDate || '').localeCompare(String(second.dueDate || ''))
+  )[0] || null
+);
+const pageTitle = computed(() => ({
+  lease: 'ព័ត៌មានការជួល',
+  invoices: 'វិក្កយបត្រ',
+  payments: 'ប្រវត្តិបង់ប្រាក់',
+  chat: 'ជជែកជាមួយម្ចាស់ផ្ទះ',
+  repairs: 'សំណើជួសជុល'
+}[activeTab.value] || 'ព័ត៌មានអ្នកជួល'));
 
 function formatAmount(amount, currency) {
   if (currency === 'USD') {
@@ -225,6 +232,27 @@ async function payInvoice(invoice) {
   }
 }
 
+function startQuickPayment() {
+  const invoice = unpaidInvoices.value[0];
+  if (!invoice) {
+    errorMessage.value = 'មិនមានវិក្កយបត្រដែលត្រូវបង់នៅពេលនេះទេ។';
+    return;
+  }
+  void payInvoice(invoice);
+}
+
+async function printInvoice(invoice) {
+  printingInvoiceId.value = invoice.id;
+  await nextTick();
+  try {
+    window.print();
+  } catch (error) {
+    errorMessage.value = error.message || 'មិនអាចបើកការបោះពុម្ពបានទេ។';
+  } finally {
+    printingInvoiceId.value = null;
+  }
+}
+
 async function confirmDemoPayment() {
   if (!qrPayment.value?.invoice?.id || confirmingDemoPayment.value) return;
   confirmingDemoPayment.value = true;
@@ -296,8 +324,8 @@ onMounted(() => {
   document.title = 'អង្គភាពគ្រប់គ្រងការជួល | អ្នកជួល';
   webApp?.ready?.();
   webApp?.expand?.();
-  webApp?.setHeaderColor?.('#f4f6fb');
-  webApp?.setBackgroundColor?.('#f4f6fb');
+  webApp?.setHeaderColor?.('#081b2c');
+  webApp?.setBackgroundColor?.('#081b2c');
   void loadData();
 });
 
@@ -323,7 +351,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="tenant-app">
+  <main
+    class="tenant-app"
+    :class="{ 'is-printing-invoice': printingInvoiceId !== null }"
+  >
     <div v-if="isLoading" class="tenant-loading" role="status">
       <span class="tenant-spinner" aria-hidden="true"></span>
       <span>កំពុងផ្ទុកព័ត៌មាន...</span>
@@ -337,22 +368,53 @@ onUnmounted(() => {
     </section>
 
     <template v-else>
-      <header class="tenant-header">
-        <div class="tenant-brand">
-          <span class="tenant-brand__mark" aria-hidden="true">R</span>
-          <span>អង្គភាព <strong>គ្រប់គ្រងការជួល</strong></span>
-          <span class="tenant-brand__tag">អ្នកជួល</span>
-        </div>
-        <div class="tenant-welcome">
-          <div>
-            <p class="tenant-eyebrow">ផ្ទាំងព័ត៌មានអ្នកជួល</p>
-            <h1>សួស្តី, {{ displayName }}</h1>
-            <p class="tenant-welcome__note">ព័ត៌មានបន្ទប់ និងការបង់ប្រាក់របស់អ្នក</p>
-          </div>
+      <header v-if="activeTab === 'home'" class="tenant-header">
+        <div class="tenant-profile">
           <span class="tenant-avatar" aria-hidden="true">
             {{ displayName.slice(0, 1) }}
           </span>
+          <div class="tenant-profile__copy">
+            <p class="tenant-eyebrow">ផ្ទាំងព័ត៌មានអ្នកជួល</p>
+            <h1>សួស្តី, {{ displayName }}</h1>
+            <span class="tenant-profile__unit">
+              Unit {{ tenantData?.lease?.unitNumber || '—' }}
+              <i
+                v-if="tenantData?.lease?.status === 'active'"
+                class="tenant-online-dot"
+                aria-hidden="true"
+              ></i>
+              {{ tenantData?.lease?.status === 'active' ? 'សកម្ម' : 'អ្នកជួល' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="tenant-header__action"
+            aria-label="បើកជជែក"
+            @click="activeTab = 'chat'"
+          >
+            <span aria-hidden="true">✉</span>
+          </button>
         </div>
+      </header>
+      <header v-else class="tenant-page-header">
+        <button
+          type="button"
+          class="tenant-page-header__back"
+          aria-label="ត្រឡប់ទៅទំព័រដើម"
+          @click="activeTab = 'home'"
+        >
+          ‹
+        </button>
+        <h1>{{ pageTitle }}</h1>
+        <button
+          type="button"
+          class="tenant-page-header__refresh"
+          aria-label="ធ្វើបច្ចុប្បន្នភាព"
+          :disabled="isLoading"
+          @click="loadData"
+        >
+          ↻
+        </button>
       </header>
 
       <div class="tenant-content">
@@ -365,45 +427,45 @@ onUnmounted(() => {
           {{ successMessage }}
         </p>
 
-        <nav class="tenant-tabs" aria-label="មុខងារ">
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            type="button"
-            :class="{ 'is-active': activeTab === tab.id }"
-            :aria-current="activeTab === tab.id ? 'page' : undefined"
-            @click="activeTab = tab.id"
-          >
-            <span class="tenant-tabs__icon" aria-hidden="true">{{ tab.icon }}</span>
-            <span>{{ tab.label }}</span>
-          </button>
-        </nav>
-
         <section v-if="activeTab === 'home'" class="tenant-section">
           <div class="tenant-summary">
-            <div class="tenant-summary__copy">
-              <span class="tenant-summary__label">សរុបត្រូវបង់</span>
-              <strong>
-                {{ totalDueCurrency
-                  ? formatAmount(totalDue, totalDueCurrency)
-                  : unpaidInvoices.length
-                    ? 'ច្រើនរូបិយប័ណ្ណ'
-                    : formatAmount(0, 'USD') }}
-              </strong>
-              <span class="tenant-summary__hint">
-                {{ unpaidInvoices.length
-                  ? `${unpaidInvoices.length} វិក្កយបត្រមិនទាន់បង់`
-                  : 'អ្នកមិនមានវិក្កយបត្រមិនទាន់បង់ទេ' }}
+            <div class="tenant-summary__top">
+              <div class="tenant-summary__copy">
+                <span class="tenant-summary__label">សមតុល្យត្រូវបង់</span>
+                <strong>
+                  {{ totalDueCurrency
+                    ? formatAmount(totalDue, totalDueCurrency)
+                    : unpaidInvoices.length
+                      ? 'ច្រើនរូបិយប័ណ្ណ'
+                      : formatAmount(0, 'USD') }}
+                </strong>
+                <span class="tenant-summary__hint">
+                  {{ unpaidInvoices.length
+                    ? `${unpaidInvoices.length} វិក្កយបត្រមិនទាន់បង់`
+                    : 'មិនមានវិក្កយបត្រមិនទាន់បង់ទេ' }}
+                </span>
+              </div>
+              <span class="tenant-summary__unit">
+                Unit {{ tenantData?.lease?.unitNumber || '—' }}
               </span>
             </div>
-            <span class="tenant-summary__icon" aria-hidden="true">✦</span>
-            <div class="tenant-summary__glow"></div>
+            <div class="tenant-summary__actions">
+              <button type="button" @click="activeTab = 'invoices'">
+                <span aria-hidden="true">▤</span> វិក្កយបត្រ
+              </button>
+              <button type="button" @click="startQuickPayment">
+                <span aria-hidden="true">▦</span> បង់ប្រាក់
+              </button>
+              <button type="button" @click="activeTab = 'payments'">
+                <span aria-hidden="true">◷</span> ប្រវត្តិ
+              </button>
+            </div>
           </div>
 
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">ទិដ្ឋភាពទូទៅ</p>
-              <h2>ព័ត៌មានសំខាន់ៗ</h2>
+              <p class="tenant-eyebrow">RENTAL OVERVIEW</p>
+              <h2>ព័ត៌មានការជួល</h2>
             </div>
             <span class="tenant-section-heading__date">{{ formatDate(new Date()) }}</span>
           </div>
@@ -450,47 +512,139 @@ onUnmounted(() => {
 
           <div class="tenant-section-heading tenant-section-heading--compact">
             <div>
-              <p class="tenant-eyebrow">ចូលប្រើរហ័ស</p>
-              <h2>សេវាកម្មរហ័ស</h2>
+              <p class="tenant-eyebrow">QUICK ACCESS</p>
+              <h2>សេវាកម្ម</h2>
             </div>
           </div>
           <div class="tenant-shortcuts">
-            <button type="button" class="tenant-shortcut" @click="activeTab = 'invoices'">
-              <span class="tenant-shortcut__icon tenant-shortcut__icon--amber" aria-hidden="true">▤</span>
-              <span><strong>វិក្កយបត្រ</strong><small>ពិនិត្យនិងទូទាត់</small></span>
-              <span class="tenant-shortcut__arrow" aria-hidden="true">›</span>
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="activeTab = 'lease'"
+            >
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--blue" aria-hidden="true">⌂</span>
+              <strong>ព័ត៌មានជួល</strong>
             </button>
-            <button type="button" class="tenant-shortcut" @click="activeTab = 'repairs'">
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="activeTab = 'invoices'"
+            >
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--amber" aria-hidden="true">▤</span>
+              <strong>វិក្កយបត្រ</strong>
+            </button>
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="startQuickPayment"
+            >
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--red" aria-hidden="true">▦</span>
+              <strong>បង់ KHQR</strong>
+            </button>
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="activeTab = 'chat'"
+            >
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--cyan" aria-hidden="true">✉</span>
+              <strong>ជជែក</strong>
+            </button>
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="activeTab = 'repairs'"
+            >
               <span class="tenant-shortcut__icon tenant-shortcut__icon--green" aria-hidden="true">⚒</span>
-              <span><strong>សំណើជួសជុល</strong><small>តាមដានបញ្ហាបន្ទប់</small></span>
-              <span class="tenant-shortcut__arrow" aria-hidden="true">›</span>
+              <strong>សំណើជួសជុល</strong>
+            </button>
+            <button
+              type="button"
+              class="tenant-shortcut"
+              @click="activeTab = 'payments'"
+            >
+              <span class="tenant-shortcut__icon tenant-shortcut__icon--purple" aria-hidden="true">◷</span>
+              <strong>ប្រវត្តិបង់ប្រាក់</strong>
             </button>
           </div>
+
+          <div class="tenant-section-heading tenant-section-heading--compact">
+            <div>
+              <p class="tenant-eyebrow">UPDATES</p>
+              <h2>ការជូនដំណឹង</h2>
+            </div>
+          </div>
+          <article class="tenant-card tenant-announcement">
+            <span class="tenant-announcement__icon" aria-hidden="true">⌁</span>
+            <div>
+              <strong>
+                {{ nextDueInvoice ? 'សូមបង់វិក្កយបត្រតាមកាលកំណត់' : 'មិនមានការបង់ប្រាក់ជំពាក់' }}
+              </strong>
+              <p v-if="nextDueInvoice">
+                {{ nextDueInvoice.invoiceNumber }} ·
+                {{ formatAmount(nextDueInvoice.totalAmount, nextDueInvoice.currency) }}
+                · {{ formatDate(nextDueInvoice.dueDate) }}
+              </p>
+              <p v-else>ស្ថានភាពវិក្កយបត្ររបស់អ្នកទាន់សម័យ។</p>
+            </div>
+          </article>
+        </section>
+
+        <section v-else-if="activeTab === 'lease'" class="tenant-section">
+          <article v-if="tenantData?.lease" class="tenant-card tenant-lease tenant-lease--detail">
+            <div class="tenant-card__topline">
+              <span class="tenant-card__icon tenant-card__icon--blue" aria-hidden="true">⌂</span>
+              <span class="tenant-status tenant-status--active">
+                {{ statusLabel(tenantData.lease.status) }}
+              </span>
+            </div>
+            <p class="tenant-card__caption">UNIT</p>
+            <h2>{{ tenantData.lease.unitNumber }}</h2>
+            <div class="tenant-lease__details">
+              <div>
+                <span>ថ្លៃជួលប្រចាំខែ</span>
+                <strong>{{ formatAmount(tenantData.lease.monthlyRent, 'USD') }}</strong>
+              </div>
+              <div>
+                <span>ប្រាក់កក់</span>
+                <strong>{{ formatAmount(tenantData.lease.depositAmount, 'USD') }}</strong>
+              </div>
+              <div>
+                <span>ចាប់ពី</span>
+                <strong>{{ formatDate(tenantData.lease.startDate) }}</strong>
+              </div>
+              <div>
+                <span>ដល់</span>
+                <strong>
+                  {{ tenantData.lease.endDate
+                    ? formatDate(tenantData.lease.endDate)
+                    : 'មិនកំណត់ — កំពុងជួល' }}
+                </strong>
+              </div>
+            </div>
+          </article>
+          <article v-else class="tenant-card tenant-empty">
+            <span class="tenant-empty__icon" aria-hidden="true">⌂</span>
+            <div>
+              <h3>មិនទាន់មានកិច្ចសន្យាជួល</h3>
+              <p>សូមទាក់ទងម្ចាស់ផ្ទះដើម្បីពិនិត្យព័ត៌មានកិច្ចសន្យា។</p>
+            </div>
+          </article>
         </section>
 
         <section v-else-if="activeTab === 'invoices'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">វិក្កយបត្ររបស់អ្នក</p>
-              <h2>វិក្កយបត្រ</h2>
+              <p class="tenant-eyebrow">INVOICE DETAILS</p>
+              <span class="tenant-section-note">ព័ត៌មានចំនួនទឹកប្រាក់ និងកាលកំណត់</span>
             </div>
-            <div class="tenant-section-heading__actions">
-              <button
-                type="button"
-                class="tenant-button tenant-button--small"
-                :disabled="isLoading"
-                @click="loadData"
-              >
-                ធ្វើបច្ចុប្បន្នភាព
-              </button>
-              <span class="tenant-count">{{ tenantData?.invoices?.length || 0 }}</span>
-            </div>
+            <span class="tenant-count">{{ tenantData?.invoices?.length || 0 }}</span>
           </div>
           <div v-if="tenantData?.invoices?.length" class="tenant-list">
             <article
               v-for="invoice in tenantData.invoices"
               :key="invoice.id"
               class="tenant-card tenant-invoice"
+              :class="{ 'is-print-target': printingInvoiceId === invoice.id }"
             >
               <div class="tenant-invoice__header">
                 <div>
@@ -538,6 +692,16 @@ onUnmounted(() => {
                   {{ payingInvoiceId === invoice.id ? 'កំពុងរៀបចំ...' : 'បង់ឥឡូវ' }}
                 </button>
               </div>
+              <button
+                type="button"
+                class="tenant-button tenant-button--wide tenant-invoice__print-button"
+                :disabled="printingInvoiceId === invoice.id"
+                @click="printInvoice(invoice)"
+              >
+                {{ printingInvoiceId === invoice.id
+                  ? 'កំពុងរៀបចំឯកសារ...'
+                  : 'ទាញយក / បោះពុម្ពវិក្កយបត្រ PDF' }}
+              </button>
               <p v-if="!invoice.currency" class="tenant-invoice__warning">
                 សូមម្ចាស់ផ្ទះកំណត់រូបិយប័ណ្ណជាមុនសិន។
               </p>
@@ -586,8 +750,8 @@ onUnmounted(() => {
         <section v-else-if="activeTab === 'payments'" class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">ប្រវត្តិបង់ប្រាក់</p>
-              <h2>ប្រវត្តិបង់ប្រាក់</h2>
+              <p class="tenant-eyebrow">PAYMENT ACTIVITY</p>
+              <span class="tenant-section-note">ប្រវត្តិនៃការទូទាត់របស់អ្នក</span>
             </div>
             <span class="tenant-count">{{ tenantData?.payments?.length || 0 }}</span>
           </div>
@@ -638,21 +802,32 @@ onUnmounted(() => {
               <p>ការបង់ប្រាក់របស់អ្នកនឹងបង្ហាញនៅទីនេះ។</p>
             </div>
           </div>
+          <button
+            v-if="unpaidInvoices.length"
+            type="button"
+            class="tenant-button tenant-button--wide tenant-pay-cta"
+            @click="startQuickPayment"
+          >
+            <span aria-hidden="true">▦</span>
+            បង់ប្រាក់តាម KHQR
+          </button>
         </section>
 
         <section v-else-if="activeTab === 'chat'" class="tenant-section">
-          <div class="tenant-section-heading">
+          <div class="tenant-chat-contact">
+            <span class="tenant-chat-contact__avatar" aria-hidden="true">R</span>
             <div>
-              <p class="tenant-eyebrow">ជជែកទូទៅ</p>
-              <h2>ជជែកទូទៅជាមួយម្ចាស់ផ្ទះ</h2>
+              <strong>Rental Owner</strong>
+              <span>ផ្ញើសារទៅម្ចាស់ផ្ទះ</span>
             </div>
             <button
               type="button"
-              class="tenant-button tenant-button--small"
+              class="tenant-page-header__refresh"
+              aria-label="ធ្វើបច្ចុប្បន្នភាពសារ"
               :disabled="isLoadingChat"
               @click="loadChat()"
             >
-              ធ្វើបច្ចុប្បន្នភាព
+              ↻
             </button>
           </div>
           <p v-if="chatError" class="tenant-alert tenant-alert--error" role="alert">
@@ -720,8 +895,8 @@ onUnmounted(() => {
         <section v-else class="tenant-section">
           <div class="tenant-section-heading">
             <div>
-              <p class="tenant-eyebrow">MAINTENANCE REQUEST</p>
-              <h2>ដាក់សំណើជួសជុល</h2>
+              <p class="tenant-eyebrow">MAINTENANCE REQUESTS</p>
+              <span class="tenant-section-note">ដាក់សំណើថ្មី ឬតាមដានសំណើរបស់អ្នក</span>
             </div>
             <span class="tenant-count">{{ tenantData?.maintenanceRequests?.length || 0 }}</span>
           </div>
@@ -1936,6 +2111,874 @@ onUnmounted(() => {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.tenant-app {
+  --tenant-ink: #f2f7ff;
+  --tenant-muted: #9aacc0;
+  --tenant-line: rgb(164 203 226 / 16%);
+  --tenant-primary: #19c8d6;
+  --tenant-green: #45d6a5;
+  min-height: 100dvh;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  color: var(--tenant-ink);
+  background:
+    radial-gradient(ellipse at 100% 10%, rgb(0 178 185 / 20%), transparent 25rem),
+    radial-gradient(ellipse at 0 65%, rgb(19 97 157 / 18%), transparent 24rem),
+    #08192c;
+}
+
+.tenant-header {
+  width: min(100%, 590px);
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1.2rem 1rem;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tenant-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.tenant-profile__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.tenant-profile .tenant-eyebrow {
+  margin-bottom: 0.18rem;
+  color: #8ca5bc;
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+}
+
+.tenant-profile h1 {
+  overflow: hidden;
+  margin: 0;
+  color: #f4f8ff;
+  font-size: clamp(1.1rem, 5vw, 1.45rem);
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tenant-profile__unit {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.22rem;
+  color: #91a7bb;
+  font-size: 0.72rem;
+}
+
+.tenant-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #47d9a3;
+  box-shadow: 0 0 10px rgb(71 217 163 / 55%);
+}
+
+.tenant-avatar {
+  width: 54px;
+  height: 54px;
+  border: 2px solid rgb(105 222 229 / 62%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #1d7b91, #174365);
+  box-shadow: 0 0 0 4px rgb(67 184 197 / 9%);
+  color: #e9fcff;
+  font-size: 1.25rem;
+}
+
+.tenant-header__action,
+.tenant-page-header__back,
+.tenant-page-header__refresh {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(166 211 231 / 20%);
+  border-radius: 14px;
+  background: rgb(123 169 196 / 12%);
+  color: #c4deef;
+  font-size: 1.25rem;
+}
+
+.tenant-header__action {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 1.1rem;
+}
+
+.tenant-page-header {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: grid;
+  width: min(100%, 590px);
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 auto;
+  padding: max(0.65rem, env(safe-area-inset-top)) 1rem 0.65rem;
+  border-bottom: 1px solid rgb(157 196 218 / 10%);
+  background: rgb(8 25 44 / 88%);
+  backdrop-filter: blur(18px);
+}
+
+.tenant-page-header h1 {
+  overflow: hidden;
+  margin: 0;
+  color: #f0f7ff;
+  font-size: 1.02rem;
+  font-weight: 740;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tenant-page-header__back,
+.tenant-page-header__refresh {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.tenant-page-header__refresh {
+  font-size: 1.25rem;
+}
+
+.tenant-page-header__refresh:disabled {
+  opacity: 0.5;
+}
+
+.tenant-content {
+  width: min(100% - 1.5rem, 510px);
+  margin: 0 auto;
+  padding-bottom: 1rem;
+}
+
+.tenant-summary {
+  display: grid;
+  min-height: 0;
+  gap: 0.9rem;
+  padding: 1.15rem 1.1rem 0;
+  border: 1px solid rgb(101 202 220 / 42%);
+  border-radius: 23px;
+  background:
+    linear-gradient(135deg, rgb(41 91 113 / 47%), rgb(24 54 77 / 76%)),
+    rgb(18 43 65 / 90%);
+  box-shadow: 0 15px 40px rgb(0 0 0 / 19%), inset 0 1px rgb(255 255 255 / 5%);
+  backdrop-filter: blur(16px);
+}
+
+.tenant-summary__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tenant-summary__copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+.tenant-summary__label {
+  color: #a9bdcf;
+  font-size: 0.75rem;
+}
+
+.tenant-summary__copy strong {
+  color: #f7fbff;
+  font-size: clamp(1.9rem, 9vw, 2.45rem);
+  font-weight: 780;
+}
+
+.tenant-summary__hint {
+  color: #91a9bd;
+  font-size: 0.68rem;
+}
+
+.tenant-summary__unit {
+  align-self: flex-start;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid rgb(83 217 209 / 35%);
+  border-radius: 999px;
+  background: rgb(49 197 187 / 12%);
+  color: #77e2db;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.tenant-summary__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 -0.15rem;
+  border-top: 1px solid rgb(160 199 219 / 14%);
+}
+
+.tenant-summary__actions button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.8rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: #e3eef8;
+  font-size: 0.67rem;
+  font-weight: 660;
+}
+
+.tenant-summary__actions button + button {
+  border-left: 1px solid rgb(160 199 219 / 14%);
+}
+
+.tenant-summary__actions button span {
+  color: #60d9dd;
+  font-size: 1.1rem;
+}
+
+.tenant-section-heading {
+  margin: 1.35rem 0 0.75rem;
+}
+
+.tenant-section-heading h2 {
+  color: #f0f6ff;
+  font-size: 1rem;
+}
+
+.tenant-section-heading .tenant-eyebrow,
+.tenant-eyebrow {
+  color: #79b5c3;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+}
+
+.tenant-section-heading__date,
+.tenant-section-note {
+  color: #8fa4b8;
+  font-size: 0.68rem;
+}
+
+.tenant-section-note {
+  display: inline-block;
+  margin-top: 0.1rem;
+}
+
+.tenant-card {
+  border: 1px solid rgb(157 196 218 / 16%);
+  border-radius: 20px;
+  background: linear-gradient(140deg, rgb(37 62 84 / 82%), rgb(23 43 65 / 94%));
+  box-shadow: 0 12px 30px rgb(0 0 0 / 14%), inset 0 1px rgb(255 255 255 / 3%);
+  color: var(--tenant-ink);
+  backdrop-filter: blur(14px);
+}
+
+.tenant-lease,
+.tenant-lease--detail {
+  padding: 1rem 1.05rem;
+}
+
+.tenant-lease h3,
+.tenant-lease--detail h2,
+.tenant-invoice h3 {
+  color: #f2f7ff;
+}
+
+.tenant-lease__details {
+  border-color: rgb(164 203 226 / 14%);
+}
+
+.tenant-lease__details span,
+.tenant-invoice__amount span,
+.tenant-invoice__footer,
+.tenant-invoice__breakdown > div {
+  color: #95aabd;
+}
+
+.tenant-lease__details strong,
+.tenant-invoice__breakdown strong {
+  color: #dbe8f3;
+}
+
+.tenant-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.tenant-shortcut {
+  min-height: 112px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.8rem 0.35rem;
+  border: 1px solid rgb(164 203 226 / 18%);
+  border-radius: 19px;
+  background: linear-gradient(145deg, rgb(42 65 88 / 83%), rgb(25 46 68 / 94%));
+  box-shadow: 0 10px 24px rgb(0 0 0 / 14%);
+  text-align: center;
+}
+
+.tenant-shortcut:hover {
+  border-color: rgb(91 206 217 / 42%);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 19%);
+}
+
+.tenant-shortcut__icon {
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgb(120 220 225 / 40%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgb(111 224 224 / 28%), rgb(19 66 91 / 88%));
+  box-shadow: inset 0 0 15px rgb(79 210 216 / 13%), 0 0 15px rgb(48 194 207 / 10%);
+  color: #8be4e2;
+  font-size: 1.25rem;
+}
+
+.tenant-shortcut__icon--amber {
+  color: #f2c56c;
+}
+
+.tenant-shortcut__icon--green {
+  color: #5de0b0;
+}
+
+.tenant-shortcut__icon--red {
+  color: #ff898a;
+}
+
+.tenant-shortcut__icon--blue {
+  color: #87c9ff;
+}
+
+.tenant-shortcut__icon--cyan {
+  color: #6de5e7;
+}
+
+.tenant-shortcut__icon--purple {
+  color: #c4a0ff;
+}
+
+.tenant-shortcut > strong {
+  max-width: 100%;
+  color: #edf5fd;
+  font-size: 0.67rem;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+.tenant-announcement {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-color: rgb(108 203 217 / 25%);
+  background: linear-gradient(110deg, rgb(38 80 101 / 75%), rgb(26 56 77 / 86%));
+}
+
+.tenant-announcement__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(111 206 218 / 28%);
+  border-radius: 14px;
+  background: rgb(75 179 198 / 14%);
+  color: #83dfe4;
+  font-size: 1.25rem;
+}
+
+.tenant-announcement strong {
+  color: #eaf5fc;
+  font-size: 0.75rem;
+}
+
+.tenant-announcement p {
+  margin: 0.18rem 0 0;
+  color: #9eb4c6;
+  font-size: 0.66rem;
+  line-height: 1.45;
+}
+
+.tenant-status {
+  border: 1px solid rgb(164 203 226 / 15%);
+  background: rgb(159 184 204 / 10%);
+  color: #b6c8d8;
+}
+
+.tenant-status--active,
+.tenant-status--paid,
+.tenant-status--resolved {
+  border-color: rgb(68 211 162 / 27%);
+  background: rgb(49 186 139 / 15%);
+  color: #61dfad;
+}
+
+.tenant-status--pending,
+.tenant-status--open,
+.tenant-status--assigned {
+  border-color: rgb(241 190 82 / 27%);
+  background: rgb(209 152 39 / 14%);
+  color: #f0c46e;
+}
+
+.tenant-status--overdue,
+.tenant-status--failed,
+.tenant-status--cancelled {
+  border-color: rgb(255 119 117 / 28%);
+  background: rgb(194 73 76 / 16%);
+  color: #ff9694;
+}
+
+.tenant-status--in_progress,
+.tenant-status--processing {
+  border-color: rgb(92 168 255 / 26%);
+  background: rgb(66 127 202 / 16%);
+  color: #8dc4ff;
+}
+
+.tenant-status--refunded {
+  border-color: rgb(185 145 250 / 28%);
+  background: rgb(131 91 191 / 15%);
+  color: #c8a9ff;
+}
+
+.tenant-count {
+  border: 1px solid rgb(74 209 220 / 26%);
+  background: rgb(49 173 190 / 13%);
+  color: #7ce0e4;
+}
+
+.tenant-invoice {
+  padding: 1rem;
+}
+
+.tenant-invoice__amount {
+  border: 1px solid rgb(164 203 226 / 12%);
+  background: rgb(9 26 44 / 45%);
+}
+
+.tenant-invoice__amount strong {
+  color: #f3f8ff;
+  font-size: 1.45rem;
+}
+
+.tenant-invoice__breakdown {
+  border-color: rgb(164 203 226 / 14%);
+}
+
+.tenant-invoice__qr-card {
+  border-color: rgb(83 196 211 / 25%);
+  background: rgb(10 35 55 / 55%);
+  color: #adc0d0;
+}
+
+.tenant-invoice__qr-card strong {
+  color: #e6f3fb;
+}
+
+.tenant-invoice__qr {
+  border-color: rgb(164 203 226 / 18%);
+}
+
+.tenant-button {
+  min-height: 46px;
+  border: 1px solid rgb(94 229 229 / 38%);
+  border-radius: 14px;
+  background: linear-gradient(120deg, #1bbbc5, #287bc0);
+  box-shadow: 0 8px 22px rgb(16 149 180 / 22%);
+  color: #f6feff;
+  font-size: 0.78rem;
+}
+
+.tenant-button--small {
+  min-height: 38px;
+}
+
+.tenant-button--wide {
+  margin-top: 0.8rem;
+}
+
+.tenant-pay-cta {
+  gap: 0.55rem;
+  margin-bottom: 0.25rem;
+}
+
+.tenant-payment {
+  min-height: 88px;
+  padding: 0.8rem;
+}
+
+.tenant-payment__icon {
+  border: 1px solid rgb(67 216 166 / 20%);
+  border-radius: 50%;
+  background: rgb(42 176 135 / 14%);
+  color: #62ddb0;
+}
+
+.tenant-payment__icon--pending,
+.tenant-payment__icon--processing {
+  border-color: rgb(241 190 82 / 24%);
+  background: rgb(209 152 39 / 12%);
+  color: #f0c46e;
+}
+
+.tenant-payment__icon--failed,
+.tenant-payment__icon--cancelled {
+  border-color: rgb(255 119 117 / 24%);
+  background: rgb(194 73 76 / 12%);
+  color: #ff9694;
+}
+
+.tenant-payment__icon--refunded {
+  border-color: rgb(185 145 250 / 24%);
+  background: rgb(131 91 191 / 12%);
+  color: #c8a9ff;
+}
+
+.tenant-payment__main strong,
+.tenant-payment__main span,
+.tenant-payment__main small {
+  color: #e4eef8;
+}
+
+.tenant-payment__main span,
+.tenant-payment__main small {
+  color: #98adbf;
+}
+
+.tenant-request-form {
+  padding: 1rem;
+}
+
+.tenant-request-form label {
+  color: #e5f0f8;
+}
+
+.tenant-request-form textarea,
+.tenant-chat__composer textarea {
+  border-color: rgb(158 196 219 / 21%);
+  background: rgb(8 26 44 / 56%);
+  color: #eff7ff;
+}
+
+.tenant-request-form textarea::placeholder,
+.tenant-chat__composer textarea::placeholder {
+  color: #7f96aa;
+}
+
+.tenant-request-form textarea:focus,
+.tenant-chat__composer textarea:focus {
+  border-color: #3ebbc7;
+  box-shadow: 0 0 0 3px rgb(54 194 205 / 12%);
+}
+
+.tenant-request-form__footer small {
+  color: #8ea3b6;
+}
+
+.tenant-repair {
+  padding: 0.95rem;
+}
+
+.tenant-repair__icon {
+  border: 1px solid rgb(100 190 216 / 20%);
+  background: rgb(61 143 171 / 14%);
+  color: #84d9e3;
+}
+
+.tenant-repair p {
+  color: #e0ebf4;
+}
+
+.tenant-repair__bottom {
+  color: #91a6b8;
+}
+
+.tenant-repair__bottom span:last-child {
+  color: #68d4ae;
+}
+
+.tenant-chat-contact {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.35rem 0 0.8rem;
+  padding: 0.7rem 0.8rem;
+  border-bottom: 1px solid rgb(157 196 218 / 12%);
+}
+
+.tenant-chat-contact__avatar {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(99 209 219 / 38%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #17637a, #183d5a);
+  color: #d9fbff;
+  font-weight: 760;
+}
+
+.tenant-chat-contact > div {
+  display: grid;
+  flex: 1;
+  gap: 0.12rem;
+}
+
+.tenant-chat-contact strong {
+  color: #edf6ff;
+  font-size: 0.8rem;
+}
+
+.tenant-chat-contact > div span {
+  color: #8fa6b9;
+  font-size: 0.65rem;
+}
+
+.tenant-chat {
+  min-height: 55vh;
+  grid-template-rows: minmax(200px, 1fr) auto;
+  gap: 0.6rem;
+  padding: 0.75rem;
+}
+
+.tenant-chat__messages {
+  min-height: 40vh;
+  max-height: 58vh;
+  padding: 0.35rem;
+}
+
+.tenant-chat__empty {
+  color: #93aabd;
+}
+
+.tenant-chat__message {
+  border-color: rgb(165 198 219 / 15%);
+  border-radius: 17px 17px 17px 5px;
+  background: rgb(71 96 119 / 37%);
+}
+
+.tenant-chat__message--mine {
+  border-color: rgb(74 202 211 / 32%);
+  border-radius: 17px 17px 5px 17px;
+  background: linear-gradient(130deg, rgb(23 173 186 / 86%), rgb(36 119 184 / 91%));
+}
+
+.tenant-chat__message p {
+  color: #eff8ff;
+}
+
+.tenant-chat__message time {
+  color: #9bb5c7;
+}
+
+.tenant-chat__composer {
+  border-color: rgb(164 203 226 / 14%);
+}
+
+.tenant-chat__composer-footer small {
+  color: #8ca2b6;
+}
+
+.tenant-empty {
+  border-color: rgb(157 196 218 / 16%);
+  background: linear-gradient(140deg, rgb(37 62 84 / 82%), rgb(23 43 65 / 94%));
+}
+
+.tenant-empty h3 {
+  color: #e9f2fb;
+}
+
+.tenant-empty p {
+  color: #95aabd;
+}
+
+.tenant-alert--error {
+  border-color: rgb(255 119 117 / 24%);
+  background: rgb(194 73 76 / 13%);
+  color: #ffaaa7;
+}
+
+.tenant-alert--error > span {
+  background: rgb(194 73 76 / 25%);
+}
+
+.tenant-alert--success {
+  border-color: rgb(68 211 162 / 24%);
+  background: rgb(49 186 139 / 12%);
+  color: #7ce2bd;
+}
+
+.tenant-alert--success > span {
+  background: rgb(49 186 139 / 22%);
+}
+
+.tenant-footer {
+  color: #8299ae;
+}
+
+.tenant-footer__mark {
+  border-color: rgb(157 196 218 / 18%);
+  background: rgb(113 153 180 / 12%);
+  color: #a6c2d4;
+}
+
+.tenant-loading,
+.tenant-gate {
+  color: #d1e2ef;
+  background: #08192c;
+}
+
+.tenant-spinner {
+  border-color: rgb(153 192 215 / 20%);
+  border-top-color: #52d1dc;
+}
+
+.tenant-gate h1 {
+  color: #eef7ff;
+}
+
+.tenant-gate > p:last-child {
+  color: #9bb1c4;
+}
+
+.tenant-modal {
+  align-items: center;
+  padding: 1rem;
+}
+
+.tenant-modal__backdrop {
+  background: rgb(2 10 20 / 78%);
+  backdrop-filter: blur(8px);
+}
+
+.tenant-modal__card {
+  width: min(100%, 400px);
+  padding: 1.4rem;
+  border: 1px solid rgb(102 211 222 / 25%);
+  border-radius: 25px;
+  background: linear-gradient(145deg, #17344d, #0d2238);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 42%);
+}
+
+.tenant-modal__close {
+  border: 1px solid rgb(162 198 218 / 15%);
+  background: rgb(147 180 201 / 12%);
+  color: #c2d6e5;
+}
+
+.tenant-modal__icon {
+  border: 1px solid rgb(89 211 218 / 28%);
+  background: rgb(41 169 186 / 13%);
+  color: #70dce3;
+}
+
+.tenant-modal__card h2 {
+  color: #f2f8ff;
+}
+
+.tenant-modal__amount {
+  color: #c2d5e4;
+}
+
+.tenant-modal__fallback {
+  background: rgb(8 26 44 / 55%);
+  color: #b1c3d1;
+}
+
+.tenant-modal__hint {
+  color: #91a9bb;
+}
+
+@media (max-width: 370px) {
+  .tenant-content {
+    width: calc(100% - 1.1rem);
+  }
+
+  .tenant-shortcuts {
+    gap: 0.5rem;
+  }
+
+  .tenant-shortcut {
+    min-height: 102px;
+  }
+
+  .tenant-shortcut__icon {
+    width: 43px;
+    height: 43px;
+  }
+
+  .tenant-shortcut > strong {
+    font-size: 0.62rem;
+  }
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  .tenant-app.is-printing-invoice {
+    min-height: 0;
+    padding: 0;
+    background: white;
+    color: #18212f;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-header,
+  .tenant-app.is-printing-invoice .tenant-page-header,
+  .tenant-app.is-printing-invoice .tenant-alert,
+  .tenant-app.is-printing-invoice .tenant-footer,
+  .tenant-app.is-printing-invoice .tenant-section-heading,
+  .tenant-app.is-printing-invoice .tenant-invoice:not(.is-print-target),
+  .tenant-app.is-printing-invoice .tenant-invoice__qr-card,
+  .tenant-app.is-printing-invoice .tenant-invoice__print-button,
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-button {
+    display: none !important;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-content {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-invoice.is-print-target {
+    border: 0;
+    background: white;
+    box-shadow: none;
+    color: #18212f;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-invoice h3,
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount strong,
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__breakdown strong {
+    color: #18212f;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount {
+    border: 1px solid #d5dce5;
+    background: #f5f7fa;
+  }
+
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__amount span,
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__footer,
+  .tenant-app.is-printing-invoice .tenant-invoice .tenant-invoice__breakdown > div {
+    color: #546273;
   }
 }
 </style>

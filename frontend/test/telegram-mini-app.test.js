@@ -47,6 +47,15 @@ function mountTenantView() {
   };
 }
 
+function clickShortcut(host, label) {
+  const shortcut = [...host.querySelectorAll('.tenant-shortcut')]
+    .find((button) => button.textContent.includes(label));
+  if (!shortcut) {
+    throw new Error(`Missing tenant shortcut: ${label}`);
+  }
+  shortcut.click();
+}
+
 describe('Telegram tenant Mini App', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -92,7 +101,7 @@ describe('Telegram tenant Mini App', () => {
     expect(host.textContent).toContain('A-101');
     expect(host.textContent).toContain('$2,500.00');
 
-    host.querySelectorAll('.tenant-tabs button')[1].click();
+    clickShortcut(host, 'វិក្កយបត្រ');
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-08');
     });
@@ -138,7 +147,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[1].click();
+    clickShortcut(host, 'វិក្កយបត្រ');
     await vi.waitFor(() => {
       expect(host.textContent).toContain('INV-2026-08');
     });
@@ -160,6 +169,35 @@ describe('Telegram tenant Mini App', () => {
 
     expect(openLink).not.toHaveBeenCalled();
     expect(click.defaultPrevented).toBe(false);
+    unmount();
+  });
+
+  it('opens the browser print flow for an invoice', async () => {
+    originalTelegram = window.Telegram;
+    originalTitle = document.title;
+    window.Telegram = {
+      WebApp: {
+        initData: 'signed-init-data',
+        ready: vi.fn(),
+        expand: vi.fn()
+      }
+    };
+    vi.spyOn(telegramMiniAppApi, 'loadTelegramTenantData')
+      .mockResolvedValue(tenantData);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    const { host, unmount } = mountTenantView();
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain('សួស្តី, សុខា');
+    });
+    clickShortcut(host, 'វិក្កយបត្រ');
+    await vi.waitFor(() => {
+      expect(host.querySelector('.tenant-invoice__print-button'))
+        .not.toBeNull();
+    });
+    host.querySelector('.tenant-invoice__print-button').click();
+    await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
+
     unmount();
   });
 
@@ -194,7 +232,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[1].click();
+    clickShortcut(host, 'វិក្កយបត្រ');
 
     await vi.waitFor(() => {
       expect(
@@ -235,7 +273,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[4].click();
+    clickShortcut(host, 'សំណើជួសជុល');
     await vi.waitFor(() => {
       expect(host.querySelector('#maintenance-description')).not.toBeNull();
     });
@@ -301,7 +339,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[2].click();
+    clickShortcut(host, 'ប្រវត្តិបង់ប្រាក់');
     await vi.waitFor(() => {
       expect(host.textContent).toContain('កំពុងដំណើរការ');
       expect(host.textContent).toContain('បានសងប្រាក់ត្រឡប់');
@@ -347,7 +385,7 @@ describe('Telegram tenant Mini App', () => {
     await vi.waitFor(() => {
       expect(host.textContent).toContain('សួស្តី, សុខា');
     });
-    host.querySelectorAll('.tenant-tabs button')[3].click();
+    clickShortcut(host, 'ជជែក');
     await vi.waitFor(() => {
       expect(host.querySelector('#tenant-chat-body')).not.toBeNull();
     });
