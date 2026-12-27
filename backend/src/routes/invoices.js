@@ -75,7 +75,11 @@ function invoiceErrorResponse(res, error) {
   return null;
 }
 
-export function createInvoiceRouter({ invoiceRepository }) {
+export function createInvoiceRouter({
+  invoiceRepository,
+  telegramNotificationService,
+  logger
+}) {
   if (!invoiceRepository) {
     throw new Error('Invoice repository is required');
   }
@@ -103,6 +107,19 @@ export function createInvoiceRouter({ invoiceRepository }) {
           req.ownerId,
           req.body || {}
         );
+      if (telegramNotificationService) {
+        try {
+          await telegramNotificationService.notifyInvoiceCreated(
+            req.ownerId,
+            invoice
+          );
+        } catch (error) {
+          logger?.error('telegram_invoice_notification_failed', {
+            invoiceId: invoice.id,
+            code: error.code || 'TELEGRAM_NOTIFICATION_FAILED'
+          });
+        }
+      }
       res.status(201).json({
         success: true,
         data: { invoice },

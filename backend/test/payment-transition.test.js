@@ -96,6 +96,32 @@ test('verified paid webhook transitions pending to paid once', async () => {
   assert.equal(context.invoices[0].status, 'paid');
 });
 
+test('payment confirmation sends one Telegram notification on the paid transition', async () => {
+  const context = createRepositories();
+  const confirmedPayments = [];
+  const service = createPaymentTransitionService({
+    ...context,
+    telegramNotificationService: {
+      async notifyPaymentConfirmed(payment) {
+        confirmedPayments.push(payment.id);
+      }
+    }
+  });
+
+  await service.applyVerifiedWebhook({
+    status: 'paid',
+    providerReference: 'ABA-10-001',
+    amount: 300000
+  });
+  await service.applyVerifiedWebhook({
+    status: 'paid',
+    providerReference: 'ABA-10-001',
+    amount: 300000
+  });
+
+  assert.deepEqual(confirmedPayments, [1]);
+});
+
 test('verified webhook rejects amount mismatch', async () => {
   const context = createRepositories();
   const service = createPaymentTransitionService(context);

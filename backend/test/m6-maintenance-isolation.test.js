@@ -154,6 +154,33 @@ test('owner cannot update another owner maintenance request', async () => {
   assert.equal(response.status, 404);
 });
 
+test('maintenance status notifications are sent only when status changes', async () => {
+  const notified = [];
+  const app = createApp({
+    ownerRepository: createOwnerRepository(),
+    maintenanceRequestRepository:
+      createMaintenanceRepository(),
+    telegramNotificationService: {
+      async notifyMaintenanceStatusChanged(maintenanceRequest) {
+        notified.push(maintenanceRequest.status);
+      }
+    },
+    sessionSecret: secret
+  });
+  const unchanged = await request(app)
+    .patch('/api/maintenance-requests/1')
+    .set('Cookie', authCookie(1))
+    .send({ expense: 1000 });
+  const changed = await request(app)
+    .patch('/api/maintenance-requests/1')
+    .set('Cookie', authCookie(1))
+    .send({ status: 'in_progress' });
+
+  assert.equal(unchanged.status, 200);
+  assert.equal(changed.status, 200);
+  assert.deepEqual(notified, ['in_progress']);
+});
+
 test('owner can create maintenance requests only for a leased tenant they own', async () => {
   const app = createApp({
     ownerRepository: createOwnerRepository(),

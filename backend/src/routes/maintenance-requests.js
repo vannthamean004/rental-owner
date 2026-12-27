@@ -33,7 +33,9 @@ function maintenanceErrorResponse(res, error) {
 
 export function createMaintenanceRequestRouter({
   maintenanceRequestRepository,
-  maintenanceNotificationRepository
+  maintenanceNotificationRepository,
+  telegramNotificationService,
+  logger
 }) {
   if (!maintenanceRequestRepository) {
     throw new Error('Maintenance request repository is required');
@@ -106,6 +108,19 @@ export function createMaintenanceRequestRouter({
 
   router.patch('/:id', async (req, res, next) => {
     try {
+      const previousRequest =
+        await maintenanceRequestRepository.findByOwner(
+          req.ownerId,
+          req.params.id
+        );
+      if (!previousRequest) {
+        return res.status(404).json({
+          success: false,
+          data: null,
+          error: { code: 'NOT_FOUND', message: 'Maintenance request not found' }
+        });
+      }
+      const previousStatus = previousRequest.status;
       const request =
         await maintenanceRequestRepository.update(
           req.ownerId,
@@ -125,6 +140,21 @@ export function createMaintenanceRequestRouter({
           tenantId: request.tenantId,
           payload: `Maintenance request ${request.id} status: ${request.status}`
         });
+      }
+      if (
+        telegramNotificationService &&
+        request.status !== previousStatus
+      ) {
+        try {
+          await telegramNotificationService.notifyMaintenanceStatusChanged(
+            request
+          );
+        } catch (error) {
+          logger?.error('telegram_maintenance_notification_failed', {
+            maintenanceRequestId: request.id,
+            code: error.code || 'TELEGRAM_NOTIFICATION_FAILED'
+          });
+        }
       }
       res.status(200).json({
         success: true,

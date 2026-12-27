@@ -90,6 +90,7 @@ const app = createApp({
   sessionSecret
 });
 
+let notificationInterval;
 const server = app.listen(port, () => {
   logger.info('backend_listening', { port });
 
@@ -100,6 +101,39 @@ const server = app.listen(port, () => {
     });
     return;
   }
+
+  let notificationRunActive = false;
+  const runTelegramNotifications = async () => {
+    if (
+      notificationRunActive ||
+      !app.telegramNotificationService
+    ) {
+      return;
+    }
+    notificationRunActive = true;
+    try {
+      const result =
+        await app.telegramNotificationService
+          .generateDuePaymentReminders();
+      logger.info('telegram_notification_schedule_completed', {
+        queued: result.queued,
+        sent: result.sent,
+        failed: result.failed
+      });
+    } catch (error) {
+      logger.error('telegram_notification_schedule_failed', {
+        code: error.code || 'TELEGRAM_NOTIFICATION_SCHEDULE_FAILED'
+      });
+    } finally {
+      notificationRunActive = false;
+    }
+  };
+  void runTelegramNotifications();
+  notificationInterval = setInterval(
+    runTelegramNotifications,
+    60 * 1000
+  );
+  notificationInterval.unref();
 
   const externalUrl = process.env.RENDER_EXTERNAL_URL;
   if (!externalUrl) {
@@ -137,6 +171,9 @@ const server = app.listen(port, () => {
 });
 
 function shutdown(signal) {
+  if (notificationInterval) {
+    clearInterval(notificationInterval);
+  }
   console.log(JSON.stringify({
     level: 'info',
     message: 'Shutdown initiated',

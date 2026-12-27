@@ -17,28 +17,28 @@ export function createNotificationsRouter({
         data: { notifications },
         error: null
       });
-      router.post('/generate', async (req, res, next) => {
-        try {
-          if (!reminderService) {
-            return res.status(503).json({
-              success: false,
-              data: null,
-              error: {
-                code: 'REMINDER_SERVICE_UNAVAILABLE',
-                message: 'Reminder service is unavailable'
-              }
-            });
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.post('/generate', async (req, res, next) => {
+    try {
+      if (!reminderService) {
+        return res.status(503).json({
+          success: false,
+          data: null,
+          error: {
+            code: 'REMINDER_SERVICE_UNAVAILABLE',
+            message: 'Reminder service is unavailable'
           }
-          const notifications =
-            await reminderService.generateReminders(req.ownerId);
-          res.status(201).json({
-            success: true,
-            data: { notifications },
-            error: null
-          });
-        } catch (error) {
-          next(error);
-        }
+        });
+      }
+      const notifications =
+        await reminderService.generateReminders(req.ownerId);
+      res.status(201).json({
+        success: true,
+        data: { notifications },
+        error: null
       });
     } catch (error) {
       next(error);

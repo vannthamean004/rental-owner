@@ -11,7 +11,9 @@ export class PaymentTransitionError extends Error {
 export function createPaymentTransitionService({
   paymentRepository,
   invoiceRepository,
-  receiptService
+  receiptService,
+  telegramNotificationService,
+  logger
 }) {
   if (!paymentRepository) {
     throw new Error('Payment repository is required');
@@ -58,6 +60,16 @@ export function createPaymentTransitionService({
       typeof invoiceRepository.markPaid === 'function'
     ) {
       await invoiceRepository.markPaid(payment.invoiceId);
+    }
+    if (nextStatus === 'paid' && telegramNotificationService) {
+      try {
+        await telegramNotificationService.notifyPaymentConfirmed(updated);
+      } catch (error) {
+        logger?.error('telegram_payment_notification_failed', {
+          paymentId: updated.id,
+          code: error.code || 'TELEGRAM_NOTIFICATION_FAILED'
+        });
+      }
     }
     if (nextStatus === 'paid' && receiptService) {
       await receiptService.issue(updated.id);

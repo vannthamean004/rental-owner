@@ -41,7 +41,7 @@ test('applies each migration once across repeated runs', async () => {
   await runMigrations(connection, migrationsDirectory);
   await runMigrations(connection, migrationsDirectory);
 
-  assert.equal(connection.migrationQueries.length, 25);
+  assert.equal(connection.migrationQueries.length, 26);
   assert.deepEqual([...connection.applied], [
     '001_schema_version',
     '002_owners',
@@ -67,7 +67,8 @@ test('applies each migration once across repeated runs', async () => {
     '022_owner_bank_details',
     '023_owner_signature',
     '024_owner_payment_qr',
-    '025_owner_exchange_rate'
+    '025_owner_exchange_rate',
+    '026_telegram_notification_delivery'
   ]);
 });
 
@@ -263,4 +264,18 @@ test('owner exchange-rate migration adds a nullable KHR-per-USD rate', async () 
   await runMigrations(connection, migrationsDirectory);
   const sql = connection.migrationQueries.join('\n');
   assert.match(sql, /ADD COLUMN exchange_rate_khr_per_usd DECIMAL\(12,4\) NULL/);
+});
+
+test('Telegram notification migration adds delivery state and deduplication', async () => {
+  const connection = createFakeConnection();
+  await runMigrations(connection, migrationsDirectory);
+
+  const migration = connection.migrationQueries.find((sql) =>
+    sql.includes('ADD COLUMN dedupe_key')
+  );
+  assert.match(migration, /ENUM\('queued', 'sending', 'sent', 'failed'\)/);
+  assert.match(migration, /ADD COLUMN dedupe_key VARCHAR\(191\) NULL/);
+  assert.match(migration, /ADD COLUMN failure_reason VARCHAR\(500\) NULL/);
+  assert.match(migration, /ADD COLUMN attempts SMALLINT UNSIGNED/);
+  assert.match(migration, /UNIQUE KEY uq_notifications_dedupe_key \(dedupe_key\)/);
 });

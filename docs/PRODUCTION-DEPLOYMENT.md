@@ -60,6 +60,7 @@ npm run migrate:check --workspace database
 6. Migration `021_chat_messages` creates the shared tenant/owner chat history. Apply it before deploying the chat-enabled backend; it is additive and does not change existing tenant or Telegram data.
 7. Migration `022_owner_bank_details` adds optional owner bank fields used on printed invoices. Apply it before deploying the owner-account and invoice changes.
 8. Migration `023_owner_signature` adds private owner signature storage for invoices. Apply it before deploying the owner-account and invoice changes.
+9. Migration `026_telegram_notification_delivery` adds Telegram notification deduplication and delivery tracking. Apply it before deploying automated Telegram notifications.
 
 ## Render backend
 
@@ -85,6 +86,8 @@ npm run migrate:check --workspace database
 3. `/setdomain` configures the Telegram Login Widget; it is not required for this Mini App.
 4. Link the Telegram account to the tenant before loading lease, invoice, payment, or maintenance data.
 5. Tenants can message the owner from the Mini App's Messages tab or directly in the bot chat. The owner replies from Messages in the web dashboard; replies are also delivered through Telegram.
+6. With migration 026 applied and `TELEGRAM_BOT_TOKEN` configured, invoice creation, confirmed payments, and maintenance status changes send Telegram messages to linked tenants. Due-date reminders are checked at startup and once per minute, for exactly three days before and on the due date.
+7. The reminder scheduler runs inside the backend web process; it cannot run while that process is stopped or sleeping. Keep the service continuously available if reminders must be sent on schedule.
 
 ## Rollback
 

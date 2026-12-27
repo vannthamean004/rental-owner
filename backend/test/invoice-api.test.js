@@ -128,10 +128,11 @@ function createInvoiceRepository() {
   };
 }
 
-function createAppForTest() {
+function createAppForTest(options = {}) {
   return createApp({
     ownerRepository: createOwnerRepository(),
     invoiceRepository: createInvoiceRepository(),
+    ...options,
     sessionSecret: secret
   });
 }
@@ -174,6 +175,41 @@ test('owner can create invoice with server-calculated total', async () => {
   assert.equal(response.status, 201);
   assert.equal(response.body.data.invoice.totalAmount, 300000);
   assert.equal(response.body.data.invoice.currency, 'KHR');
+});
+
+test('invoice creation queues a tenant Telegram notification without failing the invoice', async () => {
+  const notifications = [];
+  const errors = [];
+  const response = await request(createAppForTest({
+    telegramNotificationService: {
+      async notifyInvoiceCreated(ownerId, invoice) {
+        notifications.push({ ownerId, invoice });
+        throw new Error('Telegram delivery unavailable');
+      }
+    },
+    logger: {
+      info() {},
+      error(message, fields) {
+        errors.push({ message, fields });
+      }
+    }
+  }))
+    .post('/api/invoices')
+    .set('Cookie', authCookie(1))
+    .send({
+      leaseId: 1,
+      billingPeriodId: 11,
+      invoiceNumber: 'INV-2026-002',
+      currency: 'KHR',
+      rentAmount: 250000,
+      dueDate: '2026-03-05'
+    });
+
+  assert.equal(response.status, 201);
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].ownerId, 1);
+  assert.equal(notifications[0].invoice.invoiceNumber, 'INV-2026-002');
+  assert.equal(errors[0].message, 'telegram_invoice_notification_failed');
 });
 
 test('owner can assign currency to an existing invoice without one', async () => {

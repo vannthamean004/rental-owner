@@ -28,6 +28,8 @@ import { createDashboardRouter } from './routes/dashboard.js';
 import { createReportsRouter } from './routes/reports.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import { createNotificationRepository } from './repositories/notification-repository.js';
+import { createTelegramNotificationService } from
+  './services/telegram-notifications.js';
 import { createChatRouter } from './routes/chat.js';
 import { createReminderService } from './services/reminder-service.js';
 import { createAbaPayWayClient } from './services/aba-payway.js';
@@ -81,6 +83,8 @@ export function createApp({
   maintenanceNotificationRepository,
   dashboardRepository,
   notificationRepository,
+  telegramNotificationService,
+  logger: loggerOverride,
   allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 } = {}) {
   const app = express();
@@ -90,7 +94,7 @@ export function createApp({
       ? createAbaPayWayClient()
       : null);
   const telegramWebAppUrl = getTelegramMiniAppUrl(allowedOrigin);
-  const logger = createLogger();
+  const logger = loggerOverride || createLogger();
   const productionOrigins = [
     'https://frontend-seven-wine-qatfsti70q.vercel.app',
     'https://frontend-vanntha-mean.vercel.app'
@@ -115,6 +119,18 @@ export function createApp({
   const resolvedNotificationRepository =
     notificationRepository ||
     (pool ? createNotificationRepository(pool) : null);
+  const resolvedTelegramNotificationService =
+    telegramNotificationService ||
+    (pool && resolvedNotificationRepository
+      ? createTelegramNotificationService({
+          pool,
+          notificationRepository: resolvedNotificationRepository,
+          botToken: telegramBotToken,
+          webAppUrl: telegramWebAppUrl,
+          messageSender: telegramMessageSender,
+          logger
+        })
+      : null);
   const reminderService =
     resolvedNotificationRepository && pool
       ? createReminderService({
@@ -132,7 +148,10 @@ export function createApp({
       ? createPaymentTransitionService({
           paymentRepository,
           invoiceRepository,
-          receiptService
+          receiptService,
+          telegramNotificationService:
+            resolvedTelegramNotificationService,
+          logger
         })
       : null;
 
@@ -332,7 +351,12 @@ export function createApp({
       app.use(
         '/api/invoices',
         app.requireOwner,
-        createInvoiceRouter({ invoiceRepository })
+        createInvoiceRouter({
+          invoiceRepository,
+          telegramNotificationService:
+            resolvedTelegramNotificationService,
+          logger
+        })
       );
     }
     if (paymentRepository) {
@@ -358,7 +382,10 @@ export function createApp({
         createMaintenanceRequestRouter({
           maintenanceRequestRepository,
           maintenanceNotificationRepository:
-            maintenanceNotificationRepository
+            maintenanceNotificationRepository,
+          telegramNotificationService:
+            resolvedTelegramNotificationService,
+          logger
         })
       );
     }
@@ -392,6 +419,8 @@ export function createApp({
   }
   app.use(notFoundHandler);
   app.use(errorHandler);
+  app.telegramNotificationService =
+    resolvedTelegramNotificationService;
 
   return app;
 }
